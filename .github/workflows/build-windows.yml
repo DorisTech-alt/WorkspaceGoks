@@ -1,0 +1,31 @@
+name: Build Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r requirements.txt pywebview pyinstaller
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build the app
+        run: >
+          python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico
+          --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "mcp.example.json;."
+          --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio --collect-data docx --collect-all webview
+          app.py
+      - name: Build the installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkbenchSetup
+          path: installer/WorkbenchSetup.exe

@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+httpx
+psutil
+ddgs
+pypdf
+python-docx

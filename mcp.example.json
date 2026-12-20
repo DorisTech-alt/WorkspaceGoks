@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "supabase": {
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase@latest", "--read-only", "--project-ref=YOUR_PROJECT_REF"],
+      "env": {"SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}"},
+      "autoApprove": ["list_*", "get_*", "search_*"]
+    },
+    "github": {
+      "command": "github-mcp-server",
+      "args": ["stdio"],
+      "env": {"GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}", "GITHUB_READ_ONLY": "1"},
+      "autoApprove": ["get_*", "list_*", "search_*"]
+    },
+    "cloudflare": {
+      "command": "npx",
+      "args": ["mcp-remote", "https://mcp.cloudflare.com/mcp"]
+    },
+    "gitlab": {
+      "command": "npx",
+      "args": ["mcp-remote", "https://gitlab.com/api/v4/mcp"]
+    }
+  }
+}

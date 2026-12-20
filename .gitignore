@@ -1,0 +1,12 @@
+.buildenv/
+.venv/
+build/
+dist/
+installer/
+*.spec
+__pycache__/
+history/
+workspace/
+settings.json
+personality.json
+mcp.json
