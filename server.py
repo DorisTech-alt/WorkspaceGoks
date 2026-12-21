@@ -23,6 +23,7 @@ import brain
 import design_lib
 import governance
 import model_manager
+import model_catalog
 import validation_engine
 import change_protection
 import remote_recovery
@@ -1248,6 +1249,12 @@ async def model_store_search(q: str = "", category: str = "all"):
 @app.get("/api/model-store/hardware")
 def model_store_hardware():
     return model_manager.hardware()
+
+
+@app.get("/api/model-store/recommended")
+async def model_store_recommended():
+    installed = (await models()).get("models", [])
+    return model_catalog.recommendations(model_manager.hardware(), installed)
 
 
 @app.get("/api/model-store/details")
