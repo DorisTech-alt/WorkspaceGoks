@@ -433,16 +433,37 @@ def build_export():
             docs.append("\n**Avoid**\n\n" + "\n".join(f"- {x}" for x in c["avoid"]) + "\n")
         catalog += f'<section><h2>{_html.escape(c["title"])}</h2>{c["html"]}</section><hr>'
     files["README.md"] = "".join(docs)
+    secret_patterns = [r"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----", r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})", r"(?i)(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*[\"'](?!\$\{)(?!your-|example|placeholder|changeme)[A-Za-z0-9_./+=-]{12,}[\"']"]
+    for output_name, output_text in files.items():
+        if any(re.search(pattern, output_text) for pattern in secret_patterns):
+            raise ValueError(f"Export blocked: {output_name} appears to contain a private key or recognized credential. Remove it before exporting.")
     files["catalog.html"] = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Goks components</title>'
                              f"<style>{css_all}</style></head><body>{catalog}</body></html>")
+    import subprocess
+    try:
+        source_commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=LIB.parent.parent,
+            capture_output=True, text=True, timeout=3).stdout.strip() or "not available"
+    except Exception:
+        source_commit = "not available"
+    dependency_versions = {}
+    req = LIB.parent.parent / "requirements.txt"
+    if req.is_file():
+        dependency_versions = {line.strip(): "version not resolved" for line in req.read_text("utf-8", errors="replace").splitlines()
+            if line.strip() and not line.lstrip().startswith("#")}
     manifest = {
-        "name": "Goks design system", "version": t["version"], "generated": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "source_commit": "not tracked yet", "build_command": "Workbench, Design library, Export for developers",
-        "tool_versions": {"python": sys.version.split()[0]}, "model_versions": "none used",
-        "dependency_versions": {}, "licenses": sorted({c.get("license", "") for c in comps}),
-        "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", ""), "source": c.get("source", "")} for c in comps],
+        "project_name": "Goks design system", "version": t["version"], "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "source_commit": source_commit, "tool_versions": {"python": sys.version.split()[0]},
+        "model_versions": [], "dependency_versions": dependency_versions,
+        "licenses": sorted({c.get("license", "Project-owned") for c in comps}),
+        "supported_outputs": {
+            "implemented_in_this_export": ["HTML", "CSS", "Design tokens JSON", "CSS variables", "Flutter and Dart theme", "Markdown documentation", "Versioned ZIP package"],
+            "not_yet_implemented": ["React and TypeScript", "Tailwind components", "Godot project bundles", "Blender assets", "Generated test suites", "Screenshot and preview capture", "Git-ready project export", "APK packages and build reports"]
+        },
+        "build_command": "Open Workbench > Design library > Export for developers",
+        "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", "Project-owned"), "source": c.get("source", "")} for c in comps],
         "output_files": sorted(files) + ["manifest.json"],
         "known_limitations": ["Flutter theme file has not been compiled by Workbench.",
+                              "Dependency versions are listed from requirements.txt and are not resolved runtime versions.",
                               "Components are HTML and CSS only. Behaviour such as tab switching must be added in code."],
     }
     files["manifest.json"] = json.dumps(manifest, indent=2) + "\n"

@@ -1,0 +1,17 @@
+{
+  "id": "owner-approval-boundaries",
+  "title": "Require approval for consequential actions",
+  "source_type": "Owner-defined rules",
+  "scope": "all projects",
+  "severity": "blocking",
+  "body": "Require explicit approval before deleting or overwriting project data, changing dependencies, installing packages, using network access for project changes, deployment, system changes, external communication or destructive and irreversible actions. Show the action, affected files, command description and permission level.",
+  "owner": "Project owner",
+  "status": "active",
+  "version": 1,
+  "created": "2026-12-21T08:19:07+00:00",
+  "updated": "2026-12-21T08:19:07+00:00",
+  "effective_date": "",
+  "review_date": "",
+  "source_url": "",
+  "notes": "Seeded from the Goks product safety specification."
+}

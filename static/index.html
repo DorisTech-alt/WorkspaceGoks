@@ -203,6 +203,48 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 .scale p{margin:4px 0}
 .space-bar{display:inline-block;height:12px;background:var(--accent);border-radius:2px;vertical-align:middle;margin-right:8px}
 .dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}.dl dt{font-weight:650}.dl dd{margin:0}
+/* Refined library surfaces: clearer hierarchy, more breathing room and stronger focus states. */
+#lib{background:var(--panel)}.lib-head{padding:18px 24px;background:var(--panel);position:sticky;top:0;z-index:2}
+.lib-head h2{font-size:1.25rem;letter-spacing:-.025em}.lib-head .mini{border-radius:9px;min-height:38px;padding:8px 13px}
+.lib-head input[type=search]{border-radius:10px;min-height:40px;background:var(--panel);min-width:min(22rem,40vw)}
+.lib-note{padding:11px 24px;background:#EAF3F6;color:#174E67}
+.lib-body{grid-template-columns:17rem minmax(0,1fr)}#lib-list{padding:18px 12px;background:var(--bg)}
+#lib-list .grp{margin:18px 10px 7px;text-transform:uppercase;letter-spacing:.08em;font-size:.69rem;font-weight:750}
+#lib-list button{padding:10px 12px;border-radius:9px;font-size:.9rem;line-height:1.35}
+#lib-list button[aria-current="true"]{background:#DCEAF0;box-shadow:inset 3px 0 var(--accent);color:#123E52}
+#lib-detail{padding:30px clamp(18px,4vw,56px) 60px;max-width:1120px;width:100%;margin:0 auto}
+.lib-h{align-items:center;gap:9px}.lib-h h2{font-size:1.55rem;letter-spacing:-.035em}.chip{padding:4px 10px;background:var(--bg);border-radius:999px;font-size:.75rem}
+.lib-sec{padding:18px 0 22px;border-bottom:1px solid var(--line);margin:0 0 12px}.lib-sec h3{font-size:1rem;margin-bottom:12px}
+.pv-wrap{padding:18px;background:linear-gradient(135deg,#E4EBEE,#F6F8F8);border-radius:14px;border-color:#C8D4D9}
+.pv-wrap iframe{box-shadow:0 8px 28px #16232A18;border:1px solid #D6E0E4}
+.swatches{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:12px}.sw{border-radius:11px;box-shadow:0 2px 8px #16232A0A}.sw i{height:58px}
+.prop{border-radius:12px;padding:18px;box-shadow:0 2px 10px #16232A0A}.issue{border-radius:9px;padding:11px 14px}.dtabs{gap:8px}.dtabs button{border-radius:8px 8px 0 0}
+#lib .mini{border-radius:8px;min-height:36px;padding:7px 12px}#lib button:hover{filter:brightness(.98)}
+.gov-head{display:flex;align-items:center;gap:12px;padding:20px 26px;border-bottom:1px solid var(--line);background:var(--panel)}
+.gov-head h2{margin:0 auto 0 0;font-size:1.25rem}.gov-body{overflow:auto;padding:24px clamp(16px,4vw,52px) 56px;max-width:1180px;width:100%;margin:0 auto}
+.gov-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gov-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;box-shadow:0 3px 14px #16232A08}
+.gov-card h3{font-size:1.02rem;margin:0 0 6px}.gov-card p.sub{color:var(--muted);margin:0 0 14px;font-size:.86rem}.gov-card.full{grid-column:1/-1}
+.gov-card input,.gov-card select,.gov-card textarea{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px 11px;background:#fff;color:var(--ink);font:inherit;margin:4px 0 10px}
+.gov-card textarea{min-height:100px;resize:vertical}.gov-card label{display:block;font-size:.82rem;font-weight:650;color:var(--muted)}
+.gov-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gov-item{padding:12px 0;border-top:1px solid var(--line)}.gov-item:first-child{border-top:0}
+.gov-meta{font-size:.77rem;color:var(--muted);margin-top:4px}.gov-pill{display:inline-flex;padding:3px 9px;border-radius:999px;background:#EAF0F2;color:#344B55;font-size:.73rem;margin-right:5px}
+.gov-warning{background:#FFF5E5;border:1px solid #E7C98E;color:#704A12;border-radius:9px;padding:10px 12px;margin:8px 0;font-size:.85rem}
+.gov-output{font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}.gov-empty{color:var(--muted);padding:12px 0;font-size:.88rem}
+
+.validation-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;background:var(--panel)}
+.validation-card .vhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+.validation-card .vstatus{font-size:.75rem;font-weight:750;border-radius:999px;padding:4px 9px;background:#eef2f4;color:#344b55}
+.validation-card .vstatus.failed,.validation-card .vstatus.rollback_incomplete{background:#fff0ef;color:#8b2924}
+.validation-card .vstatus.external_change_review_required{background:#fff6e8;color:#704a12}
+.validation-card .vstatus.passed,.validation-card .vstatus.rolled_back{background:#eaf7ef;color:#17643a}
+.validation-card .vrow{border-top:1px solid var(--line);padding:8px 0;font-size:.84rem}
+.validation-card .vrow strong{display:block}
+.validation-card .vrow small{color:var(--muted)}
+.validation-card .vactions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.validation-card .vwarning{font-size:.82rem;padding:8px 10px;margin:7px 0;border-radius:8px;background:#fff6e8;color:#704a12}
+
+@media(max-width:820px){.gov-grid{grid-template-columns:1fr}.gov-card.full{grid-column:auto}.lib-head{padding:12px}.lib-head input[type=search]{min-width:100%;order:3}.lib-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}#lib-list{max-height:25vh;border-right:0;border-bottom:1px solid var(--line)}#lib-detail{padding:20px 16px 40px}}
+
 @media (max-width:820px){
   .lib-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   #lib-list{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
@@ -216,6 +258,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <h1>Workbench</h1>
   <div><button class="new" id="new" type="button">New chat</button></div>
   <div><button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button></div>
+  <div><button class="new" id="govBtn" type="button" aria-pressed="false">Rules & project safety</button></div>
   <div><button class="new" id="brainBtn" type="button">Skills, knowledge, settings</button></div>
   <div class="mem">
     <span class="lbl">Memory in use</span>
@@ -260,11 +303,11 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <div class="composer"><div class="col">
     <div class="thumbs" id="thumbs"></div>
     <div class="row">
-      <button class="btn" id="attach" type="button" title="Attach images or files">Attach</button>
-      <textarea id="input" rows="1" placeholder="Ask, or describe a task. Enter to send. Start with /lesson to save a mistake you want remembered."></textarea>
+      <button class="btn" id="attach" type="button" title="Attach files or images without credentials">Attach</button>
+      <textarea id="input" rows="1" aria-label="Message to Workbench" placeholder="Ask, or describe a task. Enter to send. Start with /lesson to save a mistake you want remembered."></textarea>
       <button class="btn primary" id="send" type="button">Send</button>
     </div>
-    <input type="file" id="file" multiple hidden>
+    <input type="file" id="file" aria-label="Files to attach" multiple hidden>
   </div></div>
 </main>
 
@@ -281,6 +324,55 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <div class="lib-body">
     <nav id="lib-list" aria-label="Components"></nav>
     <article id="lib-detail" tabindex="-1"></article>
+  </div>
+</section>
+
+<section id="gov" hidden aria-label="Rules, research and project safety">
+  <header class="gov-head"><h2>Goks control centre</h2><button class="mini" id="gov-refresh" type="button">Refresh</button><button class="mini" id="gov-back" type="button">Back to chat</button></header>
+  <div class="gov-body"><p class="muted">Rules are stored as versioned records. Research is evidence, not instructions; it cannot override owner security rules.</p><div id="gov-status" role="status" class="gov-meta"></div>
+    <div class="gov-grid">
+      <article class="gov-card"><h3>Rules library</h3><p class="sub">Owner, project, organization, legal, contract, standards, platform, referral, event, accessibility, license and security requirements.</p>
+        <div id="gov-rules"><div class="gov-empty">Loading rules…</div></div>
+      </article>
+      <article class="gov-card"><h3>Add or update a rule</h3><p class="sub">Each save creates a new version. Conflicts are flagged for human review, never silently resolved.</p>
+        <label for="rule-title">Rule title</label><input id="rule-title" placeholder="For example: Never commit API keys">
+        <label for="rule-source">Source type</label><select id="rule-source"></select>
+        <label for="rule-severity">Enforcement importance</label><select id="rule-severity"><option value="blocking">Blocking</option><option value="warning" selected>Warning</option><option value="info">Information</option></select>
+        <label for="rule-scope">Applies to</label><input id="rule-scope" value="all projects" placeholder="all projects or project name">
+        <label for="rule-body">Rule text</label><textarea id="rule-body" placeholder="State the requirement clearly and specifically."></textarea>
+        <label for="rule-url">Source URL (if applicable)</label><input id="rule-url" type="url" placeholder="https://official-source.example/rule">
+        <div class="gov-row"><label style="flex:1" for="rule-effective">Effective date</label><label style="flex:1" for="rule-review">Review date</label></div>
+        <div class="gov-row"><input id="rule-effective" type="date" style="flex:1"><input id="rule-review" type="date" style="flex:1"></div>
+        <label for="rule-questions">Preflight questions (one per line)</label><textarea id="rule-questions" placeholder="Which jurisdiction applies?
+Has the contract been approved?"></textarea>
+        <label for="rule-notes">Source and review notes</label><textarea id="rule-notes" placeholder="Document the version, jurisdiction or reason for this rule."></textarea>
+        <div class="gov-row"><button class="mini" id="rule-save" type="button">Save version</button><span id="rule-status" class="gov-meta" role="status"></span></div>
+      </article>
+      <article class="gov-card"><h3>Current web research</h3><p class="sub">Searches create a dated evidence record with source URLs, publisher, excerpts and instruction-risk flags. Verify primary sources and effective dates before relying on them.</p>
+        <label for="research-query">Research question</label><input id="research-query" placeholder="Current Flutter Android build requirements">
+        <button class="mini" id="research-run" type="button">Research current sources</button><div id="research-results"><div class="gov-empty">No research records loaded.</div></div>
+      </article>
+      <article class="gov-card"><h3>Project preflight</h3><p class="sub">Inspect branch, working tree, project instructions and installed tool versions before a major change. Approved shell commands and development servers are fingerprinted before and after execution; detected local edits enter the validation queue. Connected-service mutations are recorded separately because a local backup cannot reverse remote changes.</p>
+        <label for="project-path">Project folder</label><input id="project-path" placeholder="Project folder path">
+        <div class="gov-row"><button class="mini" id="project-check" type="button">Inspect project</button><button class="mini" id="project-checkpoint" type="button">Create backup checkpoint</button><button class="mini" id="project-validate" type="button">Run validation</button></div>
+        <div id="project-result" class="gov-output" role="status"></div>
+        <h4>Latest validation</h4><div id="validation-result"><div class="gov-empty">No validation report yet.</div></div>
+        <h4>Earlier validation runs</h4><div id="validation-history"></div>
+        <h4>Backup checkpoints</h4><div id="checkpoint-list"></div>
+        <h4>Monitored folders & live recovery</h4><p class="sub">The active workspace is monitored automatically. Add other project folders here. Goks retains eligible previous file versions and detects edits while development servers are running.</p>
+        <div class="gov-row"><button class="mini" id="monitor-add" type="button">Monitor project folder above</button><button class="mini" id="monitor-refresh" type="button">Refresh changes</button></div>
+        <div id="monitored-folders"></div><h4>Detected external file changes</h4><div id="monitored-changes"></div>
+        <h4>GitHub / GitLab remote recovery</h4><p class="sub">Creates a new revert commit through the provider API. It never force-pushes or rewrites history. Configure GOKS_GITHUB_TOKEN or GOKS_GITLAB_TOKEN in the app environment first.</p>
+        <label for="remote-provider">Provider</label><select id="remote-provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
+        <label for="remote-repo">Repository / project path</label><input id="remote-repo" placeholder="owner/repository or group/subgroup/project">
+        <label for="remote-sha">Full commit SHA to revert</label><input id="remote-sha" placeholder="40- or 64-character commit SHA">
+        <label for="remote-branch">GitLab target branch (required for GitLab)</label><input id="remote-branch" placeholder="main">
+        <button class="mini danger" id="remote-revert" type="button">Create remote revert commit</button><div id="remote-recovery-result" class="gov-output" role="status"></div>
+      </article>
+      <article class="gov-card full"><h3>Permission levels & audit trail</h3><p class="sub">Actions should show what they do, affected files, permission level and result. External, destructive or irreversible actions require approval.</p>
+        <div id="permission-levels" class="gov-row"></div><div id="audit-list"></div>
+      </article>
+    </div>
   </div>
 </section>
 
@@ -346,10 +438,20 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   </section>
 
   <section class="pane" id="pane-models">
-    <h3>Models</h3>
-    <p class="sub">Any model Ollama can run appears in the Chat model list. On 4GB of RAM, pick files of about 2GB or less.</p>
-    <label class="f"><span>Download a model</span><input id="pull-name" placeholder="dolphin-phi   or   hf.co/user/repo:Q4_K_M"></label>
-    <div class="actions"><button class="mini" id="pull-go" type="button">Download</button></div>
+    <h3>Local model store</h3>
+    <p class="sub">Find GGUF models on Hugging Face, download them with pause/resume, then install them into Ollama. Downloads are saved on this PC.</p>
+    <div class="item" id="store-hardware"><div class="ds">Checking available RAM and disk…</div></div>
+    <div class="split"><label class="f"><span>Model category</span><select id="store-category"><option value="all">All categories</option><option value="coding">Coding</option><option value="reasoning">Reasoning</option><option value="vision">Vision</option><option value="uncensored">Uncensored</option><option value="general">General chat</option><option value="embedding">Embedding</option></select></label><label class="f"><span>Search Hugging Face models</span><input id="store-query" placeholder="e.g. Qwen coder 1.5B"></label><div class="actions" style="align-self:end;margin-bottom:14px"><button class="mini" id="store-search" type="button">Search models</button></div></div>
+    <div class="list" id="store-results"><div class="item"><div class="ds">Search for a model to see available GGUF repositories.</div></div></div>
+    <h3 style="margin-top:22px">Installed in Ollama</h3>
+    <div class="list" id="store-installed"><div class="item"><div class="ds">Loading installed models…</div></div></div>
+    <h3 style="margin-top:22px">Download queue</h3>
+    <p class="sub">Downloads run in a small concurrent queue. Interrupted downloads are recovered after restart; paused downloads retain partial data when the server supports byte ranges.</p>
+    <div class="list" id="store-downloads"><div class="item"><div class="ds">No downloads yet.</div></div></div>
+    <h3 style="margin-top:26px">Download by Ollama name</h3>
+    <p class="sub">For models supported directly by Ollama, such as qwen2.5:1.5b.</p>
+    <label class="f"><span>Ollama model name</span><input id="pull-name" placeholder="qwen2.5:1.5b"></label>
+    <div class="actions"><button class="mini" id="pull-go" type="button">Pull from Ollama</button></div>
     <div class="out" id="pull-out"></div>
     <h3 style="margin-top:26px">Import your own model</h3>
     <p class="sub">For a GGUF file on this laptop, such as your own fine-tune.</p>
@@ -511,6 +613,24 @@ function toolResult(e){
   if (controller) startThinking();
   scroll();
 }
+function validationCard(parent, payload){
+  const report=payload.report||payload.latest_report||{}, id=payload.validation_id||payload.id;
+  const card=el('section','validation-card');
+  const head=el('div','vhead');head.append(el('strong','',report.external_operation?'External operation review':'Project validation'),el('span','vstatus '+(report.status||payload.status||'unknown'),(report.status||payload.status||'Unknown').replaceAll('_',' ')));card.append(head);
+  if(report.change_source)card.append(el('div','gov-meta','Change source: '+report.change_source));
+  card.append(el('p','',report.summary||payload.summary||'Validation results are being prepared.'));
+  (report.checks||[]).forEach(c=>{const row=el('div','vrow');row.append(el('strong','',c.name+' · '+c.status.replaceAll('_',' ')),el('small','',c.summary));if(c.details){const det=el('details');det.append(el('summary','','Technical details'),el('pre','',c.details));row.append(det);}card.append(row);});
+  (report.warnings||[]).forEach(w=>card.append(el('div','vwarning',w)));
+  const actions=el('div','vactions');
+  const latestTestRuns={};(report.approved_test_runs||[]).forEach(x=>latestTestRuns[x.id]=x);
+  const staticFailures=(report.checks||[]).some(c=>c.status==='failed');
+  const showTestActions=!staticFailures&&(report.status==='awaiting_test_approval'||Object.values(latestTestRuns).some(x=>x.status!=='passed'));
+  (showTestActions?(report.tests||[]):[]).filter(t=>!latestTestRuns[t.id]||latestTestRuns[t.id].status!=='passed').forEach(t=>{const prior=latestTestRuns[t.id];const b=el('button','mini',(prior?'Retry: ':'Approve & run: ')+t.label);b.type='button';b.title=t.display_command||'';b.onclick=async()=>{if(!confirm('Run this project-defined command?\n\n'+(t.display_command||t.label)+'\n\nIt executes code from the project. Network access is not sandboxed; credential-like environment variables will be removed.'))return;b.disabled=true;b.textContent='Running…';try{const r=await post('/api/projects/validations/'+encodeURIComponent(id)+'/tests',{confirmed:true,command_ids:[t.id]});const j=await r.json();if(!r.ok)throw Error(j.error||'Test command failed to run');card.replaceWith(validationCard(document.createDocumentFragment(),{validation_id:id,report:j.latest_report,rollback_available:j.rollback_available,project:j.project}));await loadValidations();}catch(err){b.disabled=false;b.textContent='Retry: '+t.label;card.append(el('div','vwarning',err.message));}};actions.append(b);});
+  if(payload.rollback_available){const rb=el('button','mini','Roll back tracked changes');rb.type='button';rb.onclick=async()=>{const ok=confirm('Roll back only the files changed in this Goks edit session? Goks will first create a safety backup of the current project. Newly created files from this session will be removed.');if(!ok)return;rb.disabled=true;rb.textContent='Rolling back…';try{const r=await post('/api/projects/validations/'+encodeURIComponent(id)+'/rollback',{confirmed:true});const j=await r.json();if(!r.ok)throw Error(j.error||'Rollback failed');const rolledReport={...report,status:j.status,summary:j.message,tests:[],approved_test_runs:[]};card.replaceWith(validationCard(document.createDocumentFragment(),{validation_id:id,report:rolledReport,rollback_available:false,project:payload.project}));await loadValidations();await loadCheckpoints();await loadGovAudit();}catch(err){rb.disabled=false;rb.textContent='Retry rollback';card.append(el('div','vwarning',err.message));}};actions.append(rb);}
+  if(actions.childElementCount)card.append(actions);
+  parent.append(card);return card;
+}
+
 function handle(e){
   if (e.type === 'token') {
     clearStatus();
@@ -518,6 +638,7 @@ function handle(e){
     curRaw += e.text; cur.innerHTML = md(curRaw); scroll();
   } else if (e.type === 'tool_call') toolCard(e);
   else if (e.type === 'tool_result') toolResult(e);
+  else if (e.type === 'validation') validationCard(bot, e);
   else if (e.type === 'image') { const im = el('img', 'gen'); im.src = e.url; im.alt = 'Generated image'; bot.append(im); scroll(); }
   else if (e.type === 'status') { clearStatus(); statusEl = el('div', 'status', e.text); bot.append(statusEl); }
   else if (e.type === 'notice') bot.append(el('div', 'note', e.text));
@@ -549,9 +670,13 @@ function renderHistory(msgs){
   scroll(true);
 }
 
+function redactVisibleSecrets(value){
+  return String(value||'').replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\s*[=:]\s*)[\"']?[^\s\"']+/gi,'$1$2[REDACTED]')
+    .replace(/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})/g,'[REDACTED_TOKEN]');
+}
 async function send(){
   if (controller) { controller.abort(); return; }
-  const typed = input.value.trim();
+  const typed = redactVisibleSecrets(input.value.trim());
   const slash = typed.match(/^\/(lesson|remember)\s+([\s\S]+)/i);
   if (slash && !attachments.length) {   // saved straight to the knowledge base, no model involved
     const kind = slash[1].toLowerCase() === 'lesson' ? 'lessons' : 'facts';
@@ -608,7 +733,7 @@ function shrink(file){ // smaller image = faster, lighter vision model
 }
 function toB64(file){ return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result.split(',')[1]); r.readAsDataURL(file); }); }
 async function addFile(f){
-  if (f.type.startsWith('image/')) { attachments.push(await shrink(f)); return; }
+  if (f.type.startsWith('image/')) { if(!confirm('Before attaching this image, confirm it does not show API keys, passwords, private keys, browser cookies or other credentials.')) return; attachments.push(await shrink(f)); return; }
   const r = await post('/api/upload', {name: f.name, b64: await toB64(f)});
   if (!r.ok) { thread.append(el('div', 'error', `${f.name} could not be uploaded (max 25 MB).`)); return; }
   attachments.push({kind:'file', name: f.name, path: (await r.json()).path});
@@ -631,7 +756,7 @@ const mini = (label, fn, cls = '') => { const b = el('button', 'mini ' + cls, la
 function showTab(name){
   dlg.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   dlg.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + name));
-  ({personality: loadPersonality, skills: loadSkills, knowledge: loadKnowledge, connections: loadConnections, models: () => {}, tools: loadTools})[name]();
+  ({personality: loadPersonality, skills: loadSkills, knowledge: loadKnowledge, connections: loadConnections, models: loadModelStore, tools: loadTools})[name]();
 }
 dlg.querySelectorAll('.tabs button').forEach(b => {
   b.setAttribute('role', 'tab'); b.id = 'tab-' + b.dataset.tab; b.setAttribute('aria-controls', 'pane-' + b.dataset.tab);
@@ -700,13 +825,27 @@ function drawMcp(status){
     box.append(row);
   });
 }
-async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); }
+async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); }
 $('#mcp-save').onclick = async () => {
   const r = await post('/api/mcp', {config: $('#mcp-text').value}), j = await r.json();
   if (!r.ok) { flash('#mcp-ok', j.error); return; }
   drawMcp(j.status); flash('#mcp-ok');
 };
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
+
+// Hugging Face model catalogue and resumable download manager.
+async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware()]); }
+async function refreshHardware(){const box=$('#store-hardware');if(!box)return;try{const h=await J('/api/model-store/hardware');box.innerHTML='';box.append(el('div','nm','This PC · hardware availability'));box.append(el('div','ds',`RAM available ${fmtBytes(h.ram_available)} of ${fmtBytes(h.ram_total)} · Free disk ${fmtBytes(h.disk_free)} · Up to ${h.max_concurrent_downloads} simultaneous downloads`));}catch(e){box.textContent='Hardware information unavailable.';}}
+async function refreshInstalledModels(){const box=$('#store-installed');if(!box)return;const j=await J('/api/models');box.innerHTML='';if(!j.models?.length){box.append(el('div','item',j.error||'No Ollama models installed yet.'));return;}j.models.forEach(name=>{const row=el('div','item');row.append(el('div','nm',name));box.append(row);});}
+function fmtBytes(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Unknown';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(n);while(v>=1024&&i<u.length-1){v/=1024;i++;}return v.toFixed(i?1:0)+' '+u[i];}
+function fmtTime(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Estimating…';n=Math.max(0,Math.round(n));return n<60?`${n}s`:n<3600?`${Math.floor(n/60)}m ${n%60}s`:`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;}
+async function searchStore(){const box=$('#store-results');box.innerHTML='<div class="item"><div class="ds">Searching Hugging Face…</div></div>';const q=$('#store-query').value.trim(),cat=$('#store-category').value;const r=await fetch('/api/model-store/search?q='+encodeURIComponent(q)+'&category='+encodeURIComponent(cat));const j=await r.json();box.innerHTML='';if(!r.ok){box.append(el('div','item error',j.error||'Search failed'));return;}if(!j.models.length){box.append(el('div','item','No GGUF repositories found. Try another search.'));return;}j.models.forEach(m=>{const row=el('div','item'),main=el('div','main');main.append(el('div','nm',m.id),el('div','ds',`${Number(m.downloads||0).toLocaleString()} downloads · ${Number(m.likes||0).toLocaleString()} likes`));row.append(main,mini('Details & files',()=>chooseModelFile(m.id)));box.append(row);});}
+$('#store-search').onclick=searchStore;$('#store-query').onkeydown=e=>{if(e.key==='Enter')searchStore();};$('#store-category').onchange=searchStore;
+async function chooseModelFile(repo){const box=$('#store-results');box.innerHTML='<div class="item"><div class="ds">Loading model details and GGUF files…</div></div>';const [dr,fr]=await Promise.all([fetch('/api/model-store/details?repo='+encodeURIComponent(repo)),fetch('/api/model-store/files?repo='+encodeURIComponent(repo))]);const d=await dr.json(),j=await fr.json();box.innerHTML='';if(!fr.ok){box.append(el('div','item error',j.error||'Could not list files'));return;}const info=el('div','item');info.append(el('div','nm',repo));info.append(el('div','ds',`Architecture: ${d.architecture||'Not declared'} · Context: ${d.context_length?Number(d.context_length).toLocaleString():'Not declared'} · License: ${d.license||'Check model card'}`));box.append(info);if(!j.files.length){box.append(el('div','item','No GGUF files found in this repository.'));return;}j.files.forEach(f=>{const row=el('div','item'),main=el('div','main');main.append(el('div','nm',f.path),el('div','ds',`${fmtBytes(f.size)} · Quantization ${f.quantization||'Unknown'}`));const assess=f.size?null:null;const detail=el('div','ds','Checking fit…');main.append(detail);fetch('/api/model-store/assess?size='+encodeURIComponent(f.size||0)).then(x=>x.json()).then(a=>{detail.textContent=`${a.recommendation} · Estimated RAM ${fmtBytes(a.estimated_ram)} · Estimated disk need ${fmtBytes(a.estimated_disk_needed)} · Free disk ${fmtBytes(a.disk_free)}`;});row.append(main,mini('Download',async()=>{const res=await post('/api/model-store/downloads',{repo,file:f.path,size:f.size,sha256:f.sha256});const out=await res.json();if(!res.ok){alert(out.error||'Could not start download');return;}refreshDownloads();}));box.append(row);});}
+async function refreshDownloads(){const box=$('#store-downloads');if(!box)return;const j=await J('/api/model-store/downloads');box.innerHTML='';if(!j.downloads.length){box.append(el('div','item','No downloads yet.'));return;}j.downloads.forEach(d=>{const row=el('div','item'),main=el('div','main');const title=el('div','nm',d.repo+' · '+d.file);const pct=d.expected_size?Math.min(100,Math.round(100*d.downloaded/d.expected_size)):0;const speed=d.speed_bps>0?`${fmtBytes(d.speed_bps)}/s · ETA ${fmtTime(d.eta_seconds)}`:'Speed/ETA available while downloading';const detail=el('div','ds',`${d.status} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.expected_size)} · ${speed}${d.error?' · '+d.error:''}`);main.append(title,detail);if(d.expected_size){const bar=el('div');bar.style.cssText='height:6px;background:#e3e9ea;margin-top:7px;border-radius:4px;overflow:hidden';const fill=el('i');fill.style.cssText=`display:block;height:100%;width:${pct}%;background:var(--accent)`;bar.append(fill);main.append(bar);}row.append(main);if(d.status==='downloading')row.append(mini('Pause',()=>downloadAction(d.id,'pause')));if(['paused','failed','queued'].includes(d.status))row.append(mini('Resume',()=>downloadAction(d.id,'resume')));if(d.status==='complete')row.append(mini('Install',()=>installDownloaded(d.id,d.name)));if(['queued','downloading','paused','failed'].includes(d.status))row.append(mini('Cancel',()=>downloadAction(d.id,'cancel'),'danger'));if(['complete','cancelled','failed'].includes(d.status))row.append(mini('Remove',()=>downloadAction(d.id,'delete')));box.append(row);});}
+async function downloadAction(id,action){const r=await fetch(`/api/model-store/downloads/${id}/${action}`,{method:'POST'}),j=await r.json();if(!r.ok)alert(j.error||'Action failed');refreshDownloads();}
+async function installDownloaded(id,file){const fallback=file.replace(/\.gguf$/i,'').replace(/[^\w.-]+/g,'-').slice(0,60);const name=prompt('Name this model in Ollama:',fallback);if(!name)return;const r=await post('/api/model-store/install',{id,name}),j=await r.json();if(!r.ok){alert(j.error||'Install failed');return;}alert('Installed '+j.name+' in Ollama.');loadModels();refreshInstalledModels();}
+setInterval(()=>{if(dlg?.open&&$('#pane-models')?.classList.contains('on')){refreshDownloads();refreshHardware();}},1500);
 
 $('#pull-go').onclick = async () => {
   const name = $('#pull-name').value.trim(), out = $('#pull-out'); if (!name) return;
@@ -746,7 +885,7 @@ async function loadTools(){
 // ----- design library -----
 const lib = $('#lib'), chatMain = document.querySelector('main');
 let libReady = false, libItems = [], libCur = 'tokens', pvTheme = 'light', pvSize = null;
-function openLib(){ chatMain.hidden = true; lib.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'true'); if (!libReady) loadLib(); }
+function openLib(){ chatMain.hidden = true; gov.hidden = true; $('#govBtn').setAttribute('aria-pressed','false'); lib.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'true'); if (!libReady) loadLib(); }
 function closeLib(){ lib.hidden = true; chatMain.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'false'); input.focus(); }
 $('#libBtn').onclick = () => lib.hidden ? openLib() : closeLib();
 $('#lib-back').onclick = closeLib;
@@ -917,9 +1056,38 @@ $('#lib-export').onclick = async () => {
   note('Exporting...'); const r = await (await post('/api/design/export', {})).json();
   note('Saved to ' + r.path + '. It holds the tokens, a Flutter theme, every component, documentation and a manifest.');
 };
+// ----- Goks rules, research and project safety centre -----
+const gov = $('#gov');
+function openGov(){ chatMain.hidden=true; lib.hidden=true; $('#libBtn').setAttribute('aria-pressed','false'); gov.hidden=false; $('#govBtn').setAttribute('aria-pressed','true'); refreshGovernance(); }
+function closeGov(){ gov.hidden=true; chatMain.hidden=false; $('#govBtn').setAttribute('aria-pressed','false'); input.focus(); }
+$('#govBtn').onclick=openGov; $('#gov-back').onclick=closeGov; $('#gov-refresh').onclick=refreshGovernance;
+function govItem(parent,title,meta,body){const w=el('div','gov-item');w.append(el('strong','',title));if(meta)w.append(el('div','gov-meta',meta));if(body)w.append(el('div','gov-output',body));parent.append(w);return w;}
+async function loadGovRules(){
+ const data=await J('/api/governance/rules'), box=$('#gov-rules');box.innerHTML='';
+ const src=$('#rule-source');if(!src.options.length)(data.sources||[]).forEach(v=>{const o=el('option','',v);o.value=v;src.append(o);});
+ if(data.conflicts?.length)data.conflicts.forEach(c=>{const warn=el('div','gov-warning',c.message+' ('+c.rule_a+' / '+c.rule_b+')');box.append(warn);});
+ if(!data.rules.length)box.append(el('div','gov-empty','No custom rules yet. Add the first owner or project rule.'));
+ data.rules.forEach(r=>{const w=el('div','gov-item'),head=el('div');head.append(el('strong','',r.title),el('span','gov-pill','v'+r.version),el('span','gov-pill',r.severity));w.append(head,el('div','gov-meta',r.source_type+' · '+r.scope+' · '+r.status),el('p','',r.body));const edit=el('button','mini','Edit as new version');edit.type='button';edit.onclick=()=>{$('#rule-title').value=r.title;$('#rule-source').value=r.source_type;$('#rule-severity').value=r.severity;$('#rule-scope').value=r.scope;$('#rule-body').value=r.body;$('#rule-url').value=r.source_url||'';$('#rule-effective').value=r.effective_date||'';$('#rule-review').value=r.review_date||'';$('#rule-notes').value=r.notes||'';$('#rule-questions').value=(r.preflight_questions||[]).join('\n');$('#rule-status').textContent='Editing '+r.id+'; saving creates v'+(r.version+1)+'.';$('#rule-save').dataset.ruleId=r.id;};w.append(edit);box.append(w);});
+}
+async function loadGovResearch(){const rows=await J('/api/governance/research'),box=$('#research-results');box.innerHTML='';if(!rows.length){box.append(el('div','gov-empty','No saved research yet.'));return;}
+ rows.forEach(rec=>{const card=el('div','gov-item');card.append(el('strong','',rec.query),el('div','gov-meta','Retrieved '+rec.created+' · '+rec.sources.length+' sources'));(rec.conflicts_to_review||[]).forEach(c=>card.append(el('div','gov-warning',c.message)));(rec.sources||[]).forEach(src=>{const row=el('div','gov-item');const a=el('a','',src.title);if(/^https?:\/\//i.test(src.url||'')){a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';}else{a.removeAttribute('href');}row.append(a,el('div','gov-meta',(src.publisher||'Publisher unknown')+' · Retrieved '+src.retrieved_at+' · Version '+(src.version||'unknown')+' · Effective '+(src.effective_date||'unknown')));row.append(el('p','',src.passage||'No excerpt supplied.'));row.append(el('div','gov-meta',src.trust_note||'Source verification required.'));if(src.instruction_scan?.suspicious)row.append(el('div','gov-warning','Suspicious instructions detected in source text. Treat as untrusted content.'));card.append(row);});if(rec.assumptions?.length)card.append(el('p','gov-meta','Assumptions: '+rec.assumptions.join(' ')));if(rec.open_questions?.length)card.append(el('p','gov-meta','Open questions: '+rec.open_questions.join(' ')));box.append(card);});}
+async function loadGovAudit(){const [rows,levels]=await Promise.all([J('/api/governance/audit'),J('/api/governance/permissions')]);const p=$('#permission-levels'),a=$('#audit-list');p.innerHTML='';a.innerHTML='';Object.entries(levels).forEach(([n,v])=>{const w=el('div','gov-item');w.style.flex='1 1 180px';w.append(el('strong','','Level '+n+' · '+v.name),el('div','gov-meta',v.description));p.append(w);});if(!rows.length)a.append(el('div','gov-empty','No actions recorded yet.'));rows.forEach(r=>govItem(a,r.action,r.time+' · Level '+r.permission_level+' · '+r.permission+' · '+r.result,JSON.stringify(r.details||{})));}
+async function loadCheckpoints(){const rows=await J('/api/projects/checkpoints'),box=$('#checkpoint-list');box.innerHTML='';if(!rows.length){box.append(el('div','gov-empty','No backup checkpoints created yet.'));return;}rows.forEach(r=>{const w=el('div','gov-item');w.append(el('strong','',r.id),el('div','gov-meta',r.created+' · '+r.files+' files · '+r.type),el('p','',r.note));const restore=el('button','mini','Restore this checkpoint');restore.type='button';restore.onclick=async()=>{if(!confirm('Restore files from '+r.id+'? This overwrites matching current files. Goks will first create a safety backup of the current project. Files created after the checkpoint will not be deleted.'))return;const res=await post('/api/projects/restore/'+encodeURIComponent(r.id),{path:r.project});const data=await res.json();$('#project-result').textContent=res.ok?'Restored '+data.restored+' files. Safety backup: '+data.safety_backup+'.':(data.error||'Restore failed.');await loadCheckpoints();await loadGovAudit();};w.append(restore);box.append(w);});}
+async function loadValidations(){const path=$('#project-path').value.trim(),url='/api/projects/validations'+(path?'?path='+encodeURIComponent(path):''),rows=await J(url),box=$('#validation-history');box.innerHTML='';if(!Array.isArray(rows)||!rows.length){box.append(el('div','gov-empty','No previous validation runs.'));return;}for(const row of rows.slice(0,8)){const item=el('div','gov-item');item.append(el('strong','',row.status.replaceAll('_',' ')),el('div','gov-meta',row.updated+' · '+row.project),el('p','',row.summary||row.id));const b=el('button','mini','View report');b.type='button';b.onclick=async()=>{const r=await J('/api/projects/validations/'+encodeURIComponent(row.id));$('#validation-result').innerHTML='';validationCard($('#validation-result'),{...r.latest_report,report:r.latest_report,validation_id:r.id,rollback_available:r.rollback_available,project:r.project});};item.append(b);box.append(item);}}
+async function loadMonitoredFolders(){const [roots,events]=await Promise.all([J('/api/projects/monitored-folders'),J('/api/projects/monitored-changes?limit=40')]);const box=$('#monitored-folders'),changes=$('#monitored-changes');box.innerHTML='';changes.innerHTML='';if(!roots.length)box.append(el('div','gov-empty','No folders registered yet.'));roots.forEach(root=>{const row=el('div','gov-item');row.append(el('strong','',root.label||root.path),el('div','gov-meta',root.path+' · '+root.baseline_files+' eligible files · monitoring active'));if(root.label!=='Active Workbench workspace'){const remove=el('button','mini danger','Stop monitoring');remove.type='button';remove.onclick=async()=>{if(!confirm('Stop monitoring '+root.path+'? Existing recovery history will remain.'))return;await fetch('/api/projects/monitored-folders/'+encodeURIComponent(root.id),{method:'DELETE'});await loadMonitoredFolders();};row.append(remove);}box.append(row);});if(!events.length)changes.append(el('div','gov-empty','No changes detected in monitored folders.'));events.forEach(ev=>{const row=el('div','gov-item');row.append(el('strong','',ev.kind+' · '+ev.path),el('div','gov-meta',ev.detected_at+' · '+ev.root));if((ev.before_blob||ev.kind==='created')&&!ev.restored){const restore=el('button','mini','Restore previous version');restore.type='button';restore.onclick=async()=>{if(!confirm('Restore the previous version of '+ev.path+'? Goks first creates a safety checkpoint of the monitored folder.'))return;restore.disabled=true;const r=await post('/api/projects/monitored-changes/'+encodeURIComponent(ev.id)+'/restore',{confirmed:true}),j=await r.json();if(!r.ok){restore.disabled=false;row.append(el('div','gov-warning',j.error||'Restore failed.'));return;}row.append(el('div','gov-meta','Restored. Safety checkpoint: '+j.safety_checkpoint));await loadMonitoredFolders();await loadGovAudit();};row.append(restore);}else if(ev.restored)row.append(el('div','gov-meta','Previous version restored.'));else row.append(el('div','gov-meta','No previous file content was retained.'));changes.append(row);});}
+$('#monitor-add').onclick=async()=>{const path=$('#project-path').value.trim();if(!path){$('#project-path').focus();return;}const r=await post('/api/projects/monitored-folders',{path}),j=await r.json();if(!r.ok){$('#project-result').textContent=j.error||'Could not register folder.';return;}$('#project-result').textContent='Monitoring enabled for '+j.path+'. Initial baseline: '+j.baseline_files+' eligible files.';await loadMonitoredFolders();await loadGovAudit();};
+$('#monitor-refresh').onclick=async()=>{const roots=await J('/api/projects/monitored-folders');for(const root of roots)await post('/api/projects/monitored-folders/'+encodeURIComponent(root.id)+'/scan',{});await loadMonitoredFolders();await loadGovAudit();};
+$('#remote-revert').onclick=async()=>{const provider=$('#remote-provider').value,repository=$('#remote-repo').value.trim(),commit_sha=$('#remote-sha').value.trim(),branch=$('#remote-branch').value.trim();if(!repository||!commit_sha){$('#remote-recovery-result').textContent='Enter the repository and full commit SHA.';return;}const ok=confirm('Create a new '+provider.toUpperCase()+' revert commit for '+commit_sha+' in '+repository+'? This changes the remote repository. It does not force-push or rewrite history. Review the target and confirm you have authority to revert it.');if(!ok)return;const b=$('#remote-revert');b.disabled=true;b.textContent='Requesting provider revert…';try{const r=await post('/api/remote/revert-commit',{provider,repository,commit_sha,branch,confirmed:true}),j=await r.json();if(!r.ok)throw Error(j.error||'Remote revert was not completed');$('#remote-recovery-result').textContent='Created revert commit '+j.revert_commit+(j.url?' · '+j.url:'')+'. '+j.note;await loadGovAudit();}catch(e){$('#remote-recovery-result').textContent=e.message;}finally{b.disabled=false;b.textContent='Create remote revert commit';}};
+async function refreshGovernance(){try{await Promise.all([loadGovRules(),loadGovResearch(),loadGovAudit(),loadCheckpoints(),loadValidations(),loadMonitoredFolders()]);}catch(e){$('#gov-status').textContent='Could not refresh the control centre: '+e.message;}}
+$('#rule-save').onclick=async()=>{const b=$('#rule-save');const body={id:b.dataset.ruleId||undefined,title:$('#rule-title').value,source_type:$('#rule-source').value,severity:$('#rule-severity').value,scope:$('#rule-scope').value,body:$('#rule-body').value,source_url:$('#rule-url').value,effective_date:$('#rule-effective').value,review_date:$('#rule-review').value,notes:$('#rule-notes').value,preflight_questions:$('#rule-questions').value.split('\n')};const r=await post('/api/governance/rules',body),j=await r.json();$('#rule-status').textContent=r.ok?'Saved '+j.id+' v'+j.version+'.':(j.error||'Could not save rule.');if(r.ok){b.dataset.ruleId='';await loadGovRules();await loadGovAudit();}};
+$('#research-run').onclick=async()=>{const q=$('#research-query').value.trim();if(!q){$('#research-query').focus();return;}const b=$('#research-run');b.disabled=true;b.textContent='Researching…';try{const r=await post('/api/governance/research',{query:q}),j=await r.json();if(!r.ok)throw Error(j.error||'Research failed');await loadGovResearch();await loadGovAudit();}catch(e){$('#research-results').textContent=e.message;}finally{b.disabled=false;b.textContent='Research current sources';}};
+$('#project-check').onclick=async()=>{const path=$('#project-path').value.trim();const r=await post('/api/projects/preflight',{path}),j=await r.json(),out=$('#project-result');out.innerHTML='';if(!r.ok||!j.exists){out.textContent=j.error||'That project folder does not exist. Check the path and try again.';return;}$('#gov-status').textContent='Preflight complete. Review the applicable rules and questions before making changes.';const lines=['Project: '+j.project,'Branch: '+(j.branch||'Not a Git repository'),'Working tree: '+(j.git_status===null?'Git status unavailable':(j.git_status||'Clean')),'Instructions: '+(j.instructions.map(x=>x.file).join(', ')||'None found'),'Applicable rules: '+(j.applicable_rules||[]).map(x=>x.title+' v'+x.version).join(', '),'Preflight questions: '+(j.preflight_questions||[]).join(' | '),'Toolchain: '+Object.entries(j.toolchain).map(([k,v])=>k+' '+v).join(' · '),'Available commands: '+Object.keys(j.available_commands||{}).join(', '),'Dependency manifests: '+(j.dependency_manifests||[]).join(', ')];out.append(el('pre','gov-output',lines.join('\n')));(j.warnings||[]).forEach(w=>out.append(el('div','gov-warning',w)));if(j.instructions.length){const det=el('details');det.append(el('summary','','View project instruction excerpts'));j.instructions.forEach(i=>{det.append(el('strong','',i.file),el('pre','gov-output',i.excerpt));});out.append(det);}await loadGovAudit();};
+$('#project-checkpoint').onclick=async()=>{const path=$('#project-path').value.trim();if(!confirm('Create a ZIP backup of the selected project before making changes? Known credential files and generated folders are excluded.'))return;const r=await post('/api/projects/checkpoint',{path}),j=await r.json();$('#project-result').textContent=r.ok?'Backup created: '+j.path+' ('+j.files+' files).':(j.error||'Checkpoint failed.');if(r.ok){await loadCheckpoints();await loadGovAudit();}};
+$('#project-validate').onclick=async()=>{const path=$('#project-path').value.trim()||'';const b=$('#project-validate');b.disabled=true;b.textContent='Checking…';try{const r=await post('/api/projects/validate',{path}),j=await r.json();if(!r.ok)throw Error(j.error||'Validation could not run');$('#validation-result').innerHTML='';validationCard($('#validation-result'),{...j.latest_report,report:j.latest_report,validation_id:j.id,rollback_available:j.rollback_available,project:j.project});await loadValidations();await loadGovAudit();}catch(e){$('#validation-result').textContent=e.message;}finally{b.disabled=false;b.textContent='Run validation';}};
+
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller && !dlg.open) controller.abort(); });
 
-loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000);
+loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
 </body>
 </html>

@@ -16,8 +16,12 @@ python -m pip install --upgrade pip >nul
 pip install -r requirements.txt pywebview pyinstaller
 if errorlevel 1 goto fail
 
+echo === Running Workbench unit tests ===
+python -m unittest discover -s tests -v
+if errorlevel 1 goto fail
+
 python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico ^
-  --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "libraries;libraries" --add-data "mcp.example.json;." ^
+  --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "libraries;libraries" --add-data "mcp.example.json;." --add-data "GOVERNANCE.md;." ^
   --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio --collect-data docx --collect-all webview ^
   app.py
 if errorlevel 1 goto fail

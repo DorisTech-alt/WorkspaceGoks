@@ -1,0 +1,26 @@
+{
+  "name": "audit-entry",
+  "title": "Action audit entry",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Records an action, permission level, timestamp and outcome in a compact readable row.",
+  "html": "<article class=\"gk-audit-entry\"><div class=\"gk-audit-main\"><h3>Created a project backup</h3><p>Level 3 · Approved file and project operation</p></div><div class=\"gk-audit-result\"><span>Completed</span><time datetime=\"2026-12-21T10:30:00Z\">2026-12-21 10:30 UTC</time></div></article>",
+  "css": ".gk-audit-entry{display:flex;justify-content:space-between;gap:1rem;align-items:start;flex-wrap:wrap;padding:.85rem 0;border-bottom:1px solid var(--gk-color-line);color:var(--gk-color-ink)}.gk-audit-entry h3{margin:0;font-size:var(--gk-text-md)}.gk-audit-entry p,.gk-audit-result time{margin:.25rem 0 0;color:var(--gk-color-inkMuted);font-size:var(--gk-text-sm)}.gk-audit-result{display:grid;gap:.2rem;text-align:right}.gk-audit-result span{font-weight:700}",
+  "usage": "Use this pattern in the Goks control centre. Replace sample values with source-backed project data.",
+  "accessibility": [
+    "The action and outcome are written in plain language.",
+    "Timestamp uses a semantic time element."
+  ],
+  "responsive": "Content wraps on narrow screens; keep action controls reachable without horizontal scrolling.",
+  "avoid": [
+    "Keep raw command output in a separate technical detail view."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks governance and project-safety interface",
+  "previewHeight": 240,
+  "defaultSize": "desktop",
+  "updated": "2026-12-21"
+}

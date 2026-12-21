@@ -1,0 +1,26 @@
+{
+  "name": "checkpoint-card",
+  "title": "Project checkpoint card",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Shows backup identity, project, creation date and a clearly labelled restore action.",
+  "html": "<article class=\"gk-checkpoint-card\"><div><h3>Before dependency update</h3><p class=\"gk-checkpoint-project\">Project · inventory-dashboard</p><p class=\"gk-checkpoint-meta\">Created 2026-12-21 · 38 files backed up</p></div><div class=\"gk-checkpoint-actions\"><span>Backup available</span><button type=\"button\">Review restore</button></div></article>",
+  "css": ".gk-checkpoint-card{display:flex;gap:1rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:1rem;border:1px solid var(--gk-color-border);border-radius:var(--gk-radius-lg);background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-checkpoint-card h3{margin:0 0 .3rem}.gk-checkpoint-project{margin:0;font-weight:650}.gk-checkpoint-meta{margin:.2rem 0 0;color:var(--gk-color-inkMuted);font-size:var(--gk-text-sm)}.gk-checkpoint-actions{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap}.gk-checkpoint-actions button{padding:.55rem .85rem;border:1px solid var(--gk-color-border);border-radius:var(--gk-radius-md);background:var(--gk-color-surface);color:var(--gk-color-ink);cursor:pointer}.gk-checkpoint-actions button:focus-visible{outline:2px solid var(--gk-color-focus);outline-offset:2px}",
+  "usage": "Use this pattern in the Goks control centre. Replace sample values with source-backed project data.",
+  "accessibility": [
+    "Restore is an explicit, labelled action.",
+    "Backup date and file count are visible."
+  ],
+  "responsive": "Content wraps on narrow screens; keep action controls reachable without horizontal scrolling.",
+  "avoid": [
+    "Do not trigger a restore merely by opening the card."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks governance and project-safety interface",
+  "previewHeight": 240,
+  "defaultSize": "desktop",
+  "updated": "2026-12-21"
+}

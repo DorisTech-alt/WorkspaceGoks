@@ -1,0 +1,26 @@
+{
+  "name": "permission-level-card",
+  "title": "Permission level card",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Explains an action permission level and what approval is required.",
+  "html": "<article class=\"gk-permission-card\"><p class=\"gk-permission-level\">Level 4</p><h3>Package installation and network access</h3><p>Install dependencies or contact external services only after approval.</p><p class=\"gk-permission-requirement\"><strong>Approval:</strong> Required before the action starts.</p></article>",
+  "css": ".gk-permission-card{padding:1rem;border:1px solid var(--gk-color-border);border-radius:var(--gk-radius-lg);background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-permission-level{display:inline-block;margin:0 0 .65rem;padding:.2rem .65rem;border-radius:var(--gk-radius-pill);background:var(--gk-color-surfaceAlt);font-weight:750}.gk-permission-card h3{margin:.2rem 0 .45rem}.gk-permission-requirement{margin:.9rem 0 0;padding-top:.75rem;border-top:1px solid var(--gk-color-line)}",
+  "usage": "Use this pattern in the Goks control centre. Replace sample values with source-backed project data.",
+  "accessibility": [
+    "Permission level is shown as text.",
+    "Approval requirements are stated in plain language."
+  ],
+  "responsive": "Content wraps on narrow screens; keep action controls reachable without horizontal scrolling.",
+  "avoid": [
+    "Do not use colour as the only indication of risk."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks governance and project-safety interface",
+  "previewHeight": 240,
+  "defaultSize": "desktop",
+  "updated": "2026-12-21"
+}

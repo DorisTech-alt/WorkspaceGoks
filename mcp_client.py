@@ -14,6 +14,12 @@ from pathlib import Path
 from paths import NOWIN
 
 
+def _redact(value: str) -> str:
+    value = re.sub(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*([=:]\s*)[\"']?[^\s\"']+", r"\1\2[REDACTED]", value or "")
+    value = re.sub(r"(?i)(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})", "[REDACTED_TOKEN]", value)
+    return value
+
+
 def _subst(v) -> str:
     """Lets mcp.json say "${GITHUB_TOKEN}" so secrets stay in environment variables, not in the file."""
     return re.sub(r"\$\{(\w+)\}", lambda m: os.environ.get(m.group(1), ""), str(v))
@@ -41,7 +47,11 @@ class McpServer:
         cmd = [self.cfg["command"], *map(str, self.cfg.get("args", []))]
         if os.name == "nt":
             cmd = ["cmd", "/c", *cmd]   # lets npx, .cmd and .bat launchers work on Windows
-        env = {**os.environ, **{k: _subst(v) for k, v in self.cfg.get("env", {}).items()}}
+        env_values = self.cfg.get("env", {})
+        for key, value in env_values.items():
+            if re.search(r"(?i)key|token|password|secret|credential", str(key)) and isinstance(value, str) and value and not (value.startswith("${") and value.endswith("}")):
+                raise ValueError(f"The {key} value must use an environment variable reference such as ${'{'}NAME{'}'}; raw credentials in mcp.json are blocked.")
+        env = {**os.environ, **{k: _subst(v) for k, v in env_values.items()}}
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      text=True, encoding="utf-8", errors="replace", env=env, creationflags=NOWIN)
         threading.Thread(target=self._pump_out, args=(self.proc,), daemon=True).start()
@@ -80,7 +90,7 @@ class McpServer:
     def _pump_err(self, proc) -> None:
         for line in proc.stderr:
             if line.strip():
-                self._err.append(line.strip()[:200])
+                self._err.append(_redact(line.strip())[:200])
 
     def request(self, method: str, params: dict = None, timeout: int = 60) -> dict:
         rid = next(self._ids)

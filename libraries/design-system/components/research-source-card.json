@@ -1,0 +1,27 @@
+{
+  "name": "research-source-card",
+  "title": "Research source card",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Displays source provenance, retrieval date, version and the exact excerpt used as evidence.",
+  "html": "<article class=\"gk-source-card\"><div class=\"gk-source-head\"><h3><a href=\"https://example.org/standard\">Official standard title</a></h3><span class=\"gk-source-status\">Unverified excerpt</span></div><p class=\"gk-source-publisher\">Publisher · example.org</p><p class=\"gk-source-meta\">Retrieved 2026-12-21 · Version 2.1 · Effective date not established</p><blockquote>Relevant passage from the source, preserved for review.</blockquote><p class=\"gk-source-note\">Open the original publication and confirm its current version before relying on this excerpt.</p></article>",
+  "css": ".gk-source-card{padding:1rem;border:1px solid var(--gk-color-border);border-radius:var(--gk-radius-lg);background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-source-head{display:flex;justify-content:space-between;gap:.75rem;align-items:start;flex-wrap:wrap}.gk-source-head h3{margin:0}.gk-source-card a{color:var(--gk-color-accent)}.gk-source-status,.gk-source-meta,.gk-source-note{font-size:var(--gk-text-sm);color:var(--gk-color-inkMuted)}.gk-source-publisher{font-weight:650}.gk-source-card blockquote{margin:1rem 0;padding:.75rem 1rem;border-left:3px solid var(--gk-color-accent);background:var(--gk-color-surfaceAlt)}",
+  "usage": "Use this pattern in the Goks control centre. Replace sample values with source-backed project data.",
+  "accessibility": [
+    "The source link has descriptive text.",
+    "Retrieval date and verification status are explicit.",
+    "The excerpt is visually separated from commentary."
+  ],
+  "responsive": "Content wraps on narrow screens; keep action controls reachable without horizontal scrolling.",
+  "avoid": [
+    "Do not present search snippets as verified legal advice."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks governance and project-safety interface",
+  "previewHeight": 240,
+  "defaultSize": "desktop",
+  "updated": "2026-12-21"
+}

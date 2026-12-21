@@ -10,3 +10,11 @@ workspace/
 settings.json
 personality.json
 mcp.json
+
+# Local governance evidence and backup data
+governance/audit.jsonl
+governance/research/
+governance/checkpoints/
+
+# Local validation reports and recovery session data
+governance/validation/
