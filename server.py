@@ -1090,6 +1090,19 @@ def subagents_roles():
     return subagents.describe_roles()
 
 
+@app.post("/api/subagents/test")
+async def subagents_test(request: Request):
+    body = await request.json()
+    try:
+        result = await asyncio.to_thread(subagents.test_subagent_models, body.get("roles"))
+        for item in result.get("results", []):
+            if item.get("error"):
+                item["error"] = redact_secrets(item["error"])
+        return result
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
 @app.post("/api/subagents/run")
 async def subagents_run(request: Request):
     body = await request.json()
@@ -1510,7 +1523,15 @@ def design_template(name: str):
     item = design_lib.get_template(name)
     if not item:
         return JSONResponse({"error": "Not found"}, status_code=404)
-    return item
+    if item.get("status") != "approved":
+        return JSONResponse({"error": "This template is not approved for insertion."}, status_code=404)
+    preview_css = "\\n".join(filter(None, (
+        design_lib.tokens_css(),
+        design_lib.preset_css(item.get("themePreset", "")),
+        design_lib.BASE_CSS,
+        str(item.get("css", "")),
+    )))
+    return {**item, "preview_css": preview_css}
 
 
 @app.get("/api/design/templates/{name}/preview")
