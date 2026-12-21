@@ -115,8 +115,9 @@ def _validate_task(task: str) -> str:
 
 def model_for(role: str) -> str:
     env_name = "GOKS_AGENT_" + role.upper() + "_MODEL"
-    selected = (os.getenv(env_name) or DEFAULT_MODEL).strip()
-    return selected or DEFAULT_MODEL
+    shared_model = (os.getenv("CODER_MODEL") or DEFAULT_MODEL).strip() or DEFAULT_MODEL
+    selected = (os.getenv(env_name) or shared_model).strip()
+    return selected or shared_model
 
 
 def _run_one(role: str, task: str) -> dict:
