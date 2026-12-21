@@ -1,0 +1,29 @@
+.subagent-header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap}
+.subagent-header h3{margin:0 0 4px}
+.subagent-header .sub{max-width:620px}
+.subagent-limit{font-size:.76rem;color:var(--accent);border:1px solid var(--line);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.subagent-boundary{padding:10px 12px;margin:12px 0 16px;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:.82rem;color:var(--muted)}
+.subagent-role-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 7px;font-size:.82rem}
+.subagent-hint{font-size:.74rem;color:var(--muted)}
+.subagent-roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.subagent-roles label{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}
+.subagent-roles label input{margin:3px 0 0;flex:0 0 auto}
+.subagent-roles label span{min-width:0;display:flex;flex-direction:column;gap:3px}
+.subagent-roles label strong{font-size:.79rem}
+.subagent-roles label small{font-size:.7rem;color:var(--muted);line-height:1.35}
+.subagent-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:14px 0}
+.subagent-actions #agents-status{font-size:.78rem;flex:1 1 190px}
+.subagent-results{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.subagent-summary{font-size:.76rem;font-weight:700;border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--muted)}
+.subagent-summary.completed{color:#17643a;background:#eaf7ef}
+.subagent-summary.partial{color:#704a12;background:#fff6e8}
+.subagent-summary.failed{color:#8b2924;background:#fff0ef}
+.subagent-card{border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;min-width:0}
+.subagent-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.subagent-card-head strong{font-size:.85rem}
+.subagent-state{font-size:.68rem;text-transform:uppercase;font-weight:750;color:var(--muted)}
+.subagent-state.completed{color:#17643a}.subagent-state.error{color:#a33a2c}
+.subagent-meta{display:block;color:var(--muted);font-size:.68rem;margin:4px 0 8px}
+.subagent-output{margin:0;padding:10px;border-radius:7px;background:#16232a;color:#dce7eb;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:.75rem/1.5 var(--mono)}
+.subagent-footnote{font-size:.72rem;color:var(--muted);line-height:1.45;margin:2px 0}
+@media(max-width:620px){.subagent-roles{grid-template-columns:1fr}.subagent-header{display:block}.subagent-limit{display:inline-block;margin:4px 0 8px}}

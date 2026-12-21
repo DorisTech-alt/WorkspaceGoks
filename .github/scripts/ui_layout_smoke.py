@@ -414,6 +414,33 @@ def main():
                 raise AssertionError("Page template did not hand off its template reference to the AI chat.")
             page.locator("#libBtn").click()
 
+            mock_agents = {
+                "status": "completed", "roles_requested": ["planner", "tester"],
+                "parallel_limit": 2, "elapsed_seconds": 0.8, "completed": 2, "failed": 0,
+                "results": [
+                    {"role": "planner", "title": "Product and technical planner", "model": "qa-model",
+                     "status": "completed", "elapsed_seconds": 0.4, "result": "Findings\\nRecommended actions\\nRisks and validation"},
+                    {"role": "tester", "title": "QA and test engineer", "model": "qa-model",
+                     "status": "completed", "elapsed_seconds": 0.4, "result": "Findings\\nAdd browser regression coverage."},
+                ],
+                "execution_boundary": "Advisory outputs only. No file or shell access."
+            }
+            page.route("**/api/subagents/run", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(mock_agents)))
+            page.locator("#brainBtn").click()
+            page.locator("#tab-subagents").click()
+            page.locator("#agents-task").fill("Review the responsive storefront editor and its QA coverage.")
+            page.locator("#agents-run").click()
+            page.wait_for_function(
+                "() => document.querySelectorAll('#agents-results .subagent-card').length === 2",
+                timeout=10000,
+            )
+            if not page.locator("#agents-send").is_visible():
+                raise AssertionError("Sub-agent findings cannot be forwarded to the main chat.")
+            page.locator("#agents-send").click()
+            if "SPECIALIST OUTPUTS" not in page.locator("#input").input_value():
+                raise AssertionError("Sub-agent findings were not placed in the main chat composer.")
+
             if page.locator("#studio").is_hidden():
                 page.locator("#studioBtn").click()
             page.locator("#studio-frame").wait_for(timeout=15000)

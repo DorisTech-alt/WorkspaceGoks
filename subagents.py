@@ -20,7 +20,8 @@ DEFAULT_ROLES = ("planner", "ui_designer", "frontend_engineer", "tester", "secur
 MAX_ROLES = 6
 MAX_PARALLEL = 3
 MAX_TASK_CHARS = 6000
-MAX_OUTPUT_CHARS = 5000
+MAX_OUTPUT_CHARS = 2400
+MAX_TOTAL_RESULT_CHARS = 9000
 NUM_CTX = max(2048, min(int(os.getenv("GOKS_SUBAGENT_NUM_CTX", "4096")), 8192))
 TIMEOUT = max(30, min(int(os.getenv("GOKS_SUBAGENT_TIMEOUT", "240")), 600))
 
@@ -88,11 +89,11 @@ def _roles(value) -> list[str]:
         requested = [str(part).strip().lower() for part in value if str(part).strip()]
     else:
         raise ValueError("Roles must be a comma-separated list or an array.")
-    normalized = list(dict.fromkeys(requested))
-    if not normalized:
+    if not requested:
         raise ValueError("Choose at least one specialist role.")
-    if len(normalized) > MAX_ROLES:
+    if len(requested) > MAX_ROLES:
         raise ValueError(f"Choose no more than {MAX_ROLES} specialist roles per run.")
+    normalized = list(dict.fromkeys(requested))
     unknown = [role for role in normalized if role not in ROLES]
     if unknown:
         raise ValueError("Unknown specialist role(s): " + ", ".join(unknown))
@@ -114,7 +115,8 @@ def _validate_task(task: str) -> str:
 
 def model_for(role: str) -> str:
     env_name = "GOKS_AGENT_" + role.upper() + "_MODEL"
-    return (os.getenv(env_name) or DEFAULT_MODEL).strip()
+    selected = (os.getenv(env_name) or DEFAULT_MODEL).strip()
+    return selected or DEFAULT_MODEL
 
 
 def _run_one(role: str, task: str) -> dict:
@@ -185,13 +187,19 @@ def run_subagents(task: str, roles=None) -> dict:
             role = futures[future]
             try:
                 results_by_role[role] = future.result()
-            except Exception as exc:  # defensive boundary for unexpected worker errors
+            except Exception as exc:
                 results_by_role[role] = {
                     "role": role, "title": ROLES[role]["title"],
                     "model": model_for(role), "status": "error",
                     "error": str(exc).replace("\n", " ")[:500],
                 }
     results = [results_by_role[role] for role in selected]
+    remaining = MAX_TOTAL_RESULT_CHARS
+    for item in results:
+        if item.get("result"):
+            if len(item["result"]) > remaining:
+                item["result"] = item["result"][:remaining] + "\n[Combined specialist output limit reached.]"
+            remaining = max(0, remaining - len(item.get("result", "")))
     completed = sum(item["status"] == "completed" for item in results)
     status = "completed" if completed == len(results) else ("partial" if completed else "failed")
     return {
@@ -206,5 +214,22 @@ def run_subagents(task: str, roles=None) -> dict:
             "Specialist outputs are recommendations only. Sub-agents cannot read or write workspace files, "
             "run commands, call external tools or apply code. The parent Workbench agent must review and "
             "validate any proposed changes."
+        ),
+    }
+
+
+def describe_roles() -> dict:
+    """Return the role catalogue and advisory execution boundary for the local UI."""
+    return {
+        "roles": [
+            {"id": role, "title": spec["title"], "description": spec["instruction"]}
+            for role, spec in ROLES.items()
+        ],
+        "default_roles": list(DEFAULT_ROLES),
+        "max_roles": MAX_ROLES,
+        "parallel_limit": MAX_PARALLEL,
+        "execution_boundary": (
+            "Sub-agents are advisory only. They do not have workspace, shell, browser or tool access "
+            "and cannot apply code changes."
         ),
     }
