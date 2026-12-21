@@ -126,3 +126,16 @@ def authenticate(token: str | None) -> bool:
             return False
         supplied = hashlib.sha256(token.encode("utf-8")).hexdigest()
         return hmac.compare_digest(supplied, str(_STATE["session_hash"]))
+
+
+def unpair(token: str | None) -> dict:
+    """Revoke the current phone session and issue a fresh short-lived pairing code."""
+    with _LOCK:
+        if not authenticate(token):
+            raise ValueError("This phone is not paired.")
+        _STATE["session_hash"] = None
+        _STATE["paired_at"] = None
+        _STATE["pair_code"] = f"{secrets.randbelow(1_000_000):06d}"
+        _STATE["pair_expires"] = time.time() + 15 * 60
+        _save()
+        return status()
