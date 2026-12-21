@@ -37,7 +37,7 @@ jobs:
           --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil
           app.py
       - name: Build the setup installer
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
       - name: Verify Windows outputs
         shell: pwsh
         run: |
