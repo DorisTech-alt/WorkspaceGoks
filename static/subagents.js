@@ -80,7 +80,7 @@
     const note=document.createElement("p");note.className="subagent-footnote";
     note.textContent=report.message||"A successful test verifies the local Ollama connection and a real model response. It does not grant specialists file or tool access.";
     root.append(note);
-    byId("agents-send").hidden=true;
+    byId("agents-send").hidden=!(lastReport && (lastReport.report.results||[]).some(item=>item.status==="completed"));
   }
 
   byId("agents-test-models")?.addEventListener("click",async()=>{
