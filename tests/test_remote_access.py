@@ -41,7 +41,8 @@ class RemoteAccessPairingTests(unittest.TestCase):
         enabled = remote_access.enable()
         with self.assertRaisesRegex(ValueError, "incorrect or has expired"):
             remote_access.pair("000000" if enabled["pair_code"] != "000000" else "111111")
-        with patch.object(remote_access.time, "time", return_value=enabled["pair_expires_in"] + 1_000_000):
+        expires_at = remote_access._STATE["pair_expires"]
+        with patch.object(remote_access.time, "time", return_value=expires_at + 1):
             with self.assertRaisesRegex(ValueError, "incorrect or has expired"):
                 remote_access.pair(enabled["pair_code"])
 
@@ -51,6 +52,15 @@ class RemoteAccessPairingTests(unittest.TestCase):
         remote_access.disable()
         self.assertFalse(remote_access.authenticate(token))
         self.assertFalse(remote_access.status()["enabled"])
+
+    def test_paired_phone_can_revoke_its_own_session(self):
+        enabled = remote_access.enable()
+        token = remote_access.pair(enabled["pair_code"])
+        renewed = remote_access.unpair(token)
+        self.assertFalse(remote_access.authenticate(token))
+        self.assertTrue(renewed["enabled"])
+        self.assertFalse(renewed["paired"])
+        self.assertEqual(len(renewed["pair_code"]), 6)
 
     def test_invalid_pair_code_is_rejected_before_comparison(self):
         remote_access.enable()
