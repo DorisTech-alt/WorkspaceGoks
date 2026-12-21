@@ -119,8 +119,8 @@ class SubagentOrchestrationTests(unittest.TestCase):
         class TagsResponse:
             def raise_for_status(self): pass
             def json(self): return {"models": [{"name": "live-test-model:latest"}]}
-        with patch.dict(os.environ, {"CODER_MODEL": "live-test-model:latest"}), \\
-             patch.object(subagents.httpx, "get", return_value=TagsResponse()) as get, \\
+        with patch.dict(os.environ, {"CODER_MODEL": "live-test-model:latest"}), \
+             patch.object(subagents.httpx, "get", return_value=TagsResponse()) as get, \
              patch.object(subagents.httpx, "post", return_value=FakeResponse("READY")) as post:
             report = subagents.test_subagent_models(["planner", "ui_designer"])
         self.assertEqual(report["status"], "ready")
@@ -137,8 +137,8 @@ class SubagentOrchestrationTests(unittest.TestCase):
         class TagsResponse:
             def raise_for_status(self): pass
             def json(self): return {"models": [{"name": "another-model"}]}
-        with patch.dict(os.environ, {"CODER_MODEL": "missing-model"}), \\
-             patch.object(subagents.httpx, "get", return_value=TagsResponse()), \\
+        with patch.dict(os.environ, {"CODER_MODEL": "missing-model"}), \
+             patch.object(subagents.httpx, "get", return_value=TagsResponse()), \
              patch.object(subagents.httpx, "post") as post:
             report = subagents.test_subagent_models("tester")
         self.assertEqual(report["status"], "failed")
@@ -146,7 +146,7 @@ class SubagentOrchestrationTests(unittest.TestCase):
         post.assert_not_called()
 
     def test_live_model_probe_reports_unreachable_ollama_service(self):
-        with patch.object(subagents.httpx, "get", side_effect=httpx.ConnectError("offline")), \\
+        with patch.object(subagents.httpx, "get", side_effect=httpx.ConnectError("offline")), \
              patch.object(subagents.httpx, "post") as post:
             report = subagents.test_subagent_models("planner,tester")
         self.assertEqual(report["status"], "unavailable")
