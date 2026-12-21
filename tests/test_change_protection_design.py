@@ -248,6 +248,8 @@ class DesignLibraryTests(unittest.TestCase):
             manifest = json.loads(z.read("goks-design-system/manifest.json"))
             self.assertGreaterEqual(len(manifest["templates"]), 15)
             self.assertGreaterEqual(len(manifest["ux_patterns"]), 12)
+            self.assertGreaterEqual(len(manifest["open_source_references"]), 8)
+            self.assertEqual(manifest["design_token_version"], "1.2.0")
 
 
 class RemoteFileRecoveryTests(unittest.IsolatedAsyncioTestCase):

@@ -586,7 +586,7 @@ def build_export():
     files = {
         "tokens.json": tokens_json_text(t), "tokens.css": tokens_css(t), "goks_theme.dart": theme_dart(t),
         "components.css": BASE_CSS + stylesheet(),
-        "references.json": json.dumps(list_references(), indent=2) + "\\n",
+        "references.json": json.dumps(list_references(), indent=2) + "\n",
     }
     docs = [f"# Goks design system {t['version']}\n", "Reusable interface parts. Use the tokens, not fixed colours.\n"]
     catalog = ""
