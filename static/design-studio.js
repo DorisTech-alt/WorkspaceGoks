@@ -17,6 +17,57 @@
   let activeMode = "design";
   let lastAssets = [];
   let viewportWidth = 1280;
+  const undoStack = [];
+  const redoStack = [];
+  let lastDocSnapshot = null;
+  let restoringHistory = false;
+  function updateHistoryButtons() {
+    const undo=$("studio-undo"),redo=$("studio-redo");
+    if(undo)undo.disabled=undoStack.length===0;
+    if(redo)redo.disabled=redoStack.length===0;
+  }
+  function recordDocumentChange() {
+    const snapshot=JSON.stringify(doc);
+    if(lastDocSnapshot===null){lastDocSnapshot=snapshot;return;}
+    if(snapshot===lastDocSnapshot)return;
+    if(!restoringHistory){
+      undoStack.push(lastDocSnapshot);
+      if(undoStack.length>60)undoStack.shift();
+      redoStack.length=0;
+    }
+    lastDocSnapshot=snapshot;
+    updateHistoryButtons();
+    try{localStorage.setItem("workspacegoks:studio-draft",snapshot);}catch(_){}
+  }
+  function undoDocument() {
+    if(!undoStack.length)return;
+    redoStack.push(JSON.stringify(doc));
+    restoringHistory=true;
+    doc=JSON.parse(undoStack.pop());
+    lastDocSnapshot=JSON.stringify(doc);
+    selectedId=doc.nodes.find(node=>node.id===selectedId)?.id||doc.nodes[0]?.id||null;
+    render();restoringHistory=false;updateHistoryButtons();note("Last design change undone.");
+  }
+  function redoDocument() {
+    if(!redoStack.length)return;
+    undoStack.push(JSON.stringify(doc));
+    restoringHistory=true;
+    doc=JSON.parse(redoStack.pop());
+    lastDocSnapshot=JSON.stringify(doc);
+    selectedId=doc.nodes.find(node=>node.id===selectedId)?.id||doc.nodes[0]?.id||null;
+    render();restoringHistory=false;updateHistoryButtons();note("Design change restored.");
+  }
+  function restoreLocalDraft() {
+    try{
+      const saved=localStorage.getItem("workspacegoks:studio-draft");
+      if(!saved)return;
+      const draft=JSON.parse(saved);
+      if(draft&&typeof draft.title==="string"&&Array.isArray(draft.nodes)&&draft.nodes.length<=5000){
+        doc=draft;selectedId=doc.nodes[0]?.id||null;lastDocSnapshot=JSON.stringify(doc);
+        note("Recovered your latest local design draft. Save it to keep a named copy.");
+      }
+    }catch(_){}
+  }
 
   async function request(url, options={}) {
     const response = await fetch(url, {headers:{"Content-Type":"application/json",...(options.headers||{})}, ...options});
@@ -186,6 +237,7 @@
     stage.dataset.scale = String(scale);
   }
   function renderCanvas() {
+    recordDocumentChange();
     const frame = $("studio-frame");
     const markup = makeDocumentHTML(true);
     frame.style.width = viewportWidth + "px";
@@ -546,6 +598,15 @@
     insertAsset(asset);
   });
   document.addEventListener("DOMContentLoaded",()=>{
+    restoreLocalDraft();
+    $("studio-undo")?.addEventListener("click",undoDocument);
+    $("studio-redo")?.addEventListener("click",redoDocument);
+    document.addEventListener("keydown",(event)=>{
+      if($("studio")?.hidden||!(event.ctrlKey||event.metaKey)||event.altKey)return;
+      const key=event.key.toLowerCase();
+      if(key==="z"){event.preventDefault();event.shiftKey?redoDocument():undoDocument();}
+      else if(key==="y"){event.preventDefault();redoDocument();}
+    });
     $("studioBtn")?.addEventListener("click",switchStudio);
     $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
