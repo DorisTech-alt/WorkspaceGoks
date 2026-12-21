@@ -50,6 +50,14 @@ def _clean_query(value: str) -> str:
     return query
 
 
+def _https_url(value: str) -> str:
+    value = str(value or "").strip()[:1200]
+    parsed = urlparse(value)
+    if parsed.scheme == "https" and parsed.netloc and not parsed.username and not parsed.password and not re.search(r"\\s", value):
+        return value
+    return ""
+
+
 def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
     """Search openly licensed commercial-use imagery or Unsplash through its official API."""
     query = _clean_query(query)
@@ -77,8 +85,8 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
                     user = photo.get("user") or {}
                     links = photo.get("links") or {}
                     urls = photo.get("urls") or {}
-                    image_url = urls.get("regular") or urls.get("small")
-                    if not image_url or urlparse(image_url).scheme != "https":
+                    image_url = _https_url(urls.get("regular") or urls.get("small"))
+                    if not image_url:
                         continue
                     username = user.get("username") or ""
                     profile = (user.get("links") or {}).get("html") or "https://unsplash.com"
@@ -93,7 +101,7 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
                         "id": str(photo.get("id", "")), "provider": "unsplash",
                         "title": photo.get("alt_description") or photo.get("description") or "Unsplash photograph",
                         "creator": user.get("name") or "Unsplash photographer",
-                        "creator_url": profile, "source_url": landing,
+                        "creator_url": _https_url(profile), "source_url": _https_url(landing),
                         "src": image_url, "thumbnail": urls.get("small") or image_url,
                         "width": photo.get("width"), "height": photo.get("height"),
                         "license": "Unsplash License", "license_url": "https://unsplash.com/license",
@@ -117,22 +125,22 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
             results = []
             for photo in payload.get("results", []):
                 license_code = (photo.get("license") or "").lower()
-                image_url = photo.get("url") or ""
-                thumb = photo.get("thumbnail") or image_url
-                if license_code not in ALLOWED_LICENSES or urlparse(image_url).scheme != "https":
+                image_url = _https_url(photo.get("url") or "")
+                thumb = _https_url(photo.get("thumbnail") or image_url)
+                if license_code not in ALLOWED_LICENSES or not image_url:
                     continue
-                if urlparse(thumb).scheme != "https":
+                if not thumb:
                     thumb = image_url
                 results.append({
                     "id": str(photo.get("id", "")), "provider": "openverse",
                     "title": photo.get("title") or "Untitled image",
                     "creator": photo.get("creator") or "Creator not identified",
-                    "creator_url": photo.get("creator_url") or "",
-                    "source_url": photo.get("foreign_landing_url") or photo.get("detail_url") or "",
+                    "creator_url": _https_url(photo.get("creator_url") or ""),
+                    "source_url": _https_url(photo.get("foreign_landing_url") or photo.get("detail_url") or ""),
                     "src": image_url, "thumbnail": thumb,
                     "width": photo.get("width"), "height": photo.get("height"),
                     "license": license_code.upper() + ((" " + str(photo.get("license_version"))) if photo.get("license_version") else ""),
-                    "license_url": photo.get("license_url") or "",
+                    "license_url": _https_url(photo.get("license_url") or ""),
                     "attribution": photo.get("attribution") or "",
                     "hotlink_required": False,
                 })
@@ -245,14 +253,15 @@ def _safe_document(data: dict) -> dict:
             "type": kind, "text": str(item.get("text") or "")[:1200],
             "src": str(item.get("src") or "")[:3000], "alt": str(item.get("alt") or "")[:240],
             "styles": safe_styles, "attribution": str(item.get("attribution") or "")[:800],
-            "source_url": str(item.get("source_url") or "")[:1200],
-            "creator_url": str(item.get("creator_url") or "")[:1200],
+            "source_url": _https_url(item.get("source_url") or ""),
+            "creator_url": _https_url(item.get("creator_url") or ""),
             "provider": str(item.get("provider") or "")[:40],
             "creator": str(item.get("creator") or "")[:160],
             "license": str(item.get("license") or "")[:80],
-            "license_url": str(item.get("license_url") or "")[:1200],
+            "license_url": _https_url(item.get("license_url") or ""),
         }
-        if node["src"] and not (node["src"].startswith("https://") or node["src"].startswith("/files/design-assets/")):
+        local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\\\" not in node["src"]
+        if node["src"] and not (_https_url(node["src"]) or local_src):
             node["src"] = ""
         clean_nodes.append(node)
     doc_id = str(data.get("id") or uuid.uuid4().hex)
@@ -330,14 +339,15 @@ def render_document(doc: dict) -> tuple[str, str]:
                 product_credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
                                   f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
             elif node["attribution"]:
-                product_credit = f'<figcaption>{html.escape(node["attribution"])} <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a></figcaption>'
+                source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
+                product_credit = f'<figcaption>{html.escape(node["attribution"])}{source_link}</figcaption>'
             chunks.append(f'<article class="studio-product"><figure>{product_image}{product_credit}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
         elif kind == "section":
             chunks.append(f'<section class="studio-section"{style_attr}>{html.escape(node["text"] or "Section content")}</section>')
     title = html.escape(doc["title"])
     markup = "\n".join(chunks)
     page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><main class="studio-page">\n{markup}\n</main></body></html>'
-    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product-image{display:grid;place-items:center;min-height:180px;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product-image{display:grid;place-items:center;min-height:180px;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
     return page, css
 
 

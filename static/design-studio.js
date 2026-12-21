@@ -192,7 +192,7 @@
         await request("/api/design/assets/unsplash-use", {method:"POST",body:JSON.stringify({download_location:asset.download_location})});
       }
       const current=currentNode();
-      const imageData={src:asset.src,alt:asset.title||"Product or lifestyle image",
+      const imageData={src:asset.src,alt:asset.title||asset.alt||"Product or lifestyle image",
         provider:asset.provider||"",attribution:asset.attribution||"",creator:asset.creator||"",
         source_url:asset.source_url||"",creator_url:asset.creator_url||"",
         license:asset.license||"",license_url:asset.license_url||""};
@@ -294,7 +294,7 @@
     } catch(error){note(error.message,true);}
   }
   function sendToAI() {
-    const summary={title:doc.title,theme:doc.theme,elements:doc.nodes.map((n)=>({type:n.type,text:n.text,alt:n.alt,src:n.src,provider:n.provider,attribution:n.attribution,styles:n.styles}))};
+    const summary={title:doc.title,theme:doc.theme,elements:doc.nodes.map((n)=>({type:n.type,text:n.text,alt:n.alt,src:n.src,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles}))};
     const inputBox=$("input");
     inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
     $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
