@@ -403,6 +403,12 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       <p class="studio-muted-link">Uploads are copied into the active workspace's <code>design-assets/</code> folder.</p>
       <h3>My workspace images</h3>
       <div id="studio-local-assets" class="studio-local-list">No local images uploaded yet.</div>
+      <h3>Design-system components</h3>
+      <p class="sub">Insert approved, reusable UI building blocks from the WorkspaceGoks component library.</p>
+      <div class="studio-library-picker">
+        <select id="studio-library-component-select" aria-label="Choose a design-system component"><option value="">Choose a design-system component…</option></select>
+        <button class="mini" id="studio-insert-library-component" type="button">Insert component</button>
+      </div>
       <h3>Reusable components</h3>
       <p class="sub">Save a selected layer and its nested children as a component you can reuse across designs.</p>
       <div class="studio-component-save">
@@ -410,7 +416,14 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button class="mini" id="studio-save-component" type="button">Save selected</button>
       </div>
       <div class="studio-component-tools"><button class="mini" id="studio-refresh-components" type="button">Refresh components</button></div>
+      <input id="studio-component-search" class="studio-component-search" type="search" placeholder="Search your saved components…" aria-label="Search saved reusable components">
       <div id="studio-component-list" class="studio-component-list" aria-live="polite">No reusable components loaded.</div>
+      <h3>Approved page templates</h3>
+      <p class="sub">Start with a complete responsive page from the approved UI/UX library. Its HTML and styles are included in exports.</p>
+      <div class="studio-library-picker">
+        <select id="studio-template-select" aria-label="Choose an approved page template"><option value="">Choose a page template…</option></select>
+        <button class="mini" id="studio-insert-template" type="button">Insert page</button>
+      </div>
       <h3>Saved designs</h3>
       <div class="studio-doc-row"><select id="studio-documents" aria-label="Open saved design"><option value="">Open saved design…</option></select></div>
     </aside>
@@ -422,6 +435,22 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button type="button" data-studio-width="375" aria-pressed="false">Phone</button>
         <button type="button" data-studio-width="768" aria-pressed="false">Tablet</button>
         <button type="button" data-studio-width="1280" aria-pressed="true">Desktop</button>
+        <span class="studio-toolbar-divider" aria-hidden="true"></span>
+        <div class="studio-zoom-controls" role="group" aria-label="Canvas zoom">
+          <button type="button" id="studio-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+          <input type="range" id="studio-zoom" min="50" max="150" step="10" value="100" aria-label="Canvas zoom percentage">
+          <output id="studio-zoom-value" for="studio-zoom">100%</output>
+          <button type="button" id="studio-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+          <button type="button" id="studio-zoom-fit" title="Fit canvas">Fit</button>
+        </div>
+        <span class="studio-toolbar-divider" aria-hidden="true"></span>
+        <div class="studio-align-controls" role="group" aria-label="Align selected layer">
+          <span>Align</span>
+          <button type="button" data-studio-align="left" title="Align left">Left</button>
+          <button type="button" data-studio-align="center" title="Align centre">Centre</button>
+          <button type="button" data-studio-align="right" title="Align right">Right</button>
+        </div>
+        <button type="button" id="studio-toggle-grid" aria-pressed="true">Grid on</button>
         <span class="spacer"></span>
         <button type="button" id="studio-focus" aria-pressed="false">Focus canvas</button>
         <span class="studio-muted-link">Select an element to edit it</span>
