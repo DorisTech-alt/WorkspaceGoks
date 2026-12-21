@@ -4,6 +4,7 @@ import base64
 import difflib
 import fnmatch
 import json
+import ipaddress
 import os
 import re
 import subprocess
@@ -27,6 +28,7 @@ import model_catalog
 import validation_engine
 import change_protection
 import remote_recovery
+import remote_access
 import design_studio
 import subagents
 from mcp_client import McpManager
@@ -91,13 +93,40 @@ ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 app = FastAPI()
 
 
+def _paired_lan_request(request: Request) -> bool:
+    """Only accept the explicitly paired phone from a private LAN address to this laptop."""
+    if not remote_access.status().get("enabled"):
+        return False
+    host_header = request.headers.get("host", "")
+    host_ip_text = host_header.rsplit(":", 1)[0].strip("[]") if ":" in host_header else host_header
+    try:
+        host_ip = ipaddress.ip_address(host_ip_text)
+        peer_ip = ipaddress.ip_address(request.client.host if request.client else "")
+    except ValueError:
+        return False
+    if host_ip.version != 4 or peer_ip.version != 4 or not peer_ip.is_private or peer_ip.is_loopback:
+        return False
+    if str(host_ip) not in remote_access.local_ipv4_addresses():
+        return False
+    # A browser served by Workbench must stay same-origin; the native pairing request has no Origin header.
+    origin = request.headers.get("origin")
+    if origin and re.sub(r"^https?://", "", origin).rstrip("/") != host_header:
+        return False
+    if request.url.path == "/api/remote/pair" and request.method == "POST":
+        return True
+    token = request.cookies.get("goks_session") or request.headers.get("x-goks-session")
+    return remote_access.authenticate(token)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
-    # Blocks other websites (and DNS rebinding) from driving your shell tools.
-    if request.headers.get("host") not in ALLOWED_HOSTS:
-        return JSONResponse({"error": "bad host"}, status_code=403)
+    # Loopback is always permitted. LAN traffic is denied unless the owner enabled
+    # companion access and paired one phone with the short-lived code.
+    host = request.headers.get("host")
+    if host not in ALLOWED_HOSTS and not _paired_lan_request(request):
+        return JSONResponse({"error": "Laptop access is disabled or this device is not paired."}, status_code=403)
     origin = request.headers.get("origin")
-    if request.method != "GET" and origin and re.sub(r"^https?://", "", origin) not in ALLOWED_HOSTS:
+    if host in ALLOWED_HOSTS and request.method != "GET" and origin and re.sub(r"^https?://", "", origin) not in ALLOWED_HOSTS:
         return JSONResponse({"error": "bad origin"}, status_code=403)
     return await call_next(request)
 
@@ -984,6 +1013,30 @@ async def models():
         return {"models": names}
     except Exception:
         return {"models": [], "error": f"Can't reach Ollama at {OLLAMA}"}
+
+
+@app.get("/api/remote/status")
+def remote_status():
+    return remote_access.status()
+
+
+@app.post("/api/remote/enable")
+def remote_enable():
+    return remote_access.enable()
+
+
+@app.post("/api/remote/disable")
+def remote_disable():
+    return remote_access.disable()
+
+
+@app.post("/api/remote/pair")
+async def remote_pair(request: Request):
+    body = await request.json()
+    try:
+        return {"token": remote_access.pair(str(body.get("code", "")))}
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=403)
 
 
 @app.get("/api/status")
