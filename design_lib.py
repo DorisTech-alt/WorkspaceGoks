@@ -586,6 +586,7 @@ def build_export():
     files = {
         "tokens.json": tokens_json_text(t), "tokens.css": tokens_css(t), "goks_theme.dart": theme_dart(t),
         "components.css": BASE_CSS + stylesheet(),
+        "references.json": json.dumps(list_references(), indent=2) + "\\n",
     }
     docs = [f"# Goks design system {t['version']}\n", "Reusable interface parts. Use the tokens, not fixed colours.\n"]
     catalog = ""
@@ -649,9 +650,11 @@ def build_export():
         },
         "build_command": "Open Workbench > Design library > Export for developers",
         "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", "Project-owned"), "source": c.get("source", "")} for c in comps],
+        "design_token_version": t.get("version", "1.0.0"),
         "templates": [{"name": x["name"], "industry": x.get("industry", ""), "version": x.get("version", "1.0.0"), "themePreset": x.get("themePreset", "")} for x in all_templates()],
         "ux_patterns": list_patterns(),
         "theme_presets": list_presets(),
+        "open_source_references": [{"name": x.get("name"), "title": x.get("title"), "license": x.get("license"), "source_url": x.get("source_url"), "docs_url": x.get("docs_url"), "license_url": x.get("license_url")} for x in list_references()],
         "output_files": sorted(files) + ["manifest.json"],
         "known_limitations": ["Flutter theme file has not been compiled by Workbench.",
                               "Dependency versions are listed from requirements.txt and are not resolved runtime versions.",
