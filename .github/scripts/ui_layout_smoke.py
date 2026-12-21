@@ -348,6 +348,7 @@ def main():
                 "() => document.querySelector('#studio-html-code')?.value.includes('https://images.example/mock-product.jpg')",
                 timeout=10000,
             )
+            page.locator("#libBtn").click()
             page.locator("#lib-references").click()
             page.locator("#lib-search").fill("mit")
             if not page.locator("#lib-list button").count():
