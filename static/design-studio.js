@@ -218,7 +218,7 @@
     return "";
   }
   function makeDocumentHTML(preview=false){return childrenOf(null).map(node=>makeNodeHTML(node,preview)).join("\n");}
-  const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-node{cursor:grab}.studio-dragging{opacity:.42}.studio-drop-target{outline:2px dashed #1d6f96!important;outline-offset:4px}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
+  const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-node{cursor:grab}.studio-dragging{opacity:.42}.studio-drop-target{outline:2px dashed #1d6f96!important;outline-offset:4px}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
   function embeddedLibraryCSS() {
     const styles=[];
     doc.nodes.forEach(node=>{
@@ -229,7 +229,9 @@
   }
   function htmlCode() {
     const nodes = makeDocumentHTML(false);
-    return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <main class="studio-page">\n' + nodes + '\n  </main>\n</body>\n</html>';
+    const wrapperTag = doc.nodes.some(node=>node.type==="template") ? "div" : "main";
+    const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
+    return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <' + wrapperTag + ' class="' + wrapperClass + '">\n' + nodes + '\n  </' + wrapperTag + '>\n</body>\n</html>';
   }
   function updateCode() {
     $("studio-html-code").value = htmlCode();
@@ -267,7 +269,9 @@
     const markup = makeDocumentHTML(true);
     frame.style.width = viewportWidth + "px";
     frame.style.maxWidth = "none";
-    frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + "\n" + embeddedLibraryCSS() + '</style></head><body><main class="studio-page">' + markup + '</main></body></html>';
+    const wrapperTag = doc.nodes.some(node=>node.type==="template") ? "div" : "main";
+    const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
+    frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + "\n" + embeddedLibraryCSS() + '</style></head><body><' + wrapperTag + ' class="' + wrapperClass + '">' + markup + '</' + wrapperTag + '></body></html>';
     layoutPreview();
     frame.onload = () => {
       layoutPreview();
