@@ -259,6 +259,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   #lib-list{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
 }
 </style>
+  <link rel="stylesheet" href="/static/design-studio.css">
 </head>
 <body>
 <a class="skip" href="#input">Skip to the message box</a>
@@ -267,6 +268,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <h1>Workbench</h1>
   <div><button class="new" id="new" type="button">New chat</button></div>
   <div><button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button></div>
+  <div><button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button></div>
   <div><button class="new" id="govBtn" type="button" aria-pressed="false">Rules & project safety</button></div>
   <div><button class="new" id="brainBtn" type="button">Skills, knowledge, settings</button></div>
   <div class="mem">
@@ -299,7 +301,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   </div>
 </aside>
 
-<main>
+<main id="main">
   <div id="log"><div class="col" id="thread" role="region" aria-label="Conversation">
     <div class="empty" id="empty">
       <h2>What are we working on?</h2>
@@ -342,6 +344,78 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
     <nav id="lib-list" aria-label="Components"></nav>
     <article id="lib-detail" tabindex="-1"></article>
   </div>
+</section>
+
+<section id="studio" hidden aria-label="Visual design studio">
+  <header class="studio-head">
+    <div class="studio-title"><strong>Visual design studio</strong><small>Compose, style, preview and export real code</small></div>
+    <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
+    <button class="mini" id="studio-new" type="button">New design</button>
+    <button class="mini" id="studio-save" type="button">Save</button>
+    <button class="mini" id="studio-export" type="button">Download for VS Code</button>
+    <button class="mini" id="studio-ai" type="button">Continue with AI</button>
+    <button class="mini" id="studio-exit" type="button">Back to chat</button>
+  </header>
+  <div class="studio-layout">
+    <aside class="studio-side" aria-label="Design elements and image library">
+      <h3>Add to your design</h3>
+      <p class="sub">Choose a block, then select it on the canvas to edit its text, colour and spacing.</p>
+      <div class="studio-tools">
+        <button id="studio-add-section" type="button">＋ Section</button>
+        <button id="studio-add-heading" type="button">＋ Heading</button>
+        <button id="studio-add-copy" type="button">＋ Text</button>
+        <button id="studio-add-button" type="button">＋ Button</button>
+        <button id="studio-add-image" type="button">＋ Image</button>
+        <button id="studio-add-product" type="button">＋ Product card</button>
+      </div>
+      <h3>Real image library</h3>
+      <p class="sub">Find product, fashion, food and lifestyle photos. Every result keeps its source and licence details.</p>
+      <div class="studio-media-search">
+        <input id="studio-media-search" type="search" value="e-commerce product photography" aria-label="Search real images">
+        <select id="studio-media-provider" aria-label="Image provider">
+          <option value="openverse">Openverse</option>
+          <option value="unsplash">Unsplash</option>
+        </select>
+      </div>
+      <div class="actions"><button class="mini" id="studio-search-images" type="button">Search images</button><button class="mini" id="studio-search-reset" type="button">E-commerce picks</button></div>
+      <p class="studio-muted-link">Openverse results are filtered for commercial-use licences. Unsplash requires an app API key and uses its official hotlinked image URLs and attribution rules.</p>
+      <div id="studio-media-results" class="studio-media-results" aria-live="polite"></div>
+      <h3>Upload your own</h3>
+      <label class="studio-action" for="studio-upload">Choose local image (15 MB max)</label>
+      <input id="studio-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
+      <p class="studio-muted-link">Uploads are copied into the active workspace's <code>design-assets/</code> folder.</p>
+      <h3>My workspace images</h3>
+      <div id="studio-local-assets" class="studio-local-list">No local images uploaded yet.</div>
+      <h3>Saved designs</h3>
+      <div class="studio-doc-row"><select id="studio-documents" aria-label="Open saved design"><option value="">Open saved design…</option></select></div>
+    </aside>
+    <main class="studio-workspace">
+      <div class="studio-toolbar" role="group" aria-label="Preview size">
+        <strong style="font-size:.78rem">Preview</strong>
+        <button type="button" data-studio-width="375" aria-pressed="false">Phone</button>
+        <button type="button" data-studio-width="768" aria-pressed="false">Tablet</button>
+        <button type="button" data-studio-width="1280" aria-pressed="true">Desktop</button>
+        <span class="spacer"></span>
+        <span class="studio-muted-link">Select an element to edit it</span>
+      </div>
+      <div id="studio-frame-wrap"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div>
+    </main>
+    <aside class="studio-side right" aria-label="Selected element properties">
+      <h3>Properties</h3>
+      <p class="sub">Change content and visual style for the selected canvas element.</p>
+      <div id="studio-properties"><div class="studio-props-empty">Select an element on the canvas.</div></div>
+    </aside>
+  </div>
+  <div class="studio-code">
+    <details>
+      <summary>Generated code — HTML and CSS ready for VS Code</summary>
+      <div class="studio-code-grid">
+        <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" readonly spellcheck="false"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
+        <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" readonly spellcheck="false"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+      </div>
+    </details>
+  </div>
+  <div id="studio-notice" class="studio-notice" role="status" aria-live="polite"></div>
 </section>
 
 <section id="gov" hidden aria-label="Rules, research and project safety">
@@ -1208,5 +1282,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller
 
 loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
+<script src="/static/design-studio.js"></script>
 </body>
 </html>
