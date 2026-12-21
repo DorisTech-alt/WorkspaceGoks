@@ -217,6 +217,8 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 .lib-sec{padding:18px 0 22px;border-bottom:1px solid var(--line);margin:0 0 12px}.lib-sec h3{font-size:1rem;margin-bottom:12px}
 .pv-wrap{padding:18px;background:linear-gradient(135deg,#E4EBEE,#F6F8F8);border-radius:14px;border-color:#C8D4D9}
 .pv-wrap iframe{box-shadow:0 8px 28px #16232A18;border:1px solid #D6E0E4}
+/* Preserve the selected preview viewport; the preview frame itself provides horizontal scrolling on narrow screens. */
+#lib-detail .pv-wrap iframe{max-width:none;flex:0 0 auto}
 .swatches{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:12px}.sw{border-radius:11px;box-shadow:0 2px 8px #16232A0A}.sw i{height:58px}
 .prop{border-radius:12px;padding:18px;box-shadow:0 2px 10px #16232A0A}.issue{border-radius:9px;padding:11px 14px}.dtabs{gap:8px}.dtabs button{border-radius:8px 8px 0 0}
 #lib .mini{border-radius:8px;min-height:36px;padding:7px 12px}#lib button:hover{filter:brightness(.98)}
