@@ -17,6 +17,27 @@
 - Uninstalling keeps your data. Delete those folders by hand to remove everything.
 - Needs Ollama (ollama.com) and the Microsoft WebView2 runtime (already on Windows 11 and most Windows 10).
 
+## Guided AI model downloads
+
+Open **Settings → Models** and choose a friendly card such as **Everyday assistant**, **Coding helper**, **Reasoning starter**, or **Image understanding**. You do not need to type an Ollama model tag. Workbench checks the current free RAM and disk space, shows an estimated download size and warns when the selected model may be too large. Press **Download model** to begin; progress is shown and the model is added to the chat selector when Ollama finishes.
+
+The recommendations are based on approximate resource guidance, not a benchmark. Actual speed and memory use depend on your processor, context length, other running applications and Ollama configuration. Downloading a model is optional and can use several gigabytes of data and disk space. The Hugging Face GGUF browser and manual Ollama tag entry remain available under **Advanced**.
+
+## Android laptop companion
+
+A separate Android companion APK can connect to Workbench running on the Windows laptop. It is not a cloud service and it does not run the Python/Ollama backend on Android.
+
+1. Install Workbench on Windows and start it.
+2. Open **Settings → Connections → Connect your phone to this laptop**.
+3. Press **Enable phone pairing**. Workbench shows a private IPv4 address and a six-digit pairing code that expires after 15 minutes.
+4. Install **WorkspaceGoks Companion** on the Android phone. Put the phone and laptop on the same trusted private Wi-Fi network.
+5. Enter the laptop IPv4 address and the one-time code in the companion and confirm the connection.
+6. Use **Disable laptop access** in Workbench to revoke the phone session. The companion also has a Disconnect control.
+
+Laptop access is off by default and is limited to one paired phone. The companion asks for network access only; it does not request broad file/storage, contacts or location permissions. The laptop's Workbench access scope and approval rules still apply. The companion connection currently uses HTTP on the trusted local Wi-Fi network, so do not use it on public Wi-Fi or networks you do not trust. If Windows Firewall prompts, allow Workbench on **Private networks only**, not Public networks.
+
+The APK produced by the CI workflow is a debug/test build for direct installation and evaluation. A Play Store release needs a separately managed release signing key and a reviewed production distribution process.
+
 ## Local Model Store
 
 The Models settings tab includes a Hugging Face GGUF browser and a resumable download queue. Downloads are stored under the Workbench data directory in `models/`; partial files are stored in `models/.partial/` and job state in `model_downloads.json`. Up to two model files download concurrently by default (configurable with `WORKBENCH_MODEL_DOWNLOADS`, maximum three) to balance throughput and low-memory use. Pause preserves the partial file; Resume requests the remaining byte range when the host supports HTTP Range. Completed files can be registered with Ollama using `ollama create`.
