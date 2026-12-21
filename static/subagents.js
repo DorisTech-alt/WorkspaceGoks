@@ -55,6 +55,58 @@
     byId("agents-send").hidden=!(report.results||[]).some(x=>x.status==="completed");
   }
 
+
+  function renderModelTest(report) {
+    const root=byId("agents-results");
+    root.innerHTML="";
+    const summary=document.createElement("div");
+    summary.className="subagent-summary "+(report.status||"");
+    summary.textContent="LIVE MODEL TEST · "+(report.ready??0)+" ready · "+(report.failed??report.results?.length??0)+" failed · "+
+      (report.models_checked??0)+" unique models checked · "+Number(report.elapsed_seconds||0).toFixed(1)+" seconds";
+    root.append(summary);
+    (report.results||[]).forEach(item=>{
+      const card=document.createElement("article");card.className="subagent-card";
+      const head=document.createElement("div");head.className="subagent-card-head";
+      const title=document.createElement("strong");title.textContent=item.title||roleLabels[item.role]||item.role;
+      const state=document.createElement("span");state.className="subagent-state "+(item.status||"");
+      state.textContent=item.status||"unknown";head.append(title,state);
+      const meta=document.createElement("small");meta.className="subagent-meta";
+      meta.textContent=(item.model||"model unknown")+(item.shared_model_probe?" · shared model probe":"")+
+        (item.elapsed_seconds!=null?" · "+Number(item.elapsed_seconds).toFixed(1)+"s":"");
+      const body=document.createElement("pre");body.className="subagent-output";
+      body.textContent=item.response||item.error||"No model response was returned.";
+      card.append(head,meta,body);root.append(card);
+    });
+    const note=document.createElement("p");note.className="subagent-footnote";
+    note.textContent=report.message||"A successful test verifies the local Ollama connection and a real model response. It does not grant specialists file or tool access.";
+    root.append(note);
+    byId("agents-send").hidden=!(lastReport && (lastReport.report.results||[]).some(item=>item.status==="completed"));
+  }
+
+  byId("agents-test-models")?.addEventListener("click",async()=>{
+    const roles=[...document.querySelectorAll('#pane-subagents input[type="checkbox"]:checked')].map(x=>x.value);
+    if(!roles.length){statusText("Select at least one specialist role to test.",true);return;}
+    const button=byId("agents-test-models");
+    button.disabled=true;button.textContent="Testing local models…";
+    statusText("Checking Ollama and sending a small live prompt to each unique specialist model…");
+    byId("agents-results").innerHTML="";
+    try{
+      const response=await fetch("/api/subagents/test",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({roles})
+      });
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error||"Live model test failed.");
+      renderModelTest(data);
+      statusText(data.status==="ready"?"All configured specialist models passed the live probe.":data.status==="partial"?"Some specialist models passed; review the failures below.":"No configured specialist model passed the live probe.",data.status==="failed"||data.status==="unavailable");
+    }catch(error){
+      statusText(error.message,true);
+      byId("agents-results").textContent=error.message;
+    }finally{
+      button.disabled=false;button.textContent="Test live models";
+    }
+  });
+
   byId("agents-run")?.addEventListener("click",async()=>{
     const task=byId("agents-task").value.trim();
     const roles=[...document.querySelectorAll('#pane-subagents input[type="checkbox"]:checked')].map(x=>x.value);

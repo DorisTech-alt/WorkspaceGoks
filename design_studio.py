@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
+import design_lib
 from paths import DATA, WORKSPACE_DEFAULT
 
 ROOT = DATA / "design_studio"
@@ -239,8 +240,26 @@ def _safe_document(data: dict) -> dict:
         if not isinstance(item, dict):
             continue
         kind = item.get("type")
-        if kind not in {"section", "heading", "paragraph", "button", "image", "product"}:
+        if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template", "library_component"}:
             continue
+        template_id = ""
+        template_title = ""
+        library_component_id = ""
+        if kind == "template":
+            template_id = str(item.get("template_id") or "").strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", template_id):
+                continue
+            approved_template = design_lib.get_template(template_id)
+            if not approved_template or approved_template.get("status") != "approved":
+                continue
+            template_title = " ".join(str(approved_template.get("title") or template_id).split())[:120]
+        if kind == "library_component":
+            library_component_id = str(item.get("library_component_id") or item.get("component_id") or "").strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", library_component_id):
+                continue
+            approved_component = design_lib.get_component(library_component_id)
+            if not approved_component or approved_component.get("status") != "approved":
+                continue
         styles = item.get("styles") if isinstance(item.get("styles"), dict) else {}
         safe_styles = {}
         for key, value in styles.items():
@@ -267,6 +286,10 @@ def _safe_document(data: dict) -> dict:
             "parent_id": str(item.get("parent_id") or "")[:64] or None,
             "component_id": str(item.get("component_id") or "")[:48],
             "component_name": " ".join(str(item.get("component_name") or "").split())[:80],
+            "template_id": template_id,
+            "template_title": template_title,
+            "library_component_id": library_component_id,
+            "library_component_title": (" ".join(str(design_lib.get_component(library_component_id).get("title") or library_component_id).split())[:120] if library_component_id else ""),
         }
         local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\" not in node["src"]
         if node["src"] and not (_https_url(node["src"]) or local_src):
@@ -445,6 +468,25 @@ def _css(styles: dict) -> str:
     return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
 
 
+def _library_stylesheet(doc: dict) -> str:
+    """Return CSS only for approved first-party templates referenced by the document."""
+    styles = []
+    for node in doc.get("nodes", []):
+        if node.get("type") == "template":
+            template = design_lib.get_template(node.get("template_id", ""))
+            if not template or template.get("status") != "approved":
+                continue
+            preset = template.get("themePreset", "")
+            styles.extend((design_lib.tokens_css(), design_lib.preset_css(preset, doc.get("theme", "light")),
+                           design_lib.BASE_CSS, str(template.get("css", ""))))
+        elif node.get("type") == "library_component":
+            component = design_lib.get_component(node.get("library_component_id", ""))
+            if not component or component.get("status") != "approved":
+                continue
+            styles.extend((design_lib.tokens_css(), design_lib.BASE_CSS, str(component.get("css", ""))))
+    return "\n".join(dict.fromkeys(style for style in styles if style))
+
+
 def _children_by_parent(doc: dict) -> dict:
     children = {}
     for node in doc["nodes"]:
@@ -472,6 +514,16 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
     src = node["src"]
     if local_assets and src.startswith("/files/design-assets/"):
         src = "assets/" + Path(src).name
+    if kind == "template":
+        template = design_lib.get_template(node.get("template_id", ""))
+        if not template or template.get("status") != "approved":
+            return ""
+        return '<div class="studio-library-template"' + style_attr + '>' + str(template.get("html", "")) + "</div>"
+    if kind == "library_component":
+        component = design_lib.get_component(node.get("library_component_id", ""))
+        if not component or component.get("status") != "approved":
+            return ""
+        return '<div class="studio-library-component"' + style_attr + '>' + str(component.get("html", "")) + "</div>"
     if kind == "heading":
         return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
     if kind == "paragraph":
@@ -498,8 +550,11 @@ def render_document(doc: dict) -> tuple[str, str]:
     children = _children_by_parent(doc)
     markup = "\n".join(_html_node(node, children) for node in children.get(None, []))
     title = html.escape(doc["title"])
-    page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><main class="studio-page">\n{markup}\n</main></body></html>'
-    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    wrapper_tag = "div" if any(node["type"] == "template" for node in doc["nodes"]) else "main"
+    wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+    page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><{wrapper_tag} class="{wrapper_class}">\n{markup}\n</{wrapper_tag}></body></html>'
+    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    css += "\n" + _library_stylesheet(doc)
     return page, css
 
 
@@ -507,6 +562,18 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
     pad = " " * indent
     style = json.dumps(node["styles"], ensure_ascii=True) if node["styles"] else "{}"
     text_value = "{" + json.dumps(node["text"] or "", ensure_ascii=True) + "}"
+    if node["type"] == "template":
+        template = design_lib.get_template(node.get("template_id", ""))
+        if not template or template.get("status") != "approved":
+            return ""
+        return (pad + '<div className="studio-library-template" style={' + style + '} dangerouslySetInnerHTML={{__html: '
+                + json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
+    if node["type"] == "library_component":
+        component = design_lib.get_component(node.get("library_component_id", ""))
+        if not component or component.get("status") != "approved":
+            return ""
+        return (pad + '<div className="studio-library-component" style={' + style + '} dangerouslySetInnerHTML={{__html: '
+                + json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "heading":
         return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
     if node["type"] == "paragraph":
@@ -543,12 +610,14 @@ def export_react_document(data: dict) -> bytes:
     doc = _safe_document(data)
     children = _children_by_parent(doc)
     rendered = "\n".join(_react_node(node, children, 4) for node in children.get(None, []))
+    wrapper_tag = "div" if any(node["type"] == "template" for node in doc["nodes"]) else "main"
+    wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
     app = (
         'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n\n'
         'export default function App() {\n'
         '  return (\n'
-        '    <main className="studio-page">\n' + rendered + '\n'
-        '    </main>\n'
+        f'    <{wrapper_tag} className="{wrapper_class}">\n' + rendered + '\n'
+        f'    </{wrapper_tag}>\n'
         '  );\n'
         '}\n'
     )
@@ -595,7 +664,8 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode><App /></React.StrictMode>
 );
 """
-    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    styles += "\n" + _library_stylesheet(doc)
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",

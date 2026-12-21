@@ -435,8 +435,29 @@ def main():
                 "() => document.querySelectorAll('#agents-results .subagent-card').length === 2",
                 timeout=10000,
             )
+            mock_model_test = {
+                "status": "ready", "ready": 2, "failed": 0, "models_checked": 1,
+                "elapsed_seconds": 0.15, "message": "Live model smoke-test response.",
+                "results": [
+                    {"role": "planner", "title": "Product and technical planner", "model": "qa-model",
+                     "status": "ready", "response": "READY", "elapsed_seconds": 0.1,
+                     "shared_model_probe": True},
+                    {"role": "tester", "title": "QA and test engineer", "model": "qa-model",
+                     "status": "ready", "response": "READY", "elapsed_seconds": 0.1,
+                     "shared_model_probe": True},
+                ],
+            }
+            page.route("**/api/subagents/test", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(mock_model_test)))
+            page.locator("#agents-test-models").click()
+            page.wait_for_function(
+                "() => document.querySelectorAll('#agents-results .subagent-card').length === 2 && document.querySelector('#agents-results .subagent-summary')?.textContent.includes('LIVE MODEL TEST')",
+                timeout=10000,
+            )
+            if "READY" not in page.locator("#agents-results").inner_text():
+                raise AssertionError("Live model diagnostics did not display specialist generation results.")
             if not page.locator("#agents-send").is_visible():
-                raise AssertionError("Sub-agent findings cannot be forwarded to the main chat.")
+                raise AssertionError("A completed specialist report lost its chat handoff after model diagnostics.")
             page.locator("#agents-send").click()
             if "SPECIALIST OUTPUTS" not in page.locator("#input").input_value():
                 raise AssertionError("Sub-agent findings were not placed in the main chat composer.")
@@ -448,10 +469,49 @@ def main():
             page.locator("#studio-add-heading").click()
             page.locator("#studio-add-section").click()
             page.locator("#studio-add-copy").click()
+            page.locator("#studio-zoom").evaluate("(node) => { node.value = '120'; node.dispatchEvent(new Event('input', {bubbles:true})); }")
+            if page.locator("#studio-zoom-value").inner_text() != "120%":
+                raise AssertionError("Canvas zoom control did not update its percentage indicator.")
+            page.locator("#studio-zoom-fit").click()
+            if page.locator("#studio-zoom-value").inner_text() != "100%":
+                raise AssertionError("Fit canvas did not reset the zoom to 100%.")
+            page.locator("[data-studio-align=right]").click()
+            page.wait_for_function("() => document.querySelector('#studio-html-code')?.value.includes('text-align:right')")
+            page.locator("[data-studio-align=center]").click()
+            page.locator("#studio-toggle-grid").click()
+            if page.locator("#studio-toggle-grid").get_attribute("aria-pressed") != "false":
+                raise AssertionError("Canvas grid visibility control did not toggle off.")
+            page.locator("#studio-toggle-grid").click()
+            templates = page.request.get(base_url + "/api/design/templates").json()
+            approved_template = next((item for item in templates if item.get("status") == "approved"), None)
+            if not approved_template:
+                raise AssertionError("No approved page template was available for Studio insertion.")
+            template_detail = page.request.get(base_url + "/api/design/templates/" + approved_template["name"]).json()
+            page.locator("#studio-template-select").select_option(approved_template["name"])
+            page.locator("#studio-insert-template").click()
+            page.wait_for_function(
+                "() => document.querySelector('#studio-html-code')?.value.includes('studio-library-template')",
+                timeout=10000,
+            )
+            if template_detail.get("html", "")[:40] not in page.locator("#studio-html-code").input_value():
+                raise AssertionError("The approved template HTML was not inserted into the canvas export.")
+            components = page.request.get(base_url + "/api/design/components").json()
+            approved_component = next((item for item in components if item.get("status") == "approved"), None)
+            if not approved_component:
+                raise AssertionError("No approved design-system component was available for Studio insertion.")
+            component_detail = page.request.get(base_url + "/api/design/components/" + approved_component["name"]).json()
+            page.locator("#studio-library-component-select").select_option(approved_component["name"])
+            page.locator("#studio-insert-library-component").click()
+            page.wait_for_function(
+                "() => document.querySelector('#studio-html-code')?.value.includes('studio-library-component')",
+                timeout=10000,
+            )
+            if component_detail.get("html", "")[:40] not in page.locator("#studio-html-code").input_value():
+                raise AssertionError("The approved design-system component HTML was not inserted into the canvas export.")
             if not page.locator("#studio-export-react").is_visible():
                 raise AssertionError("React/Vite export control is missing.")
-            if page.locator("#studio-layers .studio-layer-row").count() != 3:
-                raise AssertionError("The Studio layer panel did not show the three new design elements.")
+            if page.locator("#studio-layers .studio-layer-row").count() != 5:
+                raise AssertionError("The Studio layer panel did not show the three native layers and two approved library blocks.")
             canvas = page.frame_locator("#studio-frame")
             canvas_heading = canvas.locator('[data-studio-type="heading"]')
             canvas_section = canvas.locator('[data-studio-type="section"]')

@@ -167,3 +167,34 @@
 @media(prefers-reduced-motion:reduce){
  .studio-head button,.studio-toolbar button,.studio-side button,.studio-media-card{transition:none}
 }
+
+
+/* Canvas controls and approved design-library blocks. */
+#studio-frame-wrap{overflow:auto;overscroll-behavior:contain}
+#studio .studio-workspace.grid-off{background:#e9eef0}
+#studio .studio-workspace.grid-off #studio-frame-wrap{background:#e9eef0}
+.studio-toolbar{align-items:center;flex-wrap:wrap;row-gap:8px}
+.studio-toolbar-divider{width:1px;height:24px;background:var(--line);flex:0 0 1px}
+.studio-zoom-controls,.studio-align-controls{display:inline-flex;align-items:center;gap:5px;flex:0 0 auto}
+.studio-zoom-controls input[type=range]{width:84px;min-width:64px;accent-color:var(--accent)}
+.studio-zoom-controls output{min-width:40px;text-align:center;font-size:.72rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.studio-zoom-controls button,.studio-align-controls button{min-height:30px;padding:5px 8px}
+.studio-align-controls>span{font-size:.7rem;font-weight:650;color:var(--muted);padding:0 2px}
+.studio-library-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin:8px 0 14px}
+.studio-library-picker select,.studio-component-search{min-width:0;width:100%;min-height:38px;padding:8px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--ink);font:inherit;font-size:.76rem}
+.studio-library-picker button{min-height:38px;white-space:nowrap}
+.studio-component-search{margin:8px 0}
+.studio-library-template,.studio-library-component{width:100%;min-width:0;overflow:hidden}
+.studio-library-template>.page{width:100%;max-width:100%}
+.studio-library-template .page,.studio-library-component .page{box-sizing:border-box}
+.studio-template-loading{padding:16px;border:1px dashed var(--line);border-radius:8px;color:var(--muted);font-size:.8rem}
+#studio-frame-stage{transition:width .12s ease,height .12s ease}
+@media(max-width:680px){
+ .studio-toolbar{flex-wrap:nowrap;overflow-x:auto}
+ .studio-toolbar-divider{height:20px}
+ .studio-zoom-controls input[type=range]{width:68px}
+ .studio-align-controls>span{display:none}
+ .studio-library-picker{grid-template-columns:minmax(0,1fr)}
+ .studio-library-picker button{width:100%}
+}
+@media(prefers-reduced-motion:reduce){#studio-frame-stage{transition:none}}

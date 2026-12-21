@@ -219,6 +219,104 @@ def run_subagents(task: str, roles=None) -> dict:
     }
 
 
+
+def test_subagent_models(roles=None) -> dict:
+    """Perform real, low-token Ollama connectivity and generation checks for selected specialists.
+
+    One model probe is run sequentially per unique configured model to avoid loading
+    multiple large local models into memory at once on low-RAM workstations.
+    """
+    selected = _roles(roles)
+    grouped = {}
+    for role in selected:
+        grouped.setdefault(model_for(role), []).append(role)
+
+    started = time.monotonic()
+    try:
+        response = httpx.get(f"{OLLAMA_URL}/api/tags", timeout=10)
+        response.raise_for_status()
+        available = {
+            str(item.get("name") or item.get("model") or "").strip()
+            for item in (response.json().get("models") or [])
+            if isinstance(item, dict)
+        }
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+        reason = str(exc).replace("\\n", " ")[:300]
+        results = [
+            {"role": role, "title": ROLES[role]["title"], "model": model_for(role),
+             "status": "unreachable", "error": reason}
+            for role in selected
+        ]
+        return {"status": "unavailable", "roles_requested": selected, "models_checked": 0,
+                "ready": 0, "failed": len(results),
+                "elapsed_seconds": round(time.monotonic() - started, 2), "results": results,
+                "message": "Cannot reach the local Ollama model service. Start Ollama and confirm its URL."}
+
+    checked = {}
+    for model, roles_for_model in grouped.items():
+        if model not in available:
+            checked[model] = {
+                "status": "missing",
+                "error": "Configured model is not installed in the connected Ollama instance."
+            }
+            continue
+        probe_started = time.monotonic()
+        try:
+            response = httpx.post(
+                f"{OLLAMA_URL}/api/chat",
+                json={
+                    "model": model,
+                    "stream": False,
+                    "keep_alive": "30s",
+                    "options": {"num_ctx": 1024, "num_predict": 12, "temperature": 0},
+                    "messages": [
+                        {"role": "system", "content": "This is a WorkspaceGoks specialist model connection test. Reply with the single word READY."},
+                        {"role": "user", "content": "Reply READY."},
+                    ],
+                },
+                timeout=min(TIMEOUT, 90),
+            )
+            response.raise_for_status()
+            content = str((response.json().get("message") or {}).get("content") or "").strip()
+            if not content:
+                raise ValueError("The model returned an empty response.")
+            checked[model] = {
+                "status": "ready",
+                "elapsed_seconds": round(time.monotonic() - probe_started, 2),
+                "response": content[:120],
+            }
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, AttributeError) as exc:
+            checked[model] = {
+                "status": "error",
+                "elapsed_seconds": round(time.monotonic() - probe_started, 2),
+                "error": str(exc).replace("\\n", " ")[:300],
+            }
+
+    results = []
+    for role in selected:
+        model = model_for(role)
+        probe = checked[model]
+        results.append({
+            "role": role,
+            "title": ROLES[role]["title"],
+            "model": model,
+            **probe,
+            "shared_model_probe": len(grouped[model]) > 1,
+        })
+    ready = sum(item["status"] == "ready" for item in results)
+    status = "ready" if ready == len(results) else ("partial" if ready else "failed")
+    return {
+        "status": status,
+        "roles_requested": selected,
+        "models_checked": len(grouped),
+        "elapsed_seconds": round(time.monotonic() - started, 2),
+        "ready": ready,
+        "failed": len(results) - ready,
+        "results": results,
+        "message": "Live generation probes completed. This verifies Ollama model availability and response generation, not tool use or code-editing capability.",
+    }
+
+
 def describe_roles() -> dict:
     """Return the role catalogue and advisory execution boundary for the local UI."""
     return {
