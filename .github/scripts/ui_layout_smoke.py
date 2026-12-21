@@ -476,7 +476,7 @@ def main():
             if page.locator("#studio-zoom-value").inner_text() != "100%":
                 raise AssertionError("Fit canvas did not reset the zoom to 100%.")
             page.locator("[data-studio-align=right]").click()
-            page.wait_for_function("() => document.querySelector('#studio-html-code')?.value.includes('text-align: right')")
+            page.wait_for_function("() => document.querySelector('#studio-html-code')?.value.includes('text-align:right')")
             page.locator("[data-studio-align=center]").click()
             page.locator("#studio-toggle-grid").click()
             if page.locator("#studio-toggle-grid").get_attribute("aria-pressed") != "false":
@@ -510,8 +510,8 @@ def main():
                 raise AssertionError("The approved design-system component HTML was not inserted into the canvas export.")
             if not page.locator("#studio-export-react").is_visible():
                 raise AssertionError("React/Vite export control is missing.")
-            if page.locator("#studio-layers .studio-layer-row").count() != 3:
-                raise AssertionError("The Studio layer panel did not show the three new design elements.")
+            if page.locator("#studio-layers .studio-layer-row").count() != 5:
+                raise AssertionError("The Studio layer panel did not show the three native layers and two approved library blocks.")
             canvas = page.frame_locator("#studio-frame")
             canvas_heading = canvas.locator('[data-studio-type="heading"]')
             canvas_section = canvas.locator('[data-studio-type="section"]')
