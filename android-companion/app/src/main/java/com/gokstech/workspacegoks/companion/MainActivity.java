@@ -234,12 +234,13 @@ public final class MainActivity extends Activity {
             connectionStatus.setText("Enter the six-digit pairing code displayed on your laptop.");
             return;
         }
+        final String selectedIp = ip;
         final int selectedPort = port;
         new AlertDialog.Builder(this)
             .setTitle("Allow laptop connection?")
-            .setMessage("WorkspaceGoks Companion will connect to " + ip + ":" + selectedPort + " on your private Wi-Fi and open the Workbench session you approve with the pairing code. Continue?")
+            .setMessage("WorkspaceGoks Companion will connect to " + selectedIp + ":" + selectedPort + " on your private Wi-Fi and open the Workbench session you approve with the pairing code. Continue?")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Allow connection", (dialog, which) -> pairWithLaptop(ip, selectedPort, code))
+            .setPositiveButton("Allow connection", (dialog, which) -> pairWithLaptop(selectedIp, selectedPort, code))
             .show();
     }
 
