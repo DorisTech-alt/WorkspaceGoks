@@ -599,6 +599,13 @@ def _stop_observer(root_id: str) -> None:
             pass
 
 
+def _event_rel_path(event_path: str | Path, root: Path) -> str:
+    """Normalize watchdog paths before converting them to a monitored relative path."""
+    candidate = Path(event_path).resolve(strict=False)
+    base = root.resolve(strict=False)
+    return candidate.relative_to(base).as_posix()
+
+
 def _sync_observers() -> None:
     if not _MONITOR_STARTED:
         return
@@ -621,21 +628,21 @@ def _sync_observers() -> None:
                 class Handler(BaseHandler):
                     def on_created(self, event):
                         if not event.is_directory:
-                            try: _record_single_path(bound_root_id, bound_root, Path(event.src_path).relative_to(bound_root).as_posix())
+                            try: _record_single_path(bound_root_id, bound_root, _event_rel_path(event.src_path, bound_root))
                             except (ValueError, OSError): pass
                     def on_modified(self, event):
                         if not event.is_directory:
-                            try: _record_single_path(bound_root_id, bound_root, Path(event.src_path).relative_to(bound_root).as_posix())
+                            try: _record_single_path(bound_root_id, bound_root, _event_rel_path(event.src_path, bound_root))
                             except (ValueError, OSError): pass
                     def on_deleted(self, event):
                         if not event.is_directory:
-                            try: _record_deleted_path(bound_root_id, bound_root, Path(event.src_path).relative_to(bound_root).as_posix())
+                            try: _record_deleted_path(bound_root_id, bound_root, _event_rel_path(event.src_path, bound_root))
                             except (ValueError, OSError): pass
                     def on_moved(self, event):
                         if not event.is_directory:
-                            try: _record_deleted_path(bound_root_id, bound_root, Path(event.src_path).relative_to(bound_root).as_posix(), "watchdog_move")
+                            try: _record_deleted_path(bound_root_id, bound_root, _event_rel_path(event.src_path, bound_root), "watchdog_move")
                             except (ValueError, OSError): pass
-                            try: _record_single_path(bound_root_id, bound_root, Path(event.dest_path).relative_to(bound_root).as_posix(), "watchdog_move")
+                            try: _record_single_path(bound_root_id, bound_root, _event_rel_path(event.dest_path, bound_root), "watchdog_move")
                             except (ValueError, OSError): pass
                 return Handler()
 
