@@ -3,6 +3,7 @@ name: Build Windows installer
 on:
   workflow_dispatch:
   push:
+    branches: ["feature/guided-model-installs-android-companion"]
     tags: ["v*"]
 
 permissions:
