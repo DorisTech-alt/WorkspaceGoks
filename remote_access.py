@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import os
 import secrets
 import threading
 import time
@@ -91,7 +92,7 @@ def status() -> dict:
             "pair_code": code,
             "pair_expires_in": max(0, int(expires - time.time())) if code else 0,
             "addresses": local_ipv4_addresses() if enabled else [],
-            "port": 8765,
+            "port": int(os.getenv("PORT", "8765")),
             "scope": "This laptop on the same private Wi-Fi network only",
         }
 
