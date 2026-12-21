@@ -1715,7 +1715,7 @@ def design_component(name: str):
     c = design_lib.get_component(name)
     if not c or c.get("status") != "approved":
         return JSONResponse({"error": "Approved design-system component not found."}, status_code=404)
-    preview_css = "\\n".join(filter(None, (
+    preview_css = "\n".join(filter(None, (
         design_lib.tokens_css(),
         design_lib.BASE_CSS,
         str(c.get("css", "")),
