@@ -16,10 +16,11 @@ from pathlib import Path
 import httpx
 import psutil
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 import brain
+import design_lib
 from mcp_client import McpManager
 from paths import BUNDLE, DATA, NOWIN, WORKSPACE_DEFAULT
 
@@ -71,7 +72,9 @@ SYSTEM = (
     "absolute paths like C:\\Users\\me\\file.txt work when the file access level allows it. "
     "To inspect a file use read_file; to locate one use find_files. "
     "For larger coding tasks, delegate to the coding model with ask_coder. "
-    "Use search_web for current information. After a tool runs, explain the result briefly."
+    "Use search_web for current information. After a tool runs, explain the result briefly. "
+    "Before writing any user interface, call design_search and reuse the approved components and tokens. "
+    "Never invent colours; use the design tokens."
 )
 
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
@@ -324,10 +327,81 @@ def mcp_call(server: str, tool: str, arguments=None) -> str:
     return clip(MCP.get(server).call_tool(tool, arguments or {}), 6000)
 
 
+def design_search(query: str) -> str:
+    rows = design_lib.search(query, 6)
+    if not rows:
+        return "No matching components."
+    return "\n".join(f"{c['name']} ({c['category']}): {c['purpose'][:120]}" for c in rows) + \
+        "\nRead one with design_get. Read the colour, spacing and type tokens with design_get tokens."
+
+
+def design_get(name: str) -> str:
+    key = (name or "").strip().lower()
+    if key in ("tokens", "design-tokens"):
+        t = design_lib.load_tokens()
+        return clip(json.dumps({"color": t["color"], "textRem": t["type"]["scale"], "spacePx": t["space"], "radiusPx": t["radius"]})
+                    + "\nUse CSS variables: var(--gk-color-accent), var(--gk-space-4), var(--gk-text-md), var(--gk-radius-md).", 4000)
+    c = design_lib.get_component(key)
+    if not c:
+        return "No such component. Try design_search."
+    return clip("\n".join([
+        f"{c['title']} v{c['version']}: {c['purpose']}", "Usage: " + c.get("usage", ""),
+        "Accessibility: " + "; ".join(c.get("accessibility", [])), "Avoid: " + "; ".join(c.get("avoid", [])),
+        "HTML:\n" + c["html"], "CSS:\n" + c["css"]]), 5000)
+
+
+def _issue_text(issues: list) -> str:
+    return "\n".join(f"{i['level'].upper()} {i['where']}: {i['message']}" for i in issues)
+
+
+def design_check(html: str, css: str = "") -> str:
+    issues = design_lib.check_all(html, css)
+    return (_issue_text(issues) if issues else "No problems found.") + \
+        "\nThese checks do not replace testing with a keyboard and a screen reader."
+
+
+def design_propose(name: str, title: str, category: str, purpose: str, html: str, css: str = "",
+                   usage: str = "", accessibility: str = "", reason: str = "") -> str:
+    data = {"name": name, "title": title, "category": category or "Controls", "purpose": purpose, "html": html, "css": css,
+            "usage": usage, "accessibility": [x.strip() for x in re.split(r"[\n;]", accessibility or "") if x.strip()]}
+    r = design_lib.propose(data, reason)
+    if not r["saved"]:
+        return "Not saved. Fix these first:\n" + _issue_text(r["issues"])
+    note = ("\nWarnings:\n" + _issue_text(r["issues"])) if r["issues"] else ""
+    return "Saved as a proposal. The user must approve it in the Design library before it becomes part of the library." + note
+
+
+LEVEL_LABELS = {1: "Read only", 2: "Safe development command", 3: "File edit", 4: "Packages or network", 5: "Deploy, delete or system change"}
+_RISKY = re.compile(r"\b(rm|del|erase|rmdir|rd|format|shutdown|reg|deploy|publish|drop\s+table)\b|git\s+push|git\s+reset\s+--hard|db\s+push", re.I)
+_NETWORK = re.compile(r"\b(npm|pnpm|yarn|pip3?|winget|choco|cargo|apt|brew)\s+(install|add|i)\b|pub\s+add|\b(curl|wget)\b|git\s+(clone|pull|fetch)", re.I)
+
+
+def describe_action(name: str, args: dict):
+    """Plain-language summary and permission level for an approval card."""
+    args = args or {}
+    if name == "write_file":
+        return 3, f"Create or replace the file {args.get('path', '')}"
+    if name == "create_skill":
+        return 3, f"Save a new skill called {args.get('name', '')}"
+    if name == "run_command":
+        cmd = str(args.get("command", ""))
+        if _RISKY.search(cmd):
+            return 5, f"Run a command that can delete, publish or change the system: {cmd}"
+        if _NETWORK.search(cmd):
+            return 4, f"Run a command that installs packages or uses the network: {cmd}"
+        return 2, f"Run the command: {cmd}"
+    if name == "start_server":
+        return 2, f"Start a background program called {args.get('name', '')}"
+    if name == "mcp_call":
+        return 4, f"Ask the {args.get('server', '')} connection to run {args.get('tool', '')}"
+    return 1, f"Use {name}"
+
+
 TOOL_FUNCS = {f.__name__: f for f in (
     search_web, list_dir, find_files, read_file, write_file, run_command, start_server,
     server_logs, stop_server, describe_image, ask_coder, generate_image,
-    use_skill, create_skill, remember, recall, mcp_tools, mcp_call)}
+    use_skill, create_skill, remember, recall, mcp_tools, mcp_call,
+    design_search, design_get, design_check, design_propose)}
 
 
 def spec(name, desc, props=None, required=None):
@@ -357,6 +431,12 @@ TOOLS = [
     spec("recall", "Search the knowledge base.", {"query": S}, ["query"]),
     spec("mcp_tools", "List the tools of a connected MCP server, optionally filtered by a keyword.", {"server": S, "query": S}, ["server"]),
     spec("mcp_call", "Call a tool on a connected MCP server.", {"server": S, "tool": S, "arguments": {"type": "object"}}, ["server", "tool"]),
+    spec("design_search", "Search the approved design library for interface components.", {"query": S}, ["query"]),
+    spec("design_get", "Read one design component (HTML, CSS, usage, accessibility) or the design tokens (name: tokens).", {"name": S}, ["name"]),
+    spec("design_check", "Check HTML and CSS for accessibility and design token problems.", {"html": S, "css": S}, ["html"]),
+    spec("design_propose", "Propose a new or improved component for the design library. The user approves it later.",
+         {"name": S, "title": S, "category": S, "purpose": S, "html": S, "css": S, "usage": S, "accessibility": S, "reason": S},
+         ["name", "title", "purpose", "html"]),
 ]
 
 
@@ -495,7 +575,9 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                         diff = make_diff(args.get("path", ""), args.get("content", ""))
                     except Exception as e:
                         diff = f"(can't preview: {e})"
-                yield ev("tool_call", id=cid, name=name, args=args, needs_approval=gated, diff=diff)
+                level, headline = describe_action(name, args)
+                yield ev("tool_call", id=cid, name=name, args=args, needs_approval=gated, diff=diff,
+                         level=level, level_label=LEVEL_LABELS[level], headline=headline)
 
                 approved = True
                 if gated:
@@ -617,7 +699,21 @@ def list_chats():
 @app.get("/api/chats/{cid}")
 def get_chat(cid: str):
     f = chat_file(cid)
-    return json.loads(f.read_text("utf-8"))["messages"] if f.exists() else []
+    if not f.exists():
+        return []
+    msgs = json.loads(f.read_text("utf-8"))["messages"]
+    for m in msgs:                       # let the UI show the same plain-language summaries for old tool calls
+        for c in m.get("tool_calls") or []:
+            fn = c.get("function", {})
+            args = fn.get("arguments") or {}
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except ValueError:
+                    args = {}
+            lvl, head = describe_action(fn.get("name", ""), args)
+            c["view"] = {"level": lvl, "level_label": LEVEL_LABELS[lvl], "headline": head}
+    return msgs
 
 
 @app.delete("/api/chats/{cid}")
@@ -755,6 +851,73 @@ async def import_model(request: Request):
     finally:
         mf.unlink(missing_ok=True)
     return {"ok": p.returncode == 0, "output": clip(p.stdout + p.stderr, 2000)}
+
+
+@app.get("/api/design/tokens")
+def design_tokens():
+    t = design_lib.load_tokens()
+    return {"tokens": t, "css": design_lib.tokens_css(t), "dart": design_lib.theme_dart(t),
+            "contrast": design_lib.contrast_report(t)}
+
+
+@app.get("/api/design/components")
+def design_components():
+    return design_lib.list_components()
+
+
+@app.get("/api/design/components/{name}")
+def design_component(name: str):
+    c = design_lib.get_component(name)
+    if not c:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return {**c, "history": design_lib.version_history(name)}
+
+
+@app.post("/api/design/components")
+async def design_save(request: Request):
+    b = await request.json()
+    try:
+        res = design_lib.save_component(b)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {**res, "issues": design_lib.check_all(b.get("html", ""), b.get("css", ""))}
+
+
+@app.get("/api/design/preview/{name}")
+def design_preview(name: str, theme: str = "light"):
+    page = design_lib.preview_html(name, theme)
+    if page is None:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return HTMLResponse(page, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"})
+
+
+@app.post("/api/design/check")
+async def design_check_route(request: Request):
+    b = await request.json()
+    return {"issues": design_lib.check_all(b.get("html", ""), b.get("css", ""))}
+
+
+@app.get("/api/design/proposals")
+def design_proposals():
+    return design_lib.list_proposals()
+
+
+@app.post("/api/design/proposals/{pid}")
+async def design_decide(pid: str, request: Request):
+    b = await request.json()
+    try:
+        return {"result": design_lib.decide(pid, bool(b.get("approve")))}
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/design/export")
+def design_export():
+    data, fname = design_lib.build_export()
+    out = WORKSPACE / "exports"
+    out.mkdir(exist_ok=True)
+    (out / fname).write_bytes(data)
+    return {"path": str(out / fname), "url": f"/files/exports/{fname}", "size": len(data)}
 
 
 app.mount("/files", StaticFiles(directory=WORKSPACE), name="files")

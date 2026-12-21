@@ -1,0 +1,33 @@
+{
+  "name": "text-input",
+  "title": "Text input",
+  "category": "Controls",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "A single-line field with a visible label, an optional hint and a clear error message.",
+  "html": "<div class=\"gk-field\">\n  <label for=\"gk-ti-email\" class=\"gk-label\">Email address</label>\n  <input id=\"gk-ti-email\" class=\"gk-input\" type=\"email\" autocomplete=\"email\" aria-describedby=\"gk-ti-email-hint\">\n  <p id=\"gk-ti-email-hint\" class=\"gk-hint\">We only use this to send receipts.</p>\n</div>\n<div class=\"gk-field\">\n  <label for=\"gk-ti-phone\" class=\"gk-label\">Phone number</label>\n  <input id=\"gk-ti-phone\" class=\"gk-input gk-invalid\" type=\"tel\" value=\"0801\" aria-invalid=\"true\" aria-describedby=\"gk-ti-phone-error\">\n  <p id=\"gk-ti-phone-error\" class=\"gk-error\">Enter the full number, for example 0801 234 5678.</p>\n</div>",
+  "css": ".gk-field{display:grid;gap:var(--gk-space-1);margin-bottom:var(--gk-space-4)}\n.gk-label{font-weight:600}\n.gk-input,.gk-select,.gk-textarea{width:100%;min-height:44px;padding:var(--gk-space-2) var(--gk-space-3);border:1px solid var(--gk-color-border);border-radius:var(--gk-radius-md);background:var(--gk-color-surface);color:var(--gk-color-ink);font:inherit}\n.gk-input:focus-visible,.gk-select:focus-visible,.gk-textarea:focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:1px}\n.gk-invalid{border:2px solid var(--gk-color-danger)}\n.gk-hint{margin:0;color:var(--gk-color-inkMuted);font-size:var(--gk-text-sm)}\n.gk-error{margin:0;color:var(--gk-color-danger);font-size:var(--gk-text-sm);font-weight:600}",
+  "usage": "Always show a label above the field. Placeholders are examples, never labels. Say what is wrong and how to fix it in the error message.",
+  "accessibility": [
+    "Every input has a <label for> that matches its id.",
+    "Hints and errors are linked with aria-describedby; invalid fields set aria-invalid=\"true\".",
+    "Use the right type and autocomplete value so phones show the right keyboard and can autofill.",
+    "The border is 4.3:1 against its background, above the 3:1 minimum."
+  ],
+  "responsive": "Fields are full width. Put two short fields side by side only above 40rem.",
+  "avoid": [
+    "Placeholder text used as the label",
+    "Red border with no message",
+    "Clearing the field when it is invalid"
+  ],
+  "related": [
+    "form-validation",
+    "choice-controls"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 320,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

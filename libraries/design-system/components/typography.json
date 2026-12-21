@@ -1,0 +1,31 @@
+{
+  "name": "typography",
+  "title": "Typography and text styles",
+  "category": "Foundations",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Sizes, weights and helper classes for text. All sizes use rem so they follow the user's text size setting.",
+  "html": "<h1>Page title (2rem)</h1>\n<h2>Section heading (1.5rem)</h2>\n<h3>Card heading (1.125rem)</h3>\n<p>Body text is 1rem with a 1.55 line height. Keep lines under about 75 characters.</p>\n<p class=\"gk-muted\">Secondary text uses the muted ink colour. It still meets 4.5:1 contrast.</p>\n<p class=\"gk-small\">Small text (0.875rem) is for hints and captions, never for essential instructions.</p>\n<pre class=\"gk-pre\">code and file paths use the mono font</pre>",
+  "css": "h1{font-size:var(--gk-text-xxl)}h2{font-size:var(--gk-text-xl)}h3{font-size:var(--gk-text-lg)}\n.gk-muted{color:var(--gk-color-inkMuted)}\n.gk-small{font-size:var(--gk-text-sm)}\n.gk-pre{font:var(--gk-text-sm)/1.5 var(--gk-font-mono);background:var(--gk-color-surfaceAlt);border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-md);padding:var(--gk-space-3);overflow:auto;white-space:pre-wrap;word-break:break-word;margin:var(--gk-space-2) 0 0}\na{color:var(--gk-color-accent)}",
+  "usage": "Use heading levels in order, one h1 per page. Use the text tokens (--gk-text-*), not fixed pixel sizes.",
+  "accessibility": [
+    "Sizes are in rem, so a larger system text size scales every part of the page.",
+    "Never use colour alone to carry meaning; add words or an icon.",
+    "Body text on the page is 14.5:1 contrast, secondary text is at least 6.7:1."
+  ],
+  "responsive": "Text reflows at any width. Test at 200% text size.",
+  "avoid": [
+    "Pixel font sizes",
+    "Skipping heading levels for visual size (style the heading instead)",
+    "Light grey text on white"
+  ],
+  "related": [
+    "layout-spacing"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 420,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

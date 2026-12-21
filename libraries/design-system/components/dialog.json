@@ -1,0 +1,31 @@
+{
+  "name": "dialog",
+  "title": "Confirmation dialog",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Interrupts to confirm a risky or irreversible choice. Names the consequence and offers a safe way out.",
+  "html": "<dialog class=\"gk-dialog\" open aria-labelledby=\"gk-dg-title\" aria-describedby=\"gk-dg-text\">\n  <h2 id=\"gk-dg-title\">Delete this project?</h2>\n  <p id=\"gk-dg-text\">This removes 24 files from your computer. You can restore the project from the last checkpoint for 30 days.</p>\n  <div class=\"gk-row gk-end\"><button class=\"gk-btn gk-btn-secondary\" type=\"button\" autofocus>Keep project</button><button class=\"gk-btn gk-btn-danger\" type=\"button\">Delete project</button></div>\n</dialog>",
+  "css": ".gk-dialog{position:static;display:block;margin:var(--gk-space-3) auto;max-width:28rem;width:100%;padding:var(--gk-space-5);border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-lg);background:var(--gk-color-surface);color:var(--gk-color-ink);box-shadow:0 8px 30px var(--gk-color-shadow)}\n.gk-dialog p{margin:0 0 var(--gk-space-4);color:var(--gk-color-inkMuted)}",
+  "usage": "In your app call dialog.showModal() so focus is trapped and the page behind is inert. Focus the safest button first and return focus to the opener on close. Escape cancels.",
+  "accessibility": [
+    "Uses the native dialog element, which provides modal behaviour and Escape handling.",
+    "aria-labelledby and aria-describedby give the dialog its name and message.",
+    "The safe choice has focus first; the destructive button names the action."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Dialogs for routine information",
+    "'Are you sure?' with OK and Cancel buttons"
+  ],
+  "related": [
+    "button",
+    "approval-card"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 300,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

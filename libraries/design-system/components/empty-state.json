@@ -1,0 +1,30 @@
+{
+  "name": "empty-state",
+  "title": "Empty state",
+  "category": "Feedback",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Shown when a list or screen has nothing yet. Explains what belongs here and offers the first step.",
+  "html": "<section class=\"gk-empty\" aria-labelledby=\"gk-es-title\">\n  <svg aria-hidden=\"true\" width=\"48\" height=\"48\" viewBox=\"0 0 48 48\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"8\" y=\"10\" width=\"32\" height=\"28\" rx=\"4\"/><path d=\"M8 18h32\"/></svg>\n  <h3 id=\"gk-es-title\">No projects yet</h3>\n  <p class=\"gk-muted\">Projects hold your code, rules and builds. Create one to get started.</p>\n  <button class=\"gk-btn gk-btn-primary\" type=\"button\">Create your first project</button>\n</section>",
+  "css": ".gk-empty{display:grid;justify-items:center;gap:var(--gk-space-2);text-align:center;padding:var(--gk-space-6) var(--gk-space-4);color:var(--gk-color-inkMuted)}.gk-empty h3{color:var(--gk-color-ink)}",
+  "usage": "Always give one clear next step. Say what will appear here once there is content.",
+  "accessibility": [
+    "The picture is decorative and hidden from assistive technology.",
+    "The heading names the situation; the button is the only action."
+  ],
+  "responsive": "",
+  "avoid": [
+    "A blank screen",
+    "Humour that hides what to do"
+  ],
+  "related": [
+    "loading-skeleton",
+    "button"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 300,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

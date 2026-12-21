@@ -1,0 +1,30 @@
+{
+  "name": "bottom-nav",
+  "title": "Bottom navigation (phone)",
+  "category": "Navigation",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Primary navigation for phones, within reach of the thumb. Three to five destinations with visible labels.",
+  "html": "<nav class=\"gk-bottom\" aria-label=\"Main\">\n  <a class=\"gk-bottom-item\" href=\"#\" aria-current=\"page\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg><span>Chat</span></a>\n  <a class=\"gk-bottom-item\" href=\"#\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M4 7h16v12H4zM9 7V4h6v3\"/></svg><span>Projects</span></a>\n  <a class=\"gk-bottom-item\" href=\"#\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M5 12l4 4 10-10\"/></svg><span>Approvals</span></a>\n  <a class=\"gk-bottom-item\" href=\"#\"><svg aria-hidden=\"true\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3\"/></svg><span>Settings</span></a>\n</nav>",
+  "css": ".gk-bottom{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--gk-color-surface);border-top:1px solid var(--gk-color-line)}\n.gk-bottom-item{display:grid;justify-items:center;gap:2px;min-height:56px;padding:var(--gk-space-2);color:var(--gk-color-inkMuted);text-decoration:none;font-size:var(--gk-text-xs)}\n.gk-bottom-item[aria-current=\"page\"]{color:var(--gk-color-accent);font-weight:700}\n.gk-bottom-item:focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:-3px}",
+  "usage": "Always show text labels with the icons. Keep the order the same on every screen.",
+  "accessibility": [
+    "Icons are decorative and hidden; the visible label names each destination.",
+    "Targets are at least 56 px tall.",
+    "Current page is bold as well as coloured."
+  ],
+  "responsive": "Phones only. Use top navigation on wider screens.",
+  "avoid": [
+    "Icon-only navigation",
+    "More than five destinations"
+  ],
+  "related": [
+    "top-nav"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 140,
+  "defaultSize": "phone",
+  "updated": "2026-12-20"
+}

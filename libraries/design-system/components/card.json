@@ -1,0 +1,29 @@
+{
+  "name": "card",
+  "title": "Card",
+  "category": "Layout and data",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "A bordered container that groups related content. Use a link on the heading when the whole card leads somewhere.",
+  "html": "<div class=\"gk-card-grid\">\n  <article class=\"gk-card\"><h3>Shop app</h3><p>Flutter project \u00b7 last build passed</p><a href=\"#\">Open project</a></article>\n  <article class=\"gk-card\"><h3>Landing page</h3><p>HTML project \u00b7 2 open accessibility issues</p><a href=\"#\">Open project</a></article>\n  <article class=\"gk-card\"><h3>Puzzle game</h3><p>Godot project \u00b7 not built yet</p><a href=\"#\">Open project</a></article>\n</div>",
+  "css": ".gk-card{background:var(--gk-color-surface);border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-lg);padding:var(--gk-space-5)}\n.gk-card h2,.gk-card h3{margin-bottom:var(--gk-space-1)}\n.gk-card p{margin:0 0 var(--gk-space-3);color:var(--gk-color-inkMuted)}\n.gk-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:var(--gk-space-4)}",
+  "usage": "One idea per card. Put the title first, then details, then the action. Do not nest cards inside cards.",
+  "accessibility": [
+    "Each card uses a heading so screen reader users can jump between cards.",
+    "A single link per card avoids confusing tab stops."
+  ],
+  "responsive": "The grid fits as many columns as there is room for, down to one column.",
+  "avoid": [
+    "Whole-card click targets with several links inside",
+    "Cards with only decoration"
+  ],
+  "related": [
+    "layout-spacing"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 220,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

@@ -1,0 +1,33 @@
+{
+  "name": "dashboard-page",
+  "title": "Project dashboard (page example)",
+  "category": "Pages and flows",
+  "kind": "page",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "A complete page example: summary numbers, an attention message and recent builds.",
+  "html": "<div class=\"gk-page\">\n  <nav class=\"gk-nav\" aria-label=\"Main\"><a class=\"gk-nav-brand\" href=\"#\">Goks</a><ul class=\"gk-nav-list\"><li><a class=\"gk-nav-link\" href=\"#\" aria-current=\"page\">Projects</a></li><li><a class=\"gk-nav-link\" href=\"#\">Settings</a></li></ul></nav>\n  <main class=\"gk-stack\" style=\"padding-top:var(--gk-space-4)\">\n    <h1>Shop app</h1>\n    <div class=\"gk-alert gk-alert-warning\" role=\"status\"><span class=\"gk-alert-icon\" aria-hidden=\"true\">!</span><div><strong>One rule needs your answer.</strong> Confirm where customer data is stored before the next build.</div></div>\n    <div class=\"gk-card-grid\">\n      <section class=\"gk-card\" aria-labelledby=\"gk-db-a\"><h2 id=\"gk-db-a\">Builds</h2><p>12 this week, 11 passed</p></section>\n      <section class=\"gk-card\" aria-labelledby=\"gk-db-b\"><h2 id=\"gk-db-b\">Accessibility</h2><p>2 open issues</p></section>\n      <section class=\"gk-card\" aria-labelledby=\"gk-db-c\"><h2 id=\"gk-db-c\">Last checkpoint</h2><p>Today, 14:02</p></section>\n    </div>\n    <div class=\"gk-table-wrap\" role=\"region\" aria-label=\"Recent builds\" tabindex=\"0\"><table class=\"gk-table\"><caption>Recent builds</caption>\n      <thead><tr><th scope=\"col\">Build</th><th scope=\"col\">Result</th></tr></thead>\n      <tbody><tr><th scope=\"row\">Android debug</th><td><span class=\"gk-badge gk-badge-success\"><span aria-hidden=\"true\">\u2713</span> Passed</span></td></tr>\n      <tr><th scope=\"row\">Web release</th><td><span class=\"gk-badge gk-badge-danger\"><span aria-hidden=\"true\">\u00d7</span> Failed</span></td></tr></tbody></table></div>\n  </main>\n</div>",
+  "css": "",
+  "usage": "Start from this page when a project needs an overview. Put the most urgent item first.",
+  "accessibility": [
+    "One h1, then h2 for each section.",
+    "Landmarks: nav and main.",
+    "Works at 320 px width and 200% zoom."
+  ],
+  "responsive": "Cards stack to one column on phones.",
+  "avoid": [
+    "More than three summary cards",
+    "Charts with no text equivalent"
+  ],
+  "related": [
+    "top-nav",
+    "card",
+    "alert",
+    "data-table"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 620,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

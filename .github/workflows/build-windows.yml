@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-2025
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,7 +20,7 @@ jobs:
       - name: Build the app
         run: >
           python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico
-          --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "mcp.example.json;."
+          --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "libraries;libraries" --add-data "mcp.example.json;."
           --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio --collect-data docx --collect-all webview
           app.py
       - name: Build the installer

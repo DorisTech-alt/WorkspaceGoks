@@ -1,0 +1,30 @@
+{
+  "name": "choice-controls",
+  "title": "Checkbox, radio and select",
+  "category": "Controls",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Controls for choosing among options. Use checkboxes for any number, radios for exactly one, a select for long lists.",
+  "html": "<fieldset class=\"gk-fieldset\"><legend>Notify me about</legend>\n  <label class=\"gk-choice\"><input type=\"checkbox\" checked> Build results</label>\n  <label class=\"gk-choice\"><input type=\"checkbox\"> Weekly summary</label>\n</fieldset>\n<fieldset class=\"gk-fieldset\"><legend>Theme</legend>\n  <label class=\"gk-choice\"><input type=\"radio\" name=\"gk-cc-theme\" checked> Match my device</label>\n  <label class=\"gk-choice\"><input type=\"radio\" name=\"gk-cc-theme\"> Light</label>\n  <label class=\"gk-choice\"><input type=\"radio\" name=\"gk-cc-theme\"> Dark</label>\n</fieldset>\n<div class=\"gk-field\"><label class=\"gk-label\" for=\"gk-cc-platform\">Target platform</label>\n  <select id=\"gk-cc-platform\" class=\"gk-select\"><option>Android</option><option>Web</option><option>Windows</option></select></div>",
+  "css": ".gk-fieldset{border:0;padding:0;margin:0 0 var(--gk-space-4)}\n.gk-fieldset legend{font-weight:600;padding:0;margin-bottom:var(--gk-space-1)}\n.gk-choice{display:flex;align-items:center;gap:var(--gk-space-2);min-height:44px;cursor:pointer}\n.gk-choice input{width:1.25rem;height:1.25rem;accent-color:var(--gk-color-accent)}",
+  "usage": "Wrap groups in a fieldset with a legend. Make the whole label clickable. Preselect the safest option.",
+  "accessibility": [
+    "The legend gives a group name to screen readers.",
+    "Each row is at least 44 px tall so it is easy to tap.",
+    "Native controls keep keyboard and screen reader behaviour for free."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Custom checkboxes built from divs",
+    "Radio buttons for a yes/no that is really a single setting (use a checkbox)"
+  ],
+  "related": [
+    "text-input"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 380,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "data-table",
+  "title": "Data table",
+  "category": "Layout and data",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Shows rows that share the same fields. Scrolls sideways inside its own region on small screens.",
+  "html": "<div class=\"gk-table-wrap\" role=\"region\" aria-label=\"Recent builds\" tabindex=\"0\">\n  <table class=\"gk-table\">\n    <caption>Recent builds</caption>\n    <thead><tr><th scope=\"col\">Project</th><th scope=\"col\">Result</th><th scope=\"col\">Finished</th></tr></thead>\n    <tbody>\n      <tr><th scope=\"row\">Shop app</th><td><span class=\"gk-badge gk-badge-success\"><span aria-hidden=\"true\">\u2713</span> Passed</span></td><td>Today, 14:02</td></tr>\n      <tr><th scope=\"row\">Landing page</th><td><span class=\"gk-badge gk-badge-warning\"><span aria-hidden=\"true\">!</span> Needs review</span></td><td>Today, 11:40</td></tr>\n      <tr><th scope=\"row\">Puzzle game</th><td><span class=\"gk-badge gk-badge-danger\"><span aria-hidden=\"true\">\u00d7</span> Failed</span></td><td>Yesterday</td></tr>\n    </tbody>\n  </table>\n</div>",
+  "css": ".gk-table-wrap{overflow-x:auto;border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-lg);background:var(--gk-color-surface)}\n.gk-table-wrap:focus-visible{outline:3px solid var(--gk-color-focus)}\n.gk-table{width:100%;border-collapse:collapse;min-width:30rem}\n.gk-table caption{text-align:left;font-weight:700;padding:var(--gk-space-3) var(--gk-space-4)}\n.gk-table th,.gk-table td{text-align:left;padding:var(--gk-space-3) var(--gk-space-4);border-top:1px solid var(--gk-color-line)}\n.gk-table thead th{color:var(--gk-color-inkMuted);font-size:var(--gk-text-sm)}",
+  "usage": "Use a table only for data in rows and columns. Give it a caption. Put the row's main name in a row header.",
+  "accessibility": [
+    "Caption names the table; th elements have scope=\"col\" or scope=\"row\".",
+    "The scroll region is keyboard focusable and labelled.",
+    "Status uses text and a symbol, not colour alone."
+  ],
+  "responsive": "On phones the table scrolls sideways inside its box; consider a card list for more than four columns.",
+  "avoid": [
+    "Tables for page layout",
+    "Hiding columns with no way to see them"
+  ],
+  "related": [
+    "badge",
+    "card"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 280,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

@@ -1,0 +1,31 @@
+{
+  "name": "badge",
+  "title": "Status badge",
+  "category": "Feedback",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "A short status label. Always pairs an icon or symbol with words so colour is never the only signal.",
+  "html": "<div class=\"gk-row\">\n  <span class=\"gk-badge gk-badge-success\"><span aria-hidden=\"true\">\u2713</span> Passed</span>\n  <span class=\"gk-badge gk-badge-warning\"><span aria-hidden=\"true\">!</span> Needs review</span>\n  <span class=\"gk-badge gk-badge-danger\"><span aria-hidden=\"true\">\u00d7</span> Failed</span>\n  <span class=\"gk-badge gk-badge-neutral\"><span aria-hidden=\"true\">\u2022</span> Not started</span>\n</div>",
+  "css": ".gk-badge{display:inline-flex;align-items:center;gap:var(--gk-space-1);padding:2px var(--gk-space-3);border-radius:var(--gk-radius-pill);font-size:var(--gk-text-sm);font-weight:600;border:1px solid currentColor;background:var(--gk-color-surface)}\n.gk-badge-success{color:var(--gk-color-success)}.gk-badge-warning{color:var(--gk-color-warning)}\n.gk-badge-danger{color:var(--gk-color-danger)}.gk-badge-neutral{color:var(--gk-color-inkMuted)}",
+  "usage": "Use for state, not for actions. Keep the text to one or two words.",
+  "accessibility": [
+    "Symbol plus text means colour-blind users get the same information.",
+    "Symbols are hidden from screen readers; the text says the status.",
+    "All badge colours are 5.7:1 or better on cards."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Colour-only dots",
+    "Badges that look like buttons"
+  ],
+  "related": [
+    "data-table",
+    "tool-activity-card"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 120,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

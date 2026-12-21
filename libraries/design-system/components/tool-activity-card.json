@@ -1,0 +1,30 @@
+{
+  "name": "tool-activity-card",
+  "title": "Tool activity",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Shows what Goks did while working, with a plain summary first and the raw output on request.",
+  "html": "<article class=\"gk-tool\" aria-labelledby=\"gk-ta-title\">\n  <header class=\"gk-tool-head\"><h3 id=\"gk-ta-title\">Checked the code for problems</h3><span class=\"gk-badge gk-badge-success\"><span aria-hidden=\"true\">\u2713</span> Passed</span></header>\n  <p class=\"gk-muted gk-small\">Ran the Dart analyzer \u00b7 4.2 seconds \u00b7 no issues found</p>\n  <details class=\"gk-details\"><summary>Technical details</summary><pre class=\"gk-pre\">flutter analyze\nAnalyzing shop_app...\nNo issues found! (ran in 4.2s)</pre></details>\n</article>",
+  "css": ".gk-tool{background:var(--gk-color-surface);border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-md);padding:var(--gk-space-3) var(--gk-space-4)}\n.gk-tool-head{display:flex;justify-content:space-between;align-items:center;gap:var(--gk-space-3)}\n.gk-tool-head h3{margin:0;font-size:var(--gk-text-md)}.gk-tool p{margin:var(--gk-space-1) 0 0}",
+  "usage": "Name the activity in everyday words. Report failures as plainly as successes. Never show 'done' for work that did not run.",
+  "accessibility": [
+    "Status is text plus a symbol.",
+    "Raw output is available but collapsed so it does not bury the summary."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Tool names as the only title",
+    "Hiding failed steps"
+  ],
+  "related": [
+    "badge",
+    "approval-card"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 230,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

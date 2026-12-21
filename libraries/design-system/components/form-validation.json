@@ -1,0 +1,31 @@
+{
+  "name": "form-validation",
+  "title": "Form with error summary",
+  "category": "Controls",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "A complete form that lists all problems at the top after a failed submit and links each one to its field.",
+  "html": "<form class=\"gk-card\" novalidate aria-labelledby=\"gk-fv-title\">\n  <h2 id=\"gk-fv-title\">Create account</h2>\n  <div class=\"gk-alert gk-alert-error\" role=\"alert\" tabindex=\"-1\">\n    <span class=\"gk-alert-icon\" aria-hidden=\"true\">\u00d7</span>\n    <div><strong>Fix 2 problems to continue</strong>\n      <ul class=\"gk-list\"><li><a href=\"#gk-fv-name\">Enter your full name</a></li><li><a href=\"#gk-fv-pass\">Choose a password with at least 12 characters</a></li></ul></div>\n  </div>\n  <div class=\"gk-field\"><label class=\"gk-label\" for=\"gk-fv-name\">Full name</label>\n    <input id=\"gk-fv-name\" class=\"gk-input gk-invalid\" aria-invalid=\"true\" aria-describedby=\"gk-fv-name-e\"><p id=\"gk-fv-name-e\" class=\"gk-error\">Enter your full name.</p></div>\n  <div class=\"gk-field\"><label class=\"gk-label\" for=\"gk-fv-pass\">Password</label>\n    <input id=\"gk-fv-pass\" class=\"gk-input gk-invalid\" type=\"password\" aria-invalid=\"true\" aria-describedby=\"gk-fv-pass-e\"><p id=\"gk-fv-pass-e\" class=\"gk-error\">Use at least 12 characters.</p></div>\n  <button class=\"gk-btn gk-btn-primary\" type=\"submit\">Create account</button>\n</form>",
+  "css": ".gk-list{margin:var(--gk-space-1) 0 0;padding-left:var(--gk-space-5)}",
+  "usage": "Validate on submit and when a field loses focus after the user has typed in it. On a failed submit move focus to the summary, then link each item to its field.",
+  "accessibility": [
+    "The summary uses role=\"alert\" so it is announced when it appears.",
+    "Each summary link moves keyboard focus to the field with the problem.",
+    "Errors never rely on colour alone: each has a message and the border is thicker."
+  ],
+  "responsive": "The card is full width on phones.",
+  "avoid": [
+    "Showing only the first error",
+    "Disabling the submit button instead of explaining what is missing"
+  ],
+  "related": [
+    "text-input",
+    "alert"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 470,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

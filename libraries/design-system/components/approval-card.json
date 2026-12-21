@@ -1,0 +1,34 @@
+{
+  "name": "approval-card",
+  "title": "Approval request",
+  "category": "Goks",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Asks the user to allow an action Goks wants to take. States the action in plain words, the permission level, the affected files and whether it can be undone.",
+  "html": "<section class=\"gk-approval gk-level-3\" aria-labelledby=\"gk-ap-title\">\n  <div class=\"gk-approval-head\"><span class=\"gk-level\">Level 3 \u00b7 File edit</span><span class=\"gk-small gk-muted\">Waiting for you</span></div>\n  <h3 id=\"gk-ap-title\">Replace the file lib/main.dart</h3>\n  <p class=\"gk-muted\">Why: adds the login screen you asked for.</p>\n  <dl class=\"gk-facts\">\n    <dt>Files affected</dt><dd>lib/main.dart</dd>\n    <dt>Can be undone</dt><dd>Yes. A checkpoint was saved first.</dd>\n  </dl>\n  <details class=\"gk-details\"><summary>Technical details</summary><pre class=\"gk-pre\">write_file lib/main.dart (84 lines changed)</pre></details>\n  <div class=\"gk-row\"><button class=\"gk-btn gk-btn-primary\" type=\"button\">Approve</button><button class=\"gk-btn gk-btn-secondary\" type=\"button\">Deny</button></div>\n</section>",
+  "css": ".gk-approval{background:var(--gk-color-surface);border:1px solid var(--gk-color-border);border-left:6px solid var(--gk-color-accent);border-radius:var(--gk-radius-md);padding:var(--gk-space-4)}\n.gk-approval-head{display:flex;justify-content:space-between;gap:var(--gk-space-3);align-items:center;margin-bottom:var(--gk-space-2)}\n.gk-level{font-size:var(--gk-text-sm);font-weight:700;color:var(--gk-color-accent)}\n.gk-approval.gk-level-3 .gk-level,.gk-approval.gk-level-4 .gk-level{color:var(--gk-color-warning)}\n.gk-approval.gk-level-3,.gk-approval.gk-level-4{border-left-color:var(--gk-color-warning)}\n.gk-approval.gk-level-5 .gk-level{color:var(--gk-color-danger)}.gk-approval.gk-level-5{border-left-color:var(--gk-color-danger)}\n.gk-approval h3{margin-bottom:var(--gk-space-1)}.gk-approval p{margin:0 0 var(--gk-space-3)}\n.gk-facts{display:grid;grid-template-columns:max-content 1fr;gap:var(--gk-space-1) var(--gk-space-4);margin:0 0 var(--gk-space-3)}\n.gk-facts dt{font-weight:600}.gk-facts dd{margin:0}",
+  "usage": "Lead with what will happen in plain words. Show the permission level as text. Keep the command and tool name under 'Technical details'. Approve and Deny are always both visible.",
+  "accessibility": [
+    "The level is written out ('Level 3 \u00b7 File edit'), not shown by colour only.",
+    "Deny is as easy to reach as Approve; neither is the default for level 4 and 5 actions.",
+    "The section is labelled by its heading so screen readers announce what is being asked."
+  ],
+  "responsive": "Buttons stack on narrow screens.",
+  "avoid": [
+    "Raw command lines as the main text",
+    "Hiding the Deny button",
+    "Auto-approving level 4 and 5 actions"
+  ],
+  "related": [
+    "button",
+    "dialog",
+    "tool-activity-card",
+    "approval-flow"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 420,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

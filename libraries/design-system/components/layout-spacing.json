@@ -1,0 +1,30 @@
+{
+  "name": "layout-spacing",
+  "title": "Layout and spacing",
+  "category": "Foundations",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Spacing scale and layout helpers: stacks, rows and a readable page width.",
+  "html": "<div class=\"gk-page\">\n  <div class=\"gk-stack\">\n    <div class=\"gk-box\">Stack item 1 (gap: space-3)</div>\n    <div class=\"gk-box\">Stack item 2</div>\n    <div class=\"gk-row\"><div class=\"gk-box\">Row item A</div><div class=\"gk-box\">Row item B</div></div>\n  </div>\n</div>",
+  "css": ".gk-page{max-width:60rem;margin:0 auto}\n.gk-stack{display:grid;gap:var(--gk-space-3)}\n.gk-row{display:flex;flex-wrap:wrap;gap:var(--gk-space-3);align-items:center}\n.gk-end{justify-content:flex-end}\n.gk-box{padding:var(--gk-space-3) var(--gk-space-4);background:var(--gk-color-surfaceAlt);border:1px dashed var(--gk-color-border);border-radius:var(--gk-radius-md)}",
+  "usage": "Space between things with the spacing tokens (4, 8, 12, 16, 24, 32, 48). Group related items closer than unrelated ones.",
+  "accessibility": [
+    "Content must stay readable and scrollable at 320 px width and at 200% zoom.",
+    "Never hide content with fixed heights; let it grow."
+  ],
+  "responsive": "Single column on phones; use flex-wrap or grid auto-fit for wider screens.",
+  "avoid": [
+    "Fixed pixel heights on text containers",
+    "Horizontal scrolling for the whole page"
+  ],
+  "related": [
+    "card",
+    "typography"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 240,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

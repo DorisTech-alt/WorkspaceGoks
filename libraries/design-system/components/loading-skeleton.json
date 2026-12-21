@@ -1,0 +1,30 @@
+{
+  "name": "loading-skeleton",
+  "title": "Loading state",
+  "category": "Feedback",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Placeholder shapes shown while content loads, with a text announcement for screen readers.",
+  "html": "<div class=\"gk-skeleton\" role=\"status\" aria-live=\"polite\">\n  <span class=\"gk-sr\">Loading your projects</span>\n  <div class=\"gk-skel gk-skel-title\" aria-hidden=\"true\"></div>\n  <div class=\"gk-skel\" aria-hidden=\"true\"></div>\n  <div class=\"gk-skel gk-skel-short\" aria-hidden=\"true\"></div>\n</div>",
+  "css": ".gk-skeleton{display:grid;gap:var(--gk-space-3);padding:var(--gk-space-4)}\n.gk-skel{height:1rem;border-radius:var(--gk-radius-md);background:var(--gk-color-surfaceAlt);animation:gk-pulse 1.4s ease-in-out infinite}\n.gk-skel-title{height:1.5rem;width:50%}.gk-skel-short{width:70%}\n@keyframes gk-pulse{50%{opacity:.5}}\n@media (prefers-reduced-motion:reduce){.gk-skel{animation:none}}",
+  "usage": "Show a skeleton for waits over about a second. For long tasks show progress text such as 'Building, step 3 of 5'.",
+  "accessibility": [
+    "The visible shapes are hidden from screen readers; a visually hidden sentence names what is loading.",
+    "Animation stops when the user asks for reduced motion."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Spinners with no text",
+    "Blocking the whole page when only one area is loading"
+  ],
+  "related": [
+    "empty-state",
+    "error-state"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 170,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

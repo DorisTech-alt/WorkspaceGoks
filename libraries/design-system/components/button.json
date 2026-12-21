@@ -1,0 +1,33 @@
+{
+  "name": "button",
+  "title": "Button",
+  "category": "Controls",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Starts an action. Primary is the one main action on a screen; danger is for actions that remove or overwrite something.",
+  "html": "<div class=\"gk-row\">\n  <button class=\"gk-btn gk-btn-primary\" type=\"button\">Save changes</button>\n  <button class=\"gk-btn gk-btn-secondary\" type=\"button\">Cancel</button>\n  <button class=\"gk-btn gk-btn-danger\" type=\"button\">Delete project</button>\n  <button class=\"gk-btn gk-btn-ghost\" type=\"button\">Learn more</button>\n  <button class=\"gk-btn gk-btn-primary\" type=\"button\" disabled>Not available yet</button>\n  <button class=\"gk-btn gk-btn-primary\" type=\"button\" aria-busy=\"true\"><span class=\"gk-spinner\" aria-hidden=\"true\"></span>Saving</button>\n</div>",
+  "css": ".gk-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--gk-space-2);min-height:44px;min-width:44px;padding:0 var(--gk-space-4);border:1px solid transparent;border-radius:var(--gk-radius-md);font:inherit;font-weight:600;cursor:pointer;transition:background var(--gk-motion-fast)}\n.gk-btn:focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:2px}\n.gk-btn[disabled]{opacity:.55;cursor:not-allowed}\n.gk-btn-primary{background:var(--gk-color-accent);color:var(--gk-color-onAccent)}\n.gk-btn-secondary{background:var(--gk-color-surface);color:var(--gk-color-ink);border-color:var(--gk-color-border)}\n.gk-btn-danger{background:var(--gk-color-danger);color:var(--gk-color-onDanger)}\n.gk-btn-ghost{background:transparent;color:var(--gk-color-accent)}\n.gk-spinner{width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:gk-spin .8s linear infinite}\n@keyframes gk-spin{to{transform:rotate(360deg)}}\n@media (prefers-reduced-motion:reduce){.gk-spinner{animation:none}}",
+  "usage": "Label buttons with a verb and the thing: 'Delete project', not 'OK'. Use one primary button per screen. Use a real <button type=\"button\">, never a clickable div.",
+  "accessibility": [
+    "Minimum touch target is 44 by 44 px.",
+    "A visible focus ring (3 px) appears for keyboard users.",
+    "While busy, set aria-busy=\"true\" and keep the text so screen readers still hear the action.",
+    "Text on primary and danger buttons meets 4.5:1 in both themes."
+  ],
+  "responsive": "Buttons wrap onto new lines on narrow screens. Make them full width on phones when they are the only action.",
+  "avoid": [
+    "Icon-only buttons without an aria-label",
+    "Two primary buttons side by side",
+    "Removing the focus outline"
+  ],
+  "related": [
+    "dialog",
+    "approval-card"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 220,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

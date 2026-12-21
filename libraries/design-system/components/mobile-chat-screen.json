@@ -1,0 +1,32 @@
+{
+  "name": "mobile-chat-screen",
+  "title": "Mobile chat screen (page example)",
+  "category": "Pages and flows",
+  "kind": "page",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "The phone layout for talking to Goks, including an approval request inside the conversation.",
+  "html": "<div class=\"gk-phone\">\n  <header class=\"gk-appbar\"><h1>Shop app</h1><span class=\"gk-badge gk-badge-neutral\"><span aria-hidden=\"true\">\u2022</span> Level 2</span></header>\n  <main class=\"gk-thread\" aria-label=\"Conversation\">\n    <p class=\"gk-msg gk-msg-user\">Add a login screen.</p>\n    <p class=\"gk-msg gk-msg-bot\">I can add it. I will change one file and save a checkpoint first.</p>\n    <section class=\"gk-approval gk-level-3\" aria-labelledby=\"gk-mc-ap\"><div class=\"gk-approval-head\"><span class=\"gk-level\">Level 3 \u00b7 File edit</span></div>\n      <h2 id=\"gk-mc-ap\">Replace the file lib/main.dart</h2>\n      <div class=\"gk-row\"><button class=\"gk-btn gk-btn-primary\" type=\"button\">Approve</button><button class=\"gk-btn gk-btn-secondary\" type=\"button\">Deny</button></div></section>\n  </main>\n  <form class=\"gk-composer\"><label class=\"gk-sr\" for=\"gk-mc-in\">Message Goks</label><input id=\"gk-mc-in\" class=\"gk-input\" placeholder=\"Message Goks\"><button class=\"gk-btn gk-btn-primary\" type=\"submit\">Send</button></form>\n  <nav class=\"gk-bottom\" aria-label=\"Main\"><a class=\"gk-bottom-item\" href=\"#\" aria-current=\"page\"><span>Chat</span></a><a class=\"gk-bottom-item\" href=\"#\"><span>Projects</span></a><a class=\"gk-bottom-item\" href=\"#\"><span>Approvals</span></a></nav>\n</div>",
+  "css": ".gk-phone{display:grid;grid-template-rows:auto 1fr auto auto;min-height:36rem;background:var(--gk-color-bg);border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-lg);overflow:hidden}\n.gk-appbar{display:flex;justify-content:space-between;align-items:center;padding:var(--gk-space-3) var(--gk-space-4);background:var(--gk-color-surface);border-bottom:1px solid var(--gk-color-line)}\n.gk-appbar h1{font-size:var(--gk-text-lg);margin:0}\n.gk-thread{display:grid;align-content:start;gap:var(--gk-space-3);padding:var(--gk-space-4);overflow:auto}\n.gk-msg{margin:0;padding:var(--gk-space-3) var(--gk-space-4);border-radius:var(--gk-radius-lg);max-width:85%}\n.gk-msg-user{justify-self:end;background:var(--gk-color-accent);color:var(--gk-color-onAccent)}\n.gk-msg-bot{background:var(--gk-color-surface);border:1px solid var(--gk-color-line)}\n.gk-composer{display:flex;gap:var(--gk-space-2);padding:var(--gk-space-3);background:var(--gk-color-surface);border-top:1px solid var(--gk-color-line)}",
+  "usage": "Keep the composer pinned above the bottom navigation. Show approval requests inline so the user answers in context.",
+  "accessibility": [
+    "The input has a hidden but real label.",
+    "The conversation region is labelled; new messages should be announced politely.",
+    "All touch targets are at least 44 px."
+  ],
+  "responsive": "Designed for 360 px wide screens and up.",
+  "avoid": [
+    "Floating buttons that cover messages",
+    "Approvals only in a separate screen"
+  ],
+  "related": [
+    "approval-card",
+    "bottom-nav",
+    "text-input"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 680,
+  "defaultSize": "phone",
+  "updated": "2026-12-20"
+}

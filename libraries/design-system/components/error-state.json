@@ -1,0 +1,30 @@
+{
+  "name": "error-state",
+  "title": "Error state",
+  "category": "Feedback",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Shown when something failed. Says what happened, why it matters and what to do, with technical details tucked away.",
+  "html": "<section class=\"gk-error-state\" role=\"alert\" aria-labelledby=\"gk-er-title\">\n  <h3 id=\"gk-er-title\">We couldn't load your builds</h3>\n  <p>The connection to the project server was lost, so the list may be out of date. Your files are safe.</p>\n  <div class=\"gk-row\"><button class=\"gk-btn gk-btn-primary\" type=\"button\">Try again</button><button class=\"gk-btn gk-btn-secondary\" type=\"button\">Work offline</button></div>\n  <details class=\"gk-details\"><summary>Technical details</summary><pre class=\"gk-pre\">GET /api/builds failed: connection refused (127.0.0.1:8765)</pre></details>\n</section>",
+  "css": ".gk-error-state{border:1px solid var(--gk-color-border);border-left:6px solid var(--gk-color-danger);border-radius:var(--gk-radius-md);padding:var(--gk-space-4);background:var(--gk-color-surface)}\n.gk-error-state p{margin:0 0 var(--gk-space-3)}\n.gk-details{margin-top:var(--gk-space-3)}.gk-details summary{cursor:pointer;color:var(--gk-color-accent);font-weight:600}",
+  "usage": "Use plain words first. Offer a way to recover. Keep stack traces and codes in an expandable section.",
+  "accessibility": [
+    "role=\"alert\" announces the problem when it appears.",
+    "The details disclosure is keyboard operable by default."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Showing only 'Something went wrong'",
+    "Blaming the user"
+  ],
+  "related": [
+    "alert",
+    "empty-state"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 300,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

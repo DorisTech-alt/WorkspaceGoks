@@ -28,7 +28,7 @@ def seed() -> None:
     DATA.mkdir(parents=True, exist_ok=True)
     if DATA == BUNDLE:
         return
-    for name in ("skills", "knowledge"):
+    for name in ("skills", "knowledge", "libraries"):
         src = BUNDLE / name
         if not src.is_dir():
             continue

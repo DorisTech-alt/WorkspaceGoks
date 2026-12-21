@@ -1,0 +1,32 @@
+{
+  "name": "alert",
+  "title": "Alert message",
+  "category": "Feedback",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Tells the user something happened or needs attention. Use role=status for polite news and role=alert for urgent problems.",
+  "html": "<div class=\"gk-alert gk-alert-success\" role=\"status\"><span class=\"gk-alert-icon\" aria-hidden=\"true\">\u2713</span><div><strong>Build finished.</strong> The Android package is ready to download.</div></div>\n<div class=\"gk-alert gk-alert-info\" role=\"status\"><span class=\"gk-alert-icon\" aria-hidden=\"true\">i</span><div><strong>Offline mode.</strong> Packages will come from the local cache.</div></div>\n<div class=\"gk-alert gk-alert-warning\" role=\"status\"><span class=\"gk-alert-icon\" aria-hidden=\"true\">!</span><div><strong>Review needed.</strong> One rule asks you to confirm the data region.</div></div>\n<div class=\"gk-alert gk-alert-error\" role=\"alert\"><span class=\"gk-alert-icon\" aria-hidden=\"true\">\u00d7</span><div><strong>The Android SDK is missing.</strong> Install it, or switch to a web build.</div></div>",
+  "css": ".gk-alert{display:flex;gap:var(--gk-space-3);align-items:flex-start;padding:var(--gk-space-3) var(--gk-space-4);margin-bottom:var(--gk-space-3);background:var(--gk-color-surfaceAlt);border:1px solid var(--gk-color-line);border-left:6px solid var(--gk-color-border);border-radius:var(--gk-radius-md)}\n.gk-alert-icon{font-weight:700;min-width:1.25rem;text-align:center}\n.gk-alert-success{border-left-color:var(--gk-color-success)}.gk-alert-success .gk-alert-icon{color:var(--gk-color-success)}\n.gk-alert-warning{border-left-color:var(--gk-color-warning)}.gk-alert-warning .gk-alert-icon{color:var(--gk-color-warning)}\n.gk-alert-error{border-left-color:var(--gk-color-danger)}.gk-alert-error .gk-alert-icon{color:var(--gk-color-danger)}\n.gk-alert-info{border-left-color:var(--gk-color-accent)}.gk-alert-info .gk-alert-icon{color:var(--gk-color-accent)}",
+  "usage": "Say what happened, why it matters and what to do next. Lead with a short bold sentence. Keep it on screen until dismissed when it needs action.",
+  "accessibility": [
+    "role=\"alert\" interrupts the screen reader; use it only for errors.",
+    "Icon, bold lead sentence and border colour all carry the meaning, not colour alone.",
+    "Do not auto-dismiss messages that contain instructions."
+  ],
+  "responsive": "",
+  "avoid": [
+    "Technical codes with no explanation",
+    "Toasts that vanish in a few seconds",
+    "Using alert for routine news"
+  ],
+  "related": [
+    "error-state",
+    "form-validation"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 380,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}

@@ -1,0 +1,30 @@
+{
+  "name": "tabs",
+  "title": "Tabs",
+  "category": "Navigation",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Switches between related views on one page without leaving it. Needs a small script for keyboard behaviour.",
+  "html": "<div class=\"gk-tabs\">\n  <div role=\"tablist\" aria-label=\"Project views\" class=\"gk-tablist\">\n    <button role=\"tab\" id=\"gk-tb-1\" aria-selected=\"true\" aria-controls=\"gk-tp-1\" type=\"button\">Overview</button>\n    <button role=\"tab\" id=\"gk-tb-2\" aria-selected=\"false\" aria-controls=\"gk-tp-2\" tabindex=\"-1\" type=\"button\">Builds</button>\n    <button role=\"tab\" id=\"gk-tb-3\" aria-selected=\"false\" aria-controls=\"gk-tp-3\" tabindex=\"-1\" type=\"button\">Rules</button>\n  </div>\n  <div role=\"tabpanel\" id=\"gk-tp-1\" aria-labelledby=\"gk-tb-1\" tabindex=\"0\"><p>Project summary, open risks and the next recommended step.</p></div>\n  <div role=\"tabpanel\" id=\"gk-tp-2\" aria-labelledby=\"gk-tb-2\" tabindex=\"0\" hidden><p>Recent builds and their results.</p></div>\n  <div role=\"tabpanel\" id=\"gk-tp-3\" aria-labelledby=\"gk-tb-3\" tabindex=\"0\" hidden><p>Rules that apply to this project.</p></div>\n</div>",
+  "css": ".gk-tablist{display:flex;gap:var(--gk-space-1);border-bottom:1px solid var(--gk-color-line)}\n.gk-tablist [role=\"tab\"]{min-height:44px;padding:0 var(--gk-space-4);background:none;border:0;border-bottom:3px solid transparent;font:inherit;color:var(--gk-color-inkMuted);cursor:pointer}\n.gk-tablist [aria-selected=\"true\"]{color:var(--gk-color-ink);font-weight:700;border-bottom-color:var(--gk-color-accent)}\n.gk-tablist [role=\"tab\"]:focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:-3px}\n[role=\"tabpanel\"]{padding:var(--gk-space-4) 0}[role=\"tabpanel\"]:focus-visible{outline:3px solid var(--gk-color-focus)}",
+  "usage": "Script behaviour: click or Enter selects a tab; Left and Right arrows move between tabs; Home and End jump to the first and last. Only the selected tab has tabindex 0.",
+  "accessibility": [
+    "Roles tablist, tab and tabpanel with aria-selected, aria-controls and aria-labelledby.",
+    "Selected tab is bold and underlined, not only coloured.",
+    "Panels are focusable so keyboard users can scroll them."
+  ],
+  "responsive": "Let the tab list scroll sideways on phones rather than wrapping.",
+  "avoid": [
+    "Using tabs for steps in a process (use a numbered list)",
+    "More than five tabs"
+  ],
+  "related": [
+    "top-nav"
+  ],
+  "license": "Project-owned (created for Goks)",
+  "source": "Goks design system 1.0",
+  "previewHeight": 230,
+  "defaultSize": "desktop",
+  "updated": "2026-12-20"
+}
