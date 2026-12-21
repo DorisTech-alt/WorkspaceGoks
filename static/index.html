@@ -327,6 +327,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       <button class="mini" id="lib-templates" type="button" aria-pressed="false">Page templates</button>
       <button class="mini" id="lib-themes" type="button" aria-pressed="false">Theme presets</button>
       <button class="mini" id="lib-patterns" type="button" aria-pressed="false">UX playbooks</button>
+      <button class="mini" id="lib-references" type="button" aria-pressed="false">Open-source</button>
     </div>
     <input id="lib-search" type="search" placeholder="Search components" aria-label="Search the design library">
     <button class="mini" id="lib-new" type="button">New component</button>
@@ -938,16 +939,16 @@ function mkTabs(items, idp){
 const bullets = arr => { const u = el('ul'); (arr || []).forEach(x => u.append(el('li', '', x))); return u; };
 const section = (title, ...kids) => { const s = el('div', 'lib-sec'); s.append(el('h3', '', title), ...kids); return s; };
 
-let libMode = 'components', libTemplates = [], libPresets = [], libPatterns = [];
+let libMode = 'components', libTemplates = [], libPresets = [], libPatterns = [], libReferences = [];
 async function loadLib(){
-  [libItems, libTemplates, libPresets, libPatterns] = await Promise.all([
-    J('/api/design/components'), J('/api/design/templates'), J('/api/design/presets'), J('/api/design/patterns')
+  [libItems, libTemplates, libPresets, libPatterns, libReferences] = await Promise.all([
+    J('/api/design/components'), J('/api/design/templates'), J('/api/design/presets'), J('/api/design/patterns'), J('/api/design/references')
   ]);
   libReady = true; renderLibList(); refreshProposalCount(); showLib(libCur);
 }
 function setLibMode(mode){
   libMode = mode;
-  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
+  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
   $('#lib-new').hidden = mode !== 'components';
   $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : 'Search UX playbooks and interaction guidance';
   $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':'UX playbooks');
@@ -955,12 +956,14 @@ function setLibMode(mode){
   if(mode==='components') showLib('tokens');
   else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
   else if(mode==='themes') showLib('preset:'+((libPresets[0]||{}).name||''));
-  else showLib('pattern:'+((libPatterns[0]||{}).name||''));
+  else if(mode==='patterns') showLib('pattern:'+((libPatterns[0]||{}).name||''));
+  else showLib('reference:'+((libReferences[0]||{}).name||''));
 }
 $('#lib-components').onclick=()=>setLibMode('components');
 $('#lib-templates').onclick=()=>setLibMode('templates');
 $('#lib-themes').onclick=()=>setLibMode('themes');
 $('#lib-patterns').onclick=()=>setLibMode('patterns');
+$('#lib-references').onclick=()=>setLibMode('references');
 function renderLibList(){
   const q = $('#lib-search').value.trim().toLowerCase(), box = $('#lib-list'); box.innerHTML = '';
   const add = (label, name, meta='') => { const b = el('button', '', label); b.type = 'button'; b.dataset.name = name; b.setAttribute('aria-current', String(name === libCur)); if(meta)b.title=meta; b.onclick = () => showLib(name); box.append(b); };
@@ -979,8 +982,10 @@ function renderLibList(){
     });
   } else if(libMode==='themes') {
     libPresets.filter(c=>!q||(c.title+' '+c.description+' '+c.name+' '+(c.industries||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'preset:'+c.name,c.description));
-  } else {
+  } else if(libMode==='patterns') {
     libPatterns.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'pattern:'+c.name,c.purpose));
+  } else {
+    libReferences.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+c.license+' '+c.ecosystem).toLowerCase().includes(q)).forEach(c=>add(c.title,'reference:'+c.name,c.license+' / '+c.ecosystem));
   }
   if (!box.querySelector('button')) box.append(el('div', 'grp', 'No matches.'));
 }
@@ -998,6 +1003,7 @@ function showLib(name){
   if (name.startsWith('template:')) return renderTemplate(name.slice(9));
   if (name.startsWith('preset:')) return renderPreset(name.slice(7));
   if (name.startsWith('pattern:')) return renderPattern(name.slice(8));
+  if (name.startsWith('reference:')) return renderReference(name.slice(10));
   return renderComponent(name);
 }
 
@@ -1039,6 +1045,14 @@ async function renderPattern(name){
   d.append(section('How to use this guidance',el('p','muted','Apply these decisions to the page flow, components, empty/error states, accessibility, and responsive behavior. Adapt content to the actual product rules; do not invent transaction, market or financial outcomes.')));
 }
 
+async function renderReference(name){
+  const x=await J('/api/design/references/'+encodeURIComponent(name)),d=$('#lib-detail');d.innerHTML='';
+  const head=el('div','lib-h');head.append(el('h2','',x.title),el('span','chip',x.license),el('span','chip',x.ecosystem));d.append(head,el('p','muted',x.purpose));
+  const notice=el('div','template-notice');notice.textContent=x.reuse_summary+' Verify exact package version, dependencies and third-party asset terms before reuse.';d.append(notice);
+  const links=el('div','template-actions');
+  [[x.docs_url,'Official documentation'],[x.source_url,'Source repository'],[x.license_url,'Licence text']].forEach(([url,label])=>{const a=el('a','mini',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);});
+  d.append(section('Official links',links),section('Reuse guidance',bullets(x.guidance||[])),section('Limitations',bullets(x.limitations||[])));
+}
 async function renderTokens(){
   const r = await J('/api/design/tokens'), t = r.tokens, d = $('#lib-detail'); d.innerHTML = '';
   const h = el('div', 'lib-h'); h.append(el('h2', '', 'Design tokens'), el('span', 'chip', 'v' + t.version)); d.append(h);
