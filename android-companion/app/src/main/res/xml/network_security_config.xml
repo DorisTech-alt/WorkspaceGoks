@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Workbench uses a private IPv4 address on the user's home/office Wi-Fi.
+         The companion rejects public/loopback addresses before opening this HTTP endpoint. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
