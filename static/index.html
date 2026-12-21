@@ -332,6 +332,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       <button class="mini" id="lib-themes" type="button" aria-pressed="false">Theme presets</button>
       <button class="mini" id="lib-patterns" type="button" aria-pressed="false">UX playbooks</button>
       <button class="mini" id="lib-references" type="button" aria-pressed="false">Open-source</button>
+      <button class="mini" id="lib-images" type="button" aria-pressed="false">Images</button>
     </div>
     <input id="lib-search" type="search" placeholder="Search components" aria-label="Search the design library">
     <button class="mini" id="lib-new" type="button">New component</button>
@@ -1024,15 +1025,16 @@ async function loadLib(){
 }
 function setLibMode(mode){
   libMode = mode;
-  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
+  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references'],['images','lib-images']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
   $('#lib-new').hidden = mode !== 'components';
-  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : 'Search open-source UI references and licences';
-  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':'Open-source references');
+  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : mode === 'images' ? 'Search real product, fashion, food or lifestyle photography' : 'Search open-source UI references and licences';
+  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':mode==='images'?'Image library':'Open-source references');
   renderLibList();
   if(mode==='components') showLib('tokens');
   else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
   else if(mode==='themes') showLib('preset:'+((libPresets[0]||{}).name||''));
   else if(mode==='patterns') showLib('pattern:'+((libPatterns[0]||{}).name||''));
+  else if(mode==='images') showLib('images');
   else showLib('reference:'+((libReferences[0]||{}).name||''));
 }
 $('#lib-components').onclick=()=>setLibMode('components');
@@ -1040,6 +1042,7 @@ $('#lib-templates').onclick=()=>setLibMode('templates');
 $('#lib-themes').onclick=()=>setLibMode('themes');
 $('#lib-patterns').onclick=()=>setLibMode('patterns');
 $('#lib-references').onclick=()=>setLibMode('references');
+$('#lib-images').onclick=()=>setLibMode('images');
 function renderLibList(){
   const q = $('#lib-search').value.trim().toLowerCase(), box = $('#lib-list'); box.innerHTML = '';
   const add = (label, name, meta='') => { const b = el('button', '', label); b.type = 'button'; b.dataset.name = name; b.setAttribute('aria-current', String(name === libCur)); if(meta)b.title=meta; b.onclick = () => showLib(name); box.append(b); };
@@ -1060,6 +1063,8 @@ function renderLibList(){
     libPresets.filter(c=>!q||(c.title+' '+c.description+' '+c.name+' '+(c.industries||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'preset:'+c.name,c.description));
   } else if(libMode==='patterns') {
     libPatterns.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'pattern:'+c.name,c.purpose));
+  } else if(libMode==='images') {
+    add('Search the image library','images','Openverse, optional Unsplash and workspace uploads');
   } else {
     libReferences.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+c.license+' '+c.ecosystem).toLowerCase().includes(q)).forEach(c=>add(c.title,'reference:'+c.name,c.license+' / '+c.ecosystem));
   }
@@ -1076,6 +1081,7 @@ function showLib(name){
   if (name === 'tokens') return renderTokens();
   if (name === 'proposals') return renderProposals();
   if (name === 'new') return renderNew();
+  if (name === 'images') return renderImageLibrary();
   if (name.startsWith('template:')) return renderTemplate(name.slice(9));
   if (name.startsWith('preset:')) return renderPreset(name.slice(7));
   if (name.startsWith('pattern:')) return renderPattern(name.slice(8));
@@ -1098,6 +1104,10 @@ async function renderTemplate(name){
   if(c.avoid?.length)guide.append(section('Production cautions',bullets(c.avoid)));
   const meta=el('dl','dl');[['Industry',c.industry],['Category',c.category],['Theme preset',c.themePreset],['Version',c.version],['License',c.license],['Source',c.source]].forEach(([k,v])=>meta.append(el('dt','',k),el('dd','',v||'—')));guide.append(section('Template details',meta));
   const actions=el('div','template-actions');const exp=el('button','mini','Export starter ZIP');exp.type='button';exp.onclick=async()=>{exp.disabled=true;try{const r=await post('/api/design/templates/'+encodeURIComponent(c.name)+'/export',{}),j=await r.json();if(!r.ok)throw Error(j.error||'Export failed');note('Template starter exported: '+j.path);const a=el('a','mini','Download ZIP');a.href=j.url;a.download='';a.target='_blank';actions.append(a);}catch(e){note(e.message);}finally{exp.disabled=false;}};actions.append(exp);
+  const ai=el('button','mini','Continue with AI');ai.type='button';ai.onclick=()=>{
+    $('#input').value='Use the approved Design Library page template "'+c.name+'" ('+c.title+') as the starting point for a production-ready UI. Read it with design_template_get using template:'+c.name+'. Keep its layout direction and design tokens, improve the responsive UX, and search the image library with design_asset_search for relevant real product/lifestyle photography. Preserve each image source, licence and attribution. Generate maintainable code for my active workspace.\n\nTemplate purpose: '+c.purpose;
+    lib.hidden=true;chatMain.hidden=false;$('#libBtn').setAttribute('aria-pressed','false');$('#input').focus();$('#input').dispatchEvent(new Event('input',{bubbles:true}));
+  };actions.append(ai);
   const useTheme=el('button','mini','Open theme preset');useTheme.type='button';useTheme.onclick=()=>{setLibMode('themes');showLib('preset:'+c.themePreset);};actions.append(useTheme);
   d.append(actions,mkTabs([{label:'Preview',node:wrap},{label:'HTML & CSS',node:code},{label:'Guidance',node:guide}], 'tpl'));
 }

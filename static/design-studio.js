@@ -313,6 +313,16 @@
       $("main").hidden=false;$("studioBtn").setAttribute("aria-pressed","false");
     }
   }
+  document.addEventListener("goks-insert-image",(event)=>{
+    const asset=event.detail||{};
+    if(!asset.src)return;
+    if($("studio").hidden){
+      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;$("studio").hidden=false;
+      $("studioBtn").setAttribute("aria-pressed","true");
+      render();loadLocalAssets();loadDocuments();
+    }
+    insertAsset(asset);
+  });
   document.addEventListener("DOMContentLoaded",()=>{
     $("studioBtn")?.addEventListener("click",switchStudio);
     $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
