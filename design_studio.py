@@ -240,7 +240,7 @@ def _safe_document(data: dict) -> dict:
         if not isinstance(item, dict):
             continue
         kind = item.get("type")
-        if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template"}:
+        if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template", "library_component"}:
             continue
         template_id = ""
         template_title = ""
