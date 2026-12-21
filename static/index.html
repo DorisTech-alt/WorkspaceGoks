@@ -1043,8 +1043,53 @@ $('#mcp-save').onclick = async () => {
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
 
 // Hugging Face model catalogue and resumable download manager.
-async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware()]); }
+async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware(),refreshRecommendations()]); }
 async function refreshHardware(){const box=$('#store-hardware');if(!box)return;try{const h=await J('/api/model-store/hardware');box.innerHTML='';box.append(el('div','nm','This PC · hardware availability'));box.append(el('div','ds',`RAM available ${fmtBytes(h.ram_available)} of ${fmtBytes(h.ram_total)} · Free disk ${fmtBytes(h.disk_free)} · Up to ${h.max_concurrent_downloads} simultaneous downloads`));}catch(e){box.textContent='Hardware information unavailable.';}}
+
+function chooseActiveModel(name){
+  if(![...modelSel.options].some(option=>option.value===name))return;
+  modelSel.value=name;localStorage.setItem('model',name);
+  $('#modelerr')?.remove();
+}
+async function refreshRecommendations(){
+  const box=$('#store-recommended'),note=$('#store-recommended-note');if(!box)return;
+  box.innerHTML='<div class="item"><div class="ds">Checking local hardware and model availability…</div></div>';
+  try{
+    const report=await J('/api/model-store/recommended');box.innerHTML='';
+    (report.models||[]).forEach(item=>{
+      const card=el('article','model-preset-card');
+      const top=el('div','model-preset-top');
+      top.append(el('span','model-preset-category',item.category));
+      const state=el('span','model-preset-fit '+(item.installed?'installed':item.recommended?'good':'caution'),
+        item.installed?'Installed':item.recommended?'Good fit':'Check resources');
+      top.append(state);card.append(top);
+      card.append(el('h4','model-preset-title',item.title));
+      card.append(el('p','model-preset-summary',item.summary));
+      const meta=el('div','model-preset-meta');
+      meta.append(el('span','',fmtBytes(item.size_bytes)+' download'));
+      meta.append(el('span','',item.context+' context'));card.append(meta);
+      const chips=el('div','model-preset-capabilities');
+      (item.capabilities||[]).forEach(tag=>chips.append(el('span','model-preset-chip',tag)));
+      card.append(chips);
+      card.append(el('p','model-preset-guidance',item.installed?'Ready to use in the chat model selector.':item.ram_guidance+'. '+item.disk_guidance+'.'));
+      const actions=el('div','model-preset-actions'),progress=el('div','model-preset-progress','');
+      const button=mini(item.installed?'Use this model':'Download model',async()=>{
+        if(item.installed){chooseActiveModel(item.id);progress.textContent='Selected for new chats.';return;}
+        if(!item.recommended&&!confirm(item.ram_guidance+'. '+item.disk_guidance+'. Download anyway?'))return;
+        button.disabled=true;button.textContent='Downloading…';
+        const done=await pullOllamaModel(item.id,progress,button);
+        if(done){refreshInstalledModels();refreshRecommendations();}
+      });
+      actions.append(button);card.append(actions,progress);
+      const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';
+      link.textContent='Model details and licence ↗';link.className='model-preset-link';card.append(link);
+      box.append(card);
+    });
+    if(note)note.textContent=report.note||'Hardware fit estimates are approximate.';
+  }catch(error){box.innerHTML='';box.append(el('div','item error','Could not load recommendations: '+error.message));}
+}
+$('#store-refresh-recommended').onclick=refreshRecommendations;
+
 async function refreshInstalledModels(){const box=$('#store-installed');if(!box)return;const j=await J('/api/models');box.innerHTML='';if(!j.models?.length){box.append(el('div','item',j.error||'No Ollama models installed yet.'));return;}j.models.forEach(name=>{const row=el('div','item');row.append(el('div','nm',name));box.append(row);});}
 function fmtBytes(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Unknown';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(n);while(v>=1024&&i<u.length-1){v/=1024;i++;}return v.toFixed(i?1:0)+' '+u[i];}
 function fmtTime(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Estimating…';n=Math.max(0,Math.round(n));return n<60?`${n}s`:n<3600?`${Math.floor(n/60)}m ${n%60}s`:`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;}
@@ -1053,25 +1098,41 @@ $('#store-search').onclick=searchStore;$('#store-query').onkeydown=e=>{if(e.key=
 async function chooseModelFile(repo){const box=$('#store-results');box.innerHTML='<div class="item"><div class="ds">Loading model details and GGUF files…</div></div>';const [dr,fr]=await Promise.all([fetch('/api/model-store/details?repo='+encodeURIComponent(repo)),fetch('/api/model-store/files?repo='+encodeURIComponent(repo))]);const d=await dr.json(),j=await fr.json();box.innerHTML='';if(!fr.ok){box.append(el('div','item error',j.error||'Could not list files'));return;}const info=el('div','item');info.append(el('div','nm',repo));info.append(el('div','ds',`Architecture: ${d.architecture||'Not declared'} · Context: ${d.context_length?Number(d.context_length).toLocaleString():'Not declared'} · License: ${d.license||'Check model card'}`));box.append(info);if(!j.files.length){box.append(el('div','item','No GGUF files found in this repository.'));return;}j.files.forEach(f=>{const row=el('div','item'),main=el('div','main');main.append(el('div','nm',f.path),el('div','ds',`${fmtBytes(f.size)} · Quantization ${f.quantization||'Unknown'}`));const assess=f.size?null:null;const detail=el('div','ds','Checking fit…');main.append(detail);fetch('/api/model-store/assess?size='+encodeURIComponent(f.size||0)).then(x=>x.json()).then(a=>{detail.textContent=`${a.recommendation} · Estimated RAM ${fmtBytes(a.estimated_ram)} · Estimated disk need ${fmtBytes(a.estimated_disk_needed)} · Free disk ${fmtBytes(a.disk_free)}`;});row.append(main,mini('Download',async()=>{const res=await post('/api/model-store/downloads',{repo,file:f.path,size:f.size,sha256:f.sha256});const out=await res.json();if(!res.ok){alert(out.error||'Could not start download');return;}refreshDownloads();}));box.append(row);});}
 async function refreshDownloads(){const box=$('#store-downloads');if(!box)return;const j=await J('/api/model-store/downloads');box.innerHTML='';if(!j.downloads.length){box.append(el('div','item','No downloads yet.'));return;}j.downloads.forEach(d=>{const row=el('div','item'),main=el('div','main');const title=el('div','nm',d.repo+' · '+d.file);const pct=d.expected_size?Math.min(100,Math.round(100*d.downloaded/d.expected_size)):0;const speed=d.speed_bps>0?`${fmtBytes(d.speed_bps)}/s · ETA ${fmtTime(d.eta_seconds)}`:'Speed/ETA available while downloading';const detail=el('div','ds',`${d.status} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.expected_size)} · ${speed}${d.error?' · '+d.error:''}`);main.append(title,detail);if(d.expected_size){const bar=el('div');bar.style.cssText='height:6px;background:#e3e9ea;margin-top:7px;border-radius:4px;overflow:hidden';const fill=el('i');fill.style.cssText=`display:block;height:100%;width:${pct}%;background:var(--accent)`;bar.append(fill);main.append(bar);}row.append(main);if(d.status==='downloading')row.append(mini('Pause',()=>downloadAction(d.id,'pause')));if(['paused','failed','queued'].includes(d.status))row.append(mini('Resume',()=>downloadAction(d.id,'resume')));if(d.status==='complete')row.append(mini('Install',()=>installDownloaded(d.id,d.name)));if(['queued','downloading','paused','failed'].includes(d.status))row.append(mini('Cancel',()=>downloadAction(d.id,'cancel'),'danger'));if(['complete','cancelled','failed'].includes(d.status))row.append(mini('Remove',()=>downloadAction(d.id,'delete')));box.append(row);});}
 async function downloadAction(id,action){const r=await fetch(`/api/model-store/downloads/${id}/${action}`,{method:'POST'}),j=await r.json();if(!r.ok)alert(j.error||'Action failed');refreshDownloads();}
-async function installDownloaded(id,file){const fallback=file.replace(/\.gguf$/i,'').replace(/[^\w.-]+/g,'-').slice(0,60);const name=prompt('Name this model in Ollama:',fallback);if(!name)return;const r=await post('/api/model-store/install',{id,name}),j=await r.json();if(!r.ok){alert(j.error||'Install failed');return;}alert('Installed '+j.name+' in Ollama.');loadModels();refreshInstalledModels();}
+async function installDownloaded(id,file){const name=file.replace(/\.gguf$/i,'').replace(/[^\w.-]+/g,'-').slice(0,60);const r=await post('/api/model-store/install',{id,name}),j=await r.json();if(!r.ok){alert(j.error||'Install failed');return;}alert('Installed '+j.name+' in Ollama.');loadModels();refreshInstalledModels();refreshRecommendations();}
 setInterval(()=>{if(dlg?.open&&$('#pane-models')?.classList.contains('on')){refreshDownloads();refreshHardware();}},1500);
 
-$('#pull-go').onclick = async () => {
-  const name = $('#pull-name').value.trim(), out = $('#pull-out'); if (!name) return;
-  out.textContent = 'Starting...';
-  const res = await post('/api/pull', {name}), reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
-  for (;;) {
-    const {value, done} = await reader.read(); if (done) break;
-    buf += dec.decode(value, {stream: true});
-    let i; while ((i = buf.indexOf('\n\n')) >= 0) {
-      const f = buf.slice(0, i); buf = buf.slice(i + 2); if (!f.startsWith('data: ')) continue;
-      const m = JSON.parse(f.slice(6));
-      if (m.error || m.type === 'error') { out.textContent = 'Failed: ' + (m.error || m.text); return; }
-      out.textContent = m.total ? `${m.status}: ${Math.round(100 * (m.completed || 0) / m.total)}%` : (m.status || '');
+async function pullOllamaModel(name,out,button=null){
+  try{
+    out.textContent='Connecting to Ollama…';
+    const res=await post('/api/pull',{name});
+    if(!res.ok)throw new Error((await res.text()).slice(0,500)||'Ollama could not start this download.');
+    const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n\n'))>=0){
+        const frame=buf.slice(0,i);buf=buf.slice(i+2);
+        if(!frame.startsWith('data: '))continue;
+        const m=JSON.parse(frame.slice(6));
+        if(m.error||m.type==='error')throw new Error(m.error||m.text||'Model download failed.');
+        if(m.total){
+          const pct=Math.min(100,Math.round(100*(m.completed||0)/m.total));
+          out.textContent=(m.status||'Downloading')+' · '+pct+'%';
+        }else if(m.status)out.textContent=m.status;
+      }
     }
-  }
-  out.textContent = 'Done. The model is in the Chat model list.'; loadModels();
+    out.textContent='Download complete. The model is ready in the chat model selector.';
+    await loadModels();return true;
+  }catch(error){out.textContent='Download failed: '+error.message;return false;}
+  finally{if(button){button.disabled=false;button.textContent='Download model';}}
+}
+$('#pull-go').onclick=async()=>{
+  const name=$('#pull-name').value.trim(),out=$('#pull-out');if(!name)return;
+  const button=$('#pull-go');button.disabled=true;button.textContent='Downloading…';
+  const done=await pullOllamaModel(name,out,button);
+  if(done){refreshInstalledModels();refreshRecommendations();}
 };
+
 $('#imp-go').onclick = async () => {
   const out = $('#imp-out'); out.textContent = 'Importing...';
   const r = await post('/api/models/import', {name: $('#imp-name').value, path: $('#imp-path').value, system: $('#imp-sys').value}), j = await r.json();
