@@ -231,7 +231,7 @@ def get_template(name: str):
 
 
 def list_templates() -> list:
-    keys = ("name", "title", "industry", "category", "purpose", "themePreset", "version", "previewHeight", "tags")
+    keys = ("name", "title", "industry", "category", "purpose", "themePreset", "version", "status", "previewHeight", "tags")
     return [{k: item.get(k, "") for k in keys} for item in all_templates()]
 
 
