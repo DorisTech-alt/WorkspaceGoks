@@ -353,7 +353,8 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
     <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
     <button class="mini" id="studio-new" type="button">New design</button>
     <button class="mini" id="studio-save" type="button">Save</button>
-    <button class="mini" id="studio-export" type="button">Download for VS Code</button>
+    <button class="mini" id="studio-export" type="button">HTML/CSS ZIP</button>
+    <button class="mini primary" id="studio-export-react" type="button">React/Vite ZIP</button>
     <button class="mini" id="studio-ai" type="button">Continue with AI</button>
     <button class="mini" id="studio-exit" type="button">Back to chat</button>
   </header>
@@ -369,6 +370,20 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button id="studio-add-image" type="button">＋ Image</button>
         <button id="studio-add-product" type="button">＋ Product card</button>
       </div>
+      <section class="studio-layer-panel" aria-label="Design layers">
+        <div class="studio-layer-heading">
+          <div><h3>Layers</h3><p class="sub">Drag to reorder or drop onto a section to nest.</p></div>
+          <span class="studio-layer-actions">
+            <button type="button" class="mini" id="studio-layer-up" aria-label="Move layer up" title="Move layer up">↑</button>
+            <button type="button" class="mini" id="studio-layer-down" aria-label="Move layer down" title="Move layer down">↓</button>
+          </span>
+        </div>
+        <div class="studio-layer-actions">
+          <button class="mini" id="studio-layer-nest" type="button">Nest in section</button>
+          <button class="mini" id="studio-layer-unnest" type="button">Move out</button>
+        </div>
+        <div id="studio-layers" aria-label="Layer tree"></div>
+      </section>
       <h3>Real image library</h3>
       <p class="sub">Find product, fashion, food and lifestyle photos. Every result keeps its source and licence details.</p>
       <div class="studio-media-search">
@@ -387,6 +402,14 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       <p class="studio-muted-link">Uploads are copied into the active workspace's <code>design-assets/</code> folder.</p>
       <h3>My workspace images</h3>
       <div id="studio-local-assets" class="studio-local-list">No local images uploaded yet.</div>
+      <h3>Reusable components</h3>
+      <p class="sub">Save a selected layer and its nested children as a component you can reuse across designs.</p>
+      <div class="studio-component-save">
+        <input id="studio-component-name" type="text" placeholder="Component name" maxlength="80" aria-label="Reusable component name">
+        <button class="mini" id="studio-save-component" type="button">Save selected</button>
+      </div>
+      <div class="studio-component-tools"><button class="mini" id="studio-refresh-components" type="button">Refresh components</button></div>
+      <div id="studio-component-list" class="studio-component-list" aria-live="polite">No reusable components loaded.</div>
       <h3>Saved designs</h3>
       <div class="studio-doc-row"><select id="studio-documents" aria-label="Open saved design"><option value="">Open saved design…</option></select></div>
     </aside>

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import io
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -9,6 +11,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -414,10 +417,84 @@ def main():
             if page.locator("#studio").is_hidden():
                 page.locator("#studioBtn").click()
             page.locator("#studio-frame").wait_for(timeout=15000)
-            page.locator("#studio-add-image").click()
+            page.locator("#studio-new").click()
             page.locator("#studio-add-heading").click()
-            if "Your next headline" not in page.locator("#studio-html-code").input_value():
-                raise AssertionError("Visual studio did not generate editable HTML for a new heading.")
+            page.locator("#studio-add-section").click()
+            page.locator("#studio-add-copy").click()
+            if not page.locator("#studio-export-react").is_visible():
+                raise AssertionError("React/Vite export control is missing.")
+            if page.locator("#studio-layers .studio-layer-row").count() != 3:
+                raise AssertionError("The Studio layer panel did not show the three new design elements.")
+            canvas = page.frame_locator("#studio-frame")
+            canvas_heading = canvas.locator('[data-studio-type="heading"]')
+            canvas_section = canvas.locator('[data-studio-type="section"]')
+            canvas_heading.drag_to(canvas_section)
+            page.wait_for_function(
+                "() => document.querySelectorAll('#studio-layers .studio-layer-children .studio-layer-row').length >= 2",
+                timeout=10000,
+            )
+            section_layer = page.locator("#studio-layers .studio-layer-name").filter(
+                has_text="Add a section headline or supporting copy"
+            )
+            section_layer.click()
+            page.locator("#studio-component-name").fill("QA Hero Component")
+            page.locator("#studio-save-component").click()
+            page.wait_for_function(
+                "() => document.querySelector('#studio-component-list')?.innerText.includes('QA Hero Component')",
+                timeout=10000,
+            )
+            page.locator("#studio-component-list").get_by_role("button", name="Insert").click()
+            if "QA Hero Component" not in page.locator("#studio-notice").inner_text():
+                raise AssertionError("The reusable component was not inserted into the active design.")
+            if "<section" not in page.locator("#studio-html-code").input_value() or "Your next headline" not in page.locator("#studio-html-code").input_value():
+                raise AssertionError("Nested layer HTML was not generated correctly.")
+            page.locator("#studio-layer-up").click()
+            page.locator("#studio-layer-down").click()
+
+            react_design = {
+                "id": "qa-react-design-0001",
+                "title": "QA React storefront",
+                "nodes": [
+                    {"id": "qa-section-0001", "type": "section", "text": "Featured collection"},
+                    {"id": "qa-heading-0001", "type": "heading", "text": "Designed to be used",
+                     "parent_id": "qa-section-0001"},
+                    {"id": "qa-product-0001", "type": "product", "text": "Product preview",
+                     "alt": "Leather bag", "src": "https://images.example/leather-bag.jpg",
+                     "provider": "openverse", "creator": "Goks QA",
+                     "source_url": "https://openverse.org/image/qa",
+                     "license": "BY 4.0",
+                     "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                     "parent_id": "qa-section-0001"},
+                ],
+            }
+            response = page.request.post(base_url + "/api/design/studio/export/react", data=react_design)
+            if response.status != 200:
+                raise AssertionError(f"React/Vite export returned HTTP {response.status}: {response.text()[:500]}")
+            with tempfile.TemporaryDirectory(prefix="goks-react-vite-") as react_dir:
+                with zipfile.ZipFile(io.BytesIO(response.body())) as generated:
+                    required = {"package.json", "vite.config.js", "src/App.jsx",
+                                "src/components/DesignBlocks.jsx", "src/styles.css"}
+                    if not required.issubset(set(generated.namelist())):
+                        raise AssertionError("React/Vite export is missing required project files.")
+                    generated.extractall(react_dir)
+                npm = shutil.which("npm")
+                if not npm:
+                    raise AssertionError("npm was not available to validate the generated React/Vite project.")
+                install = subprocess.run(
+                    [npm, "install", "--no-audit", "--no-fund"],
+                    cwd=react_dir, capture_output=True, text=True, timeout=300,
+                )
+                if install.returncode:
+                    raise AssertionError("Generated React/Vite npm install failed:\n" + install.stdout[-3000:] + install.stderr[-3000:])
+                build = subprocess.run(
+                    [npm, "run", "build"],
+                    cwd=react_dir, capture_output=True, text=True, timeout=180,
+                )
+                if build.returncode:
+                    raise AssertionError("Generated React/Vite production build failed:\n" + build.stdout[-3000:] + build.stderr[-3000:])
+                if not (Path(react_dir) / "dist" / "index.html").is_file():
+                    raise AssertionError("React/Vite build did not create dist/index.html.")
+                print("React/Vite export: npm install and production build passed.")
             for width in (375, 768, 1440):
                 page.set_viewport_size({"width": width, "height": 1000})
                 page.wait_for_timeout(120)

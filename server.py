@@ -1623,6 +1623,40 @@ async def design_studio_export(request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
 
 
+@app.get("/api/design/studio/components")
+def design_studio_components():
+    return design_studio.list_components()
+
+
+@app.get("/api/design/studio/components/{name}")
+def design_studio_component(name: str):
+    item = design_studio.get_component(name)
+    if not item:
+        return JSONResponse({"error": "Reusable design component not found."}, status_code=404)
+    return item
+
+
+@app.post("/api/design/studio/components")
+async def design_studio_save_component(request: Request):
+    body = await request.json()
+    try:
+        return design_studio.save_component(body.get("name", ""), body.get("title", ""), body.get("nodes", []))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/design/studio/export/react")
+async def design_studio_export_react(request: Request):
+    try:
+        body = await request.json()
+        data = design_studio.export_react_document(body)
+        safe_name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(body.get("title") or "goks-react-design").lower()).strip("-")[:48] or "goks-react-design"
+        return StreamingResponse(iter([data]), media_type="application/zip",
+                                 headers={"Content-Disposition": f'attachment; filename="{safe_name}-react-vite.zip"'})
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
 @app.get("/api/design/components/{name}")
 def design_component(name: str):
     c = design_lib.get_component(name)
