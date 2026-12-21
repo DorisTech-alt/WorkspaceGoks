@@ -1,0 +1,30 @@
+{
+  "name": "auth-sign-in",
+  "title": "Secure sign-in",
+  "industry": "Software & SaaS",
+  "category": "Authentication",
+  "purpose": "A focused, trustworthy sign-in experience with clear recovery and security context.",
+  "themePreset": "saas-indigo",
+  "tags": [
+    "authentication",
+    "responsive",
+    "accessible"
+  ],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Original Goks design system",
+  "previewHeight": 900,
+  "responsive": "Responsive two-column layout collapses to one column below 700px.",
+  "accessibility": [
+    "Semantic headings and labelled form controls.",
+    "Visible focus indicators and keyboard-operable native controls.",
+    "Status is communicated with text, not colour alone."
+  ],
+  "avoid": [
+    "Starter interface only; connect real APIs and secure server-side logic.",
+    "Replace sample text and values with verified product content."
+  ],
+  "html": "<main class=\"gk-page\"><header class=\"gk-head\"><a class=\"gk-brand\" href=\"#home\">GOKS<span> / WORKSPACE</span></a><p class=\"gk-eyebrow\">AUTHENTICATION</p><h1>Secure sign-in</h1><p class=\"gk-lead\">A focused, trustworthy sign-in experience with clear recovery and security context.</p></header><section class=\"gk-grid\"><article class=\"gk-panel\"><span class=\"gk-chip\">SECURE ACCESS</span><h2>Welcome back</h2><p class=\"muted\">Sign in to continue to your workspace.</p><form><div class=\"gk-field\"><label for=\"email\">Email address</label><input id=\"email\" type=\"email\" autocomplete=\"username\" placeholder=\"you@example.com\" required></div><div class=\"gk-field\"><label for=\"password\">Password</label><input id=\"password\" type=\"password\" autocomplete=\"current-password\" required></div><div class=\"gk-row\"><label><input type=\"checkbox\"> Remember this device</label><a href=\"#recover\">Forgot password?</a></div><div class=\"gk-actions\"><button class=\"gk-btn\" type=\"submit\">Sign in</button><button class=\"gk-btn secondary\" type=\"button\">Continue with passkey</button></div></form><p class=\"muted\">Protected connection · Never share your sign-in code.</p></article><aside class=\"gk-panel\"><h2>Your workspace, ready</h2><p class=\"muted\">A calm entry point that keeps the task clear and the security context visible.</p><div class=\"gk-list\"><div class=\"gk-item\"><h3>Private by design</h3><p class=\"muted\">Clear explanation of access and data use.</p></div><div class=\"gk-item\"><h3>Account recovery</h3><p class=\"muted\">A visible path if you cannot sign in.</p></div></div></aside></section></main>",
+  "css": "*{box-sizing:border-box}.gk-page{max-width:1120px;margin:auto;padding:clamp(20px,4vw,52px);color:var(--gk-color-ink);font-family:var(--gk-font-sans)}.gk-brand{font-weight:800;letter-spacing:.08em;color:var(--gk-color-ink);text-decoration:none}.gk-brand span{color:var(--gk-color-inkMuted);font-weight:500}.gk-head{margin-bottom:30px}.gk-eyebrow{margin:32px 0 8px;color:var(--gk-color-accent);font-size:.75rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.gk-head h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.05em;line-height:1.08;margin:0 0 12px}.gk-lead,.muted{color:var(--gk-color-inkMuted);line-height:1.6}.gk-panel{background:var(--gk-color-surface);border:1px solid var(--gk-color-line);border-radius:16px;padding:clamp(18px,3vw,28px);box-shadow:var(--gk-shadow-sm,0 2px 8px rgba(0,0,0,.05))}.gk-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}.gk-field{display:grid;gap:7px;margin:16px 0}.gk-field label{font-weight:650}.gk-field input,.gk-field select{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--gk-color-border);border-radius:9px;background:var(--gk-color-bg);color:var(--gk-color-ink);font:inherit}.gk-btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:11px 17px;border:0;border-radius:10px;background:var(--gk-color-accent);color:var(--gk-color-onAccent);font:inherit;font-weight:750;text-decoration:none;cursor:pointer}.gk-btn.secondary{background:var(--gk-color-surfaceAlt);color:var(--gk-color-ink);border:1px solid var(--gk-color-line)}.gk-row{display:flex;align-items:center;justify-content:space-between;gap:14px}.gk-list{display:grid;gap:12px}.gk-item{padding:16px;border:1px solid var(--gk-color-line);border-radius:12px;background:var(--gk-color-surface)}.gk-item h3{margin:0 0 6px}.gk-chip{display:inline-flex;padding:5px 9px;border-radius:999px;background:var(--gk-color-surfaceAlt);font-size:.78rem;font-weight:700}.gk-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}.gk-progress{height:8px;border-radius:99px;background:var(--gk-color-surfaceAlt);overflow:hidden}.gk-progress span{display:block;height:100%;width:62%;background:var(--gk-color-accent)}:focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:3px}@media(max-width:700px){.gk-grid{grid-template-columns:1fr}.gk-row{align-items:flex-start;flex-direction:column}}"
+}

@@ -1,0 +1,26 @@
+{
+  "name": "file-dropzone",
+  "title": "File upload dropzone",
+  "category": "Controls",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Provides a labelled file picker and clear upload guidance.",
+  "html": "<section class=\"gk-extra\" aria-label=\"File upload dropzone\"><h3>File upload dropzone</h3><p>Provides a labelled file picker and clear upload guidance.</p><button type=\"button\">View details</button></section>",
+  "css": ".gk-extra{padding:16px;border:1px solid var(--gk-color-line);border-radius:var(--gk-radius-lg);background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-extra h3{margin:0 0 8px;font-size:var(--gk-text-lg)}.gk-extra p{color:var(--gk-color-inkMuted);line-height:var(--gk-leading-body,1.55)}.gk-extra button{min-height:44px;padding:8px 14px;border:0;border-radius:var(--gk-radius-md);background:var(--gk-color-accent);color:var(--gk-color-onAccent);font:inherit;font-weight:650}.gk-extra :focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:3px}",
+  "usage": "Adapt the content and connect the action to a real product operation.",
+  "accessibility": [
+    "Use semantic labels and visible focus.",
+    "Do not rely on colour alone."
+  ],
+  "responsive": "Wraps within its parent container.",
+  "avoid": [
+    "Placeholder action must be wired before production."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Original Goks design system",
+  "previewHeight": 220,
+  "defaultSize": "desktop",
+  "updated": "2026-12-21"
+}
