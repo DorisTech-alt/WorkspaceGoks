@@ -346,9 +346,9 @@ class DesignStudioProviderTests(unittest.TestCase):
             "html": '<main class="page shop"><h1>Imported approved storefront</h1></main>',
             "css": ".shop{display:grid;grid-template-columns:1fr 1fr}",
         }
-        with patch.object(design_studio.design_lib, "get_template", return_value=template), \\
-             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{--test-token:1}"), \\
-             patch.object(design_studio.design_lib, "preset_css", return_value=".preset{}"), \\
+        with patch.object(design_studio.design_lib, "get_template", return_value=template), \
+             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{--test-token:1}"), \
+             patch.object(design_studio.design_lib, "preset_css", return_value=".preset{}"), \
              patch.object(design_studio.design_lib, "BASE_CSS", ".base{}"):
             saved = design_studio.save_document({
                 "id": "approved-template-001", "title": "Imported page",
@@ -376,8 +376,8 @@ class DesignStudioProviderTests(unittest.TestCase):
             "html": '<article class="gk-product"><h3>Library product</h3></article>',
             "css": ".gk-product{border-radius:12px}",
         }
-        with patch.object(design_studio.design_lib, "get_component", return_value=component), \\
-             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{}"), \\
+        with patch.object(design_studio.design_lib, "get_component", return_value=component), \
+             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{}"), \
              patch.object(design_studio.design_lib, "BASE_CSS", ".base{}"):
             saved = design_studio.save_document({
                 "id": "approved-component-001", "title": "Component import",
@@ -395,7 +395,7 @@ class DesignStudioProviderTests(unittest.TestCase):
                 self.assertIn(".gk-product{border-radius:12px}", zipped.read("src/styles.css").decode())
 
     def test_unapproved_or_missing_library_entries_are_not_persisted(self):
-        with patch.object(design_studio.design_lib, "get_template", return_value=None), \\
+        with patch.object(design_studio.design_lib, "get_template", return_value=None), \
              patch.object(design_studio.design_lib, "get_component", return_value=None):
             safe = design_studio._safe_document({
                 "id": "rejected-library-001", "title": "Rejected library entries",
