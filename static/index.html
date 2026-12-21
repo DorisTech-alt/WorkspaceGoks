@@ -292,6 +292,19 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
  .model-preset-summary,.model-preset-guidance{min-height:0}
 }
 
+
+.remote-access-panel{margin:22px 0 4px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.remote-access-panel h3{margin:0 0 6px;font-size:.94rem}
+.remote-access-panel .sub{margin:0 0 12px;font-size:.75rem;color:var(--muted)}
+.remote-access-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.remote-access-status{padding:12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:.8rem;line-height:1.5}
+.remote-access-status p{margin:5px 0}
+.remote-access-address{font-family:var(--mono);font-size:.8rem;padding:5px 0;overflow-wrap:anywhere}
+.remote-access-code-label{margin-top:10px!important;color:var(--muted)}
+.remote-access-code{display:inline-block;padding:8px 14px;border:1px dashed var(--accent);border-radius:8px;font-size:1.5rem;font-weight:800;letter-spacing:.25em;font-variant-numeric:tabular-nums}
+.remote-access-countdown{font-size:.72rem;color:var(--muted);margin-top:8px!important}
+.remote-access-footnote{font-size:.7rem;color:var(--muted);line-height:1.45;margin:10px 0 0}
+
 </style>
   <link rel="stylesheet" href="/static/design-studio.css">
   <link rel="stylesheet" href="/static/subagents.css">
@@ -623,6 +636,21 @@ Has the contract been approved?"></textarea>
     <div class="list" id="mcp-status"></div>
     <label class="f"><span>mcp.json</span><textarea id="mcp-text" class="mono" spellcheck="false"></textarea></label>
     <div class="actions"><button class="mini" id="mcp-save" type="button">Save connections</button><button class="mini" id="mcp-ex" type="button">Insert examples</button><span class="saved" id="mcp-ok"></span></div>
+    <section class="remote-access-panel" aria-labelledby="remote-access-title">
+      <div class="remote-access-head">
+        <div><h3 id="remote-access-title">Connect your phone to this laptop</h3>
+          <p class="sub">Pair the Android companion on the same private Wi-Fi network. Workbench stays local-only until you enable this.</p>
+        </div>
+      </div>
+      <div class="remote-access-actions">
+        <button class="mini primary" id="remote-enable" type="button">Enable phone pairing</button>
+        <button class="mini" id="remote-disable" type="button" disabled>Disable laptop access</button>
+      </div>
+      <div id="remote-access-status" class="remote-access-status" role="status" aria-live="polite">
+        Laptop access is currently off. Your workspace and local models are not shared over the network.
+      </div>
+      <p class="remote-access-footnote">One phone can be paired at a time. The pairing code expires after 15 minutes; disabling access revokes the phone session. Keep this on a trusted private Wi-Fi network only. Windows Firewall may ask whether to allow Workbench on private networks.</p>
+    </section>
   </section>
 
   <section class="pane" id="pane-models">
@@ -1068,13 +1096,57 @@ function drawMcp(status){
     box.append(row);
   });
 }
-async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); }
+async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await refreshRemoteAccess(); }
 $('#mcp-save').onclick = async () => {
   const r = await post('/api/mcp', {config: $('#mcp-text').value}), j = await r.json();
   if (!r.ok) { flash('#mcp-ok', j.error); return; }
   drawMcp(j.status); flash('#mcp-ok');
 };
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
+
+async function refreshRemoteAccess(){
+  const box=$('#remote-access-status');if(!box)return;
+  try{
+    const state=await J('/api/remote/status');
+    $('#remote-enable').disabled=false;
+    $('#remote-disable').disabled=!state.enabled;
+    box.innerHTML='';
+    if(!state.enabled){
+      box.append(el('strong','','Laptop access is off.'));
+      box.append(el('p','', 'The Android companion cannot connect until you enable pairing here.'));
+      return;
+    }
+    box.append(el('strong','',state.paired?'A phone is paired.':'Phone pairing is enabled.'));
+    (state.addresses||[]).forEach(ip=>{
+      const row=el('div','remote-access-address','http://'+ip+':'+state.port);
+      box.append(row);
+    });
+    if(state.pair_code){
+      box.append(el('p','remote-access-code-label','Enter this one-time code in the Android companion:'));
+      box.append(el('div','remote-access-code',state.pair_code));
+      box.append(el('p','remote-access-countdown','Code expires in about '+Math.ceil(state.pair_expires_in/60)+' minutes. Keep this window open while pairing.'));
+    }else if(state.paired){
+      box.append(el('p','remote-access-countdown','The companion is paired. Use the Disable button to revoke its session.'));
+    }else{
+      box.append(el('p','remote-access-countdown','Pairing code expired. Press Enable phone pairing to generate a new one.'));
+    }
+    if(!(state.addresses||[]).length)box.append(el('p','remote-access-countdown','No private Wi-Fi address was detected. Connect this laptop to Wi-Fi and refresh.'));
+  }catch(error){box.textContent='Could not read laptop access status: '+error.message;}
+}
+$('#remote-enable')?.addEventListener('click',async()=>{
+  const button=$('#remote-enable');button.disabled=true;
+  try{await post('/api/remote/enable',{});await refreshRemoteAccess();}
+  catch(error){$('#remote-access-status').textContent='Could not enable phone pairing: '+error.message;}
+  finally{button.disabled=false;}
+});
+$('#remote-disable')?.addEventListener('click',async()=>{
+  if(!confirm('Disable laptop access and revoke the paired phone?'))return;
+  const button=$('#remote-disable');button.disabled=true;
+  try{await post('/api/remote/disable',{});await refreshRemoteAccess();}
+  catch(error){$('#remote-access-status').textContent='Could not disable laptop access: '+error.message;}
+  finally{button.disabled=false;}
+});
+
 
 // Hugging Face model catalogue and resumable download manager.
 async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware(),refreshRecommendations()]); }
