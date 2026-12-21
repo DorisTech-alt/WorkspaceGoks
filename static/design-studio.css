@@ -54,3 +54,12 @@
 .image-lib-links a{color:var(--accent);text-decoration:underline}
 .image-lib-card .mini{width:100%;min-height:36px;background:var(--accent);border-color:var(--accent);color:#fff}
 @media(max-width:680px){.image-lib-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.image-lib-card{padding:6px}.image-lib-card img{height:112px}}
+
+/* Fit the selected device viewport inside the available editor canvas. */
+#studio-frame-wrap{overflow:auto;align-items:flex-start}
+#studio-frame-stage{position:relative;flex:0 0 auto;border-radius:11px;overflow:hidden;background:#fff;box-shadow:0 12px 36px #16232a1a}
+#studio-frame{position:absolute;top:0;left:0;display:block;border:0;border-radius:0;background:#fff;box-shadow:none;flex:none;transform-origin:top left}
+.studio-layout.studio-focus{grid-template-columns:minmax(0,1fr)}
+.studio-layout.studio-focus>.studio-side{display:none!important}
+.studio-layout.studio-focus>.studio-workspace{grid-column:1/-1;min-width:0}
+@media(max-width:1050px){.studio-layout.studio-focus{grid-template-columns:minmax(0,1fr)}}
