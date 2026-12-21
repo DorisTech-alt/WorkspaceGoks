@@ -1073,6 +1073,16 @@ async function renderTokens(){
   d.append(section('Text sizes', sc));
   const sp = el('div'); Object.entries(t.space).forEach(([k, v]) => { const row = el('p'); const bar = el('span', 'space-bar'); bar.style.width = v + 'px'; row.append(bar, 'space-' + k + ': ' + v + ' px'); sp.append(row); });
   d.append(section('Spacing', sp));
+  const weights=el('div');Object.entries(t.type.weight||{}).forEach(([k,v])=>{const p=el('p','',k+' · '+v+' — The quick brown fox');p.style.fontWeight=v;weights.append(p);});
+  d.append(section('Type weights',weights));
+  const rhythm=el('div');Object.entries(t.type.leading||{}).forEach(([k,v])=>{const p=el('p','',k+' · '+v);p.style.lineHeight=v;rhythm.append(p);});
+  d.append(section('Line-height rhythm',rhythm));
+  const radii=el('div','swatches');Object.entries(t.radius).forEach(([k,v])=>{const sw=el('div','sw'),sample=el('i');sample.style.height='42px';sample.style.borderRadius=v+'px';sample.style.border='2px solid var(--gk-color-accent)';sample.style.background='var(--gk-color-surfaceAlt)';sw.append(sample,el('div','',k+' · '+v+'px'));radii.append(sw);});
+  d.append(section('Corner radius',radii));
+  const shadows=el('div','swatches');Object.entries(t.shadow||{}).forEach(([k,v])=>{const sw=el('div','sw'),sample=el('i');sample.style.height='52px';sample.style.background='var(--gk-color-surface)';sample.style.boxShadow=v;sw.append(sample,el('div','',k));shadows.append(sw);});
+  d.append(section('Elevation',shadows));
+  const bp=el('div');Object.entries((t.layout||{}).breakpoints||{}).forEach(([k,v])=>bp.append(el('p','',k+' · '+v)));
+  d.append(section('Responsive breakpoints',bp));
   d.append(section('Use in code', codeBlock('tokens.css (web)', r.css), codeBlock('goks_theme.dart (Flutter)', r.dart)));
 }
 
