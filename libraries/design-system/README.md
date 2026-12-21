@@ -4,10 +4,10 @@ A project-owned starter library for building polished, responsive product interf
 
 ## What is included
 
-- **39 reusable components** for navigation, forms, dashboards, tables, status, checkout, product cards, wallet balances, transactions, pricing and trading risk controls.
-- **11 complete responsive page templates** for e-commerce storefronts and product pages, commerce admin, trading terminals and bot operations, wallet overview and transfers, SaaS analytics and pricing, marketing websites and software project dashboards.
+- **47 reusable components** for navigation, forms, dashboards, tables, status, checkout, product cards, wallet balances, transactions, pricing and trading risk controls.
+- **16 complete responsive page templates** for e-commerce storefronts and product pages, commerce admin, trading terminals and bot operations, wallet overview and transfers, SaaS analytics and pricing, marketing websites and software project dashboards.
 - **5 light/dark theme presets**: Commerce Atelier, Fintech Terminal, Wallet Modern, SaaS Indigo and Creative Studio.
-- **7 UX playbooks** covering checkout, secure wallet transfers, trading risk controls, SaaS dashboards, responsive layout, accessible forms and visual quality review.
+- **12 UX playbooks** covering checkout, secure wallet transfers, trading risk controls, SaaS dashboards, responsive layout, accessible forms and visual quality review.
 - **Design tokens v1.2** for semantic light/dark colour, type weights and rhythm, spacing, radii, shadows and responsive breakpoints.
 - **9 open-source UI references** with official source, documentation and licence links; third-party code is not bundled by default.
 

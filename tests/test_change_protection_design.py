@@ -208,9 +208,9 @@ class DesignLibraryTests(unittest.TestCase):
         patterns = {x["name"] for x in design_lib.list_patterns()}
         self.assertTrue({"commerce-storefront", "commerce-product-page", "trading-terminal",
                          "trading-bot-dashboard", "wallet-overview", "software-project-dashboard",
-                         "agency-marketing-website"}.issubset(templates))
+                         "agency-marketing-website", "auth-sign-in", "project-kanban", "account-settings", "support-center", "product-onboarding"}.issubset(templates))
         self.assertTrue({"product-card", "wallet-balance-card", "market-ticker", "risk-limit-card",
-                         "transaction-row"}.issubset(components))
+                         "transaction-row", "breadcrumb", "avatar-stack", "filter-toolbar", "activity-timeline", "notification-item", "file-dropzone", "segmented-control", "progress-stepper"}.issubset(components))
         self.assertTrue({"commerce-atelier", "fintech-terminal", "wallet-modern", "saas-indigo"}.issubset(presets))
         self.assertGreaterEqual(len(patterns), 7)
 
@@ -246,8 +246,8 @@ class DesignLibraryTests(unittest.TestCase):
             self.assertIn("goks-design-system/patterns/trading-risk-controls.md", names)
             self.assertIn("goks-design-system/presets/fintech-terminal.json", names)
             manifest = json.loads(z.read("goks-design-system/manifest.json"))
-            self.assertGreaterEqual(len(manifest["templates"]), 10)
-            self.assertGreaterEqual(len(manifest["ux_patterns"]), 7)
+            self.assertGreaterEqual(len(manifest["templates"]), 15)
+            self.assertGreaterEqual(len(manifest["ux_patterns"]), 12)
 
 
 class RemoteFileRecoveryTests(unittest.IsolatedAsyncioTestCase):
