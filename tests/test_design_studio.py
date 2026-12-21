@@ -194,6 +194,24 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertEqual(calls["url"], location)
         self.assertEqual(calls["headers"]["Authorization"], "Client-ID test-key")
 
+    def test_openverse_export_retains_source_and_license_even_without_attribution_text(self):
+        archive = design_studio.export_document({
+            "id": "openverse-credits-01", "title": "Product photography",
+            "nodes": [{"id": "openverse-image", "type": "image",
+                       "src": "https://images.example/bag.jpg", "alt": "Leather bag",
+                       "provider": "openverse", "creator": "Studio Artist", "attribution": "",
+                       "source_url": "https://openverse.org/image/abc",
+                       "license": "BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/"}],
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            page = zipped.read("index.html").decode()
+            credits = zipped.read("ASSET_CREDITS.md").decode()
+        self.assertIn("View source", page)
+        self.assertIn("BY 4.0", page)
+        self.assertIn("Studio Artist", page)
+        self.assertIn("https://openverse.org/image/abc", credits)
+        self.assertIn("https://creativecommons.org/licenses/by/4.0/", credits)
+
     def test_unsplash_download_location_rejects_non_provider_urls(self):
         with patch.dict(os.environ, {"UNSPLASH_ACCESS_KEY":"test-key"}):
             with self.assertRaisesRegex(ValueError, "Invalid Unsplash"):

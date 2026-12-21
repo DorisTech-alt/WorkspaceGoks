@@ -323,10 +323,11 @@ def render_document(doc: dict) -> tuple[str, str]:
             if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
                 credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
                           f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
-            elif node["attribution"]:
+            elif node["provider"] == "openverse" or node["attribution"]:
+                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
                 source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
                 license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
-                credit = f'<figcaption>{html.escape(node["attribution"])}{source_link}{license_link}</figcaption>'
+                credit = f'<figcaption>{html.escape(credit_text)}{source_link}{license_link}</figcaption>'
             chunks.append(f'<figure class="studio-image"><img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
                           + credit + '</figure>')
         elif kind == "product":
@@ -338,9 +339,11 @@ def render_document(doc: dict) -> tuple[str, str]:
             if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
                 product_credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
                                   f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
-            elif node["attribution"]:
+            elif node["provider"] == "openverse" or node["attribution"]:
+                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
                 source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
-                product_credit = f'<figcaption>{html.escape(node["attribution"])}{source_link}</figcaption>'
+                license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
+                product_credit = f'<figcaption>{html.escape(credit_text)}{source_link}{license_link}</figcaption>'
             chunks.append(f'<article class="studio-product"><figure>{product_image}{product_credit}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
         elif kind == "section":
             chunks.append(f'<section class="studio-section"{style_attr}>{html.escape(node["text"] or "Section content")}</section>')
@@ -365,8 +368,9 @@ def export_document(data: dict) -> bytes:
         for node in doc["nodes"]:
             if node["provider"] == "unsplash":
                 credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
-            elif node["attribution"]:
-                credits.append(f"- {node['attribution']} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
+            elif node["provider"] == "openverse" or node["attribution"]:
+                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+                credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
             if node["src"].startswith("/files/design-assets/"):
                 local_names.add(Path(node["src"]).name)
         archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
