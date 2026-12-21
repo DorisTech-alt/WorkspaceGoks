@@ -493,6 +493,11 @@ def design_get(name: str) -> str:
         t = design_lib.load_tokens()
         return clip(json.dumps({"color": t["color"], "textRem": t["type"]["scale"], "spacePx": t["space"], "radiusPx": t["radius"]})
                     + "\nUse CSS variables: var(--gk-color-accent), var(--gk-space-4), var(--gk-text-md), var(--gk-radius-md).", 4000)
+    if key.startswith("reference:"):
+        item = design_lib.get_reference(key.split(":", 1)[1])
+        if not item:
+            return "No such open-source reference."
+        return clip("OPEN-SOURCE UI REFERENCE\\n" + json.dumps(item, indent=2) + "\\nVerify exact package/version licensing and retain required notices.", 5000)
     if key.startswith("template:"):
         return design_template_get(key.split(":", 1)[1])
     if key.startswith("pattern:"):
@@ -1506,6 +1511,19 @@ def design_preset(name: str):
     contrast = design_lib.contrast_report(tokens)
     return {"preset": preset, "tokens": tokens, "css": design_lib.tokens_css(tokens),
             "contrast": contrast}
+
+
+@app.get("/api/design/references")
+def design_references():
+    return design_lib.list_references()
+
+
+@app.get("/api/design/references/{name}")
+def design_reference(name: str):
+    item = design_lib.get_reference(name)
+    if not item:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return item
 
 
 @app.get("/api/design/patterns")
