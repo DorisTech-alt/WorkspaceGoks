@@ -321,7 +321,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 <section id="lib" hidden aria-label="Design library">
   <header class="lib-head">
     <h2>Design library</h2>
-    <p class="sub">Professional starter patterns for commerce, trading, wallets, SaaS, websites and software products. Reuse, preview, adapt and export.</p>
+    <p class="sub">A complete design workspace: 47 reusable components, 16 responsive page templates, 5 theme presets, 12 UX playbooks and 9 licence-aware open-source references. Preview, adapt and export.</p>
     <div class="lib-modes" role="group" aria-label="Design library collection">
       <button class="mini" id="lib-components" type="button" aria-pressed="true">Components</button>
       <button class="mini" id="lib-templates" type="button" aria-pressed="false">Page templates</button>
@@ -950,8 +950,8 @@ function setLibMode(mode){
   libMode = mode;
   [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
   $('#lib-new').hidden = mode !== 'components';
-  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : 'Search UX playbooks and interaction guidance';
-  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':'UX playbooks');
+  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : 'Search open-source UI references and licences';
+  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':'Open-source references');
   renderLibList();
   if(mode==='components') showLib('tokens');
   else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
