@@ -20,6 +20,7 @@ PRESETS = LIB / "presets"
 PATTERNS = LIB / "patterns"
 VERSIONS = LIB / "versions"
 PROPOSALS = LIB / "proposals"
+REFERENCES_FILE = LIB / "references.json"
 for _d in (COMPONENTS, TEMPLATES, PRESETS, PATTERNS, VERSIONS, PROPOSALS):
     _d.mkdir(parents=True, exist_ok=True)
 
@@ -338,9 +339,22 @@ def template_export(name: str):
     return buf.getvalue(), f"goks-template-{name}.zip"
 
 
+def list_references() -> list:
+    try:
+        records = json.loads(REFERENCES_FILE.read_text("utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [{**x, "kind": "open-source-reference"} for x in records if isinstance(x, dict)]
+
+
+def get_reference(name: str):
+    if not _slug_ok(name):
+        return None
+    return next((x for x in list_references() if x.get("name") == name), None)
+
 def search(query: str, limit: int = 6) -> list:
     words = {w for w in re.findall(r"[a-z0-9]{2,}", (query or "").lower())}
-    candidates = all_components() + all_templates() + list_presets() + list_patterns()
+    candidates = all_components() + all_templates() + list_presets() + list_patterns() + list_references()
     scored = []
     for record in candidates:
         score = _score_record(record, words)
