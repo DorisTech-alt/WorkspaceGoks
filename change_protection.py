@@ -138,6 +138,7 @@ def _scan(root: Path, previous: dict[str, dict[str, Any]] | None = None) -> tupl
     stats = {"files_seen": 0, "tracked_files": 0, "excluded_protected": 0,
              "excluded_oversize": 0, "snapshot_capacity": 0, "unavailable": 0,
              "file_limit_reached": False}
+    candidates: list[tuple[str, Path]] = []
     count = 0
     for base, dirs, files in os.walk(root, followlinks=False):
         dirs[:] = [d for d in dirs if d.lower() not in SKIP and not (Path(base) / d).is_symlink()]
@@ -146,6 +147,17 @@ def _scan(root: Path, previous: dict[str, dict[str, Any]] | None = None) -> tupl
             try:
                 rel = f.relative_to(root).as_posix()
                 stats["files_seen"] += 1
+                candidates.append((rel, f))
+            except (OSError, ValueError):
+                continue
+
+    # Prefer paths that were not in the previous baseline. This keeps the
+    # bounded scan useful for newly created files instead of allowing a large
+    # set of unchanged files to consume the entire tracking budget.
+    prior_paths = previous or {}
+    candidates.sort(key=lambda item: (item[0] in prior_paths, item[0]))
+    for rel, f in candidates:
+        try:
                 if _excluded_rel(rel) or f.is_symlink():
                     stats["excluded_protected"] += 1
                     continue
@@ -177,8 +189,8 @@ def _scan(root: Path, previous: dict[str, dict[str, Any]] | None = None) -> tupl
                 if count >= MAX_FILES:
                     stats["file_limit_reached"] = True
                     return found, stats
-            except (OSError, ValueError):
-                continue
+        except (OSError, ValueError):
+            continue
     stats["tracked_files"] = count
     return found, stats
 
