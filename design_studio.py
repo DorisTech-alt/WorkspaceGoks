@@ -16,7 +16,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import httpx
-from paths import DATA
+from paths import DATA, WORKSPACE_DEFAULT
 
 ROOT = DATA / "design_studio"
 DOCS = ROOT / "documents"
@@ -153,21 +153,18 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
         return {"provider": provider, "query": query, "results": [], "message": "Image search is temporarily unavailable. Check the network and try again."}
 
 
-def trigger_unsplash_insert(photo_id: str) -> dict:
+def trigger_unsplash_insert(download_location: str) -> dict:
     key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
-    photo_id = (photo_id or "").strip()
     if not key:
         raise ValueError("Unsplash is not connected. Configure UNSPLASH_ACCESS_KEY first.")
-    if not re.fullmatch(r"[A-Za-z0-9_-]{3,80}", photo_id):
-        raise ValueError("Invalid Unsplash photo identifier.")
+    parsed = urlparse(download_location or "")
+    if parsed.scheme != "https" or parsed.netloc != "api.unsplash.com" or not re.fullmatch(r"/photos/[A-Za-z0-9_-]{3,80}/download", parsed.path):
+        raise ValueError("Invalid Unsplash download-location URL.")
     with httpx.Client(timeout=12, follow_redirects=True) as client:
-        response = client.get(
-            f"https://api.unsplash.com/photos/{photo_id}/download",
-            headers={"Authorization": f"Client-ID {key}"},
-        )
+        response = client.get(download_location, headers={"Authorization": f"Client-ID {key}"})
         response.raise_for_status()
         data = response.json()
-    return {"ok": True, "photo_id": photo_id, "download_event": True, "url": data.get("url")}
+    return {"ok": True, "photo_id": parsed.path.split("/")[2], "download_event": True, "url": data.get("url")}
 
 
 def _manifest() -> list[dict]:
@@ -204,7 +201,7 @@ def upload_asset(filename: str, mime_type: str, encoded: str, alt: str = "") -> 
         ext = ".jpg"
     digest = hashlib.sha256(data).hexdigest()
     filename = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(filename).stem).strip("-.")[:55] or "image"
-    target_dir = Path(os.getenv("WORKSPACE", str(Path.home() / "Documents" / "Workbench"))).expanduser() / "design-assets"
+    target_dir = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets"
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / f"{filename}-{digest[:10]}{ext}"
     target.write_bytes(data)
@@ -251,6 +248,9 @@ def _safe_document(data: dict) -> dict:
             "source_url": str(item.get("source_url") or "")[:1200],
             "creator_url": str(item.get("creator_url") or "")[:1200],
             "provider": str(item.get("provider") or "")[:40],
+            "creator": str(item.get("creator") or "")[:160],
+            "license": str(item.get("license") or "")[:80],
+            "license_url": str(item.get("license_url") or "")[:1200],
         }
         if node["src"] and not (node["src"].startswith("https://") or node["src"].startswith("/files/design-assets/")):
             node["src"] = ""
@@ -310,8 +310,16 @@ def render_document(doc: dict) -> tuple[str, str]:
         elif kind == "button":
             chunks.append(f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>')
         elif kind == "image" and node["src"]:
+            credit = ""
+            if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
+                credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
+                          f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
+            elif node["attribution"]:
+                source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
+                license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
+                credit = f'<figcaption>{html.escape(node["attribution"])}{source_link}{license_link}</figcaption>'
             chunks.append(f'<figure class="studio-image"><img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
-                          + (f'<figcaption>{html.escape(node["attribution"])}</figcaption>' if node["attribution"] else "") + '</figure>')
+                          + credit + '</figure>')
         elif kind == "product":
             chunks.append(f'<article class="studio-product"><div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
         elif kind == "section":
@@ -326,6 +334,7 @@ def render_document(doc: dict) -> tuple[str, str]:
 def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
     page, css = render_document(doc)
+    page = page.replace('src="/files/design-assets/', 'src="assets/')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", page)
@@ -335,14 +344,14 @@ def export_document(data: dict) -> bytes:
         local_names = set()
         for node in doc["nodes"]:
             if node["provider"] == "unsplash":
-                credits.append(f"- {node['attribution']} — {node['source_url']} (hotlinked; do not replace with a local copy when using the Unsplash API).")
+                credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
             elif node["attribution"]:
-                credits.append(f"- {node['attribution']} — {node['source_url']} — {node['provider']}.")
+                credits.append(f"- {node['attribution']} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
             if node["src"].startswith("/files/design-assets/"):
                 local_names.add(Path(node["src"]).name)
         archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
         for name in local_names:
-            local = Path(os.getenv("WORKSPACE", str(Path.home() / "Documents" / "Workbench"))).expanduser() / "design-assets" / name
+            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
             if local.is_file():
                 archive.write(local, "assets/" + name)
         archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html and styles.css in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md.\n")
