@@ -321,7 +321,17 @@ def render_document(doc: dict) -> tuple[str, str]:
             chunks.append(f'<figure class="studio-image"><img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
                           + credit + '</figure>')
         elif kind == "product":
-            chunks.append(f'<article class="studio-product"><div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
+            if node["src"]:
+                product_image = f'<img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+            else:
+                product_image = f'<div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div>'
+            product_credit = ""
+            if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
+                product_credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
+                                  f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
+            elif node["attribution"]:
+                product_credit = f'<figcaption>{html.escape(node["attribution"])} <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a></figcaption>'
+            chunks.append(f'<article class="studio-product"><figure>{product_image}{product_credit}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
         elif kind == "section":
             chunks.append(f'<section class="studio-section"{style_attr}>{html.escape(node["text"] or "Section content")}</section>')
     title = html.escape(doc["title"])

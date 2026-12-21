@@ -191,13 +191,20 @@
       if (asset.provider === "unsplash") {
         await request("/api/design/assets/unsplash-use", {method:"POST",body:JSON.stringify({download_location:asset.download_location})});
       }
-      const node={id:uid(),type:"image",text:"",src:asset.src,alt:asset.title||"Product or lifestyle image",
+      const current=currentNode();
+      const imageData={src:asset.src,alt:asset.title||"Product or lifestyle image",
         provider:asset.provider||"",attribution:asset.attribution||"",creator:asset.creator||"",
         source_url:asset.source_url||"",creator_url:asset.creator_url||"",
-        license:asset.license||"",license_url:asset.license_url||"",
-        styles:{width:"100%",maxWidth:"100%",borderRadius:"14px",objectFit:"cover"}};
-      doc.nodes.push(node); selectedId=node.id; render();
-      note("Image added. Its source and creator credit are retained with the design.");
+        license:asset.license||"",license_url:asset.license_url||""};
+      if(current && (current.type==="image" || current.type==="product")) {
+        Object.assign(current,imageData);
+      } else {
+        const node={id:uid(),type:"image",text:"",...imageData,
+          styles:{width:"100%",maxWidth:"100%",borderRadius:"14px",objectFit:"cover"}};
+        doc.nodes.push(node); selectedId=node.id;
+      }
+      render();
+      note("Image added to the selected element. Its source and creator credit are retained.");
     };
     add().catch((error)=>note(error.message,true));
   }
@@ -291,6 +298,7 @@
     const inputBox=$("input");
     inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
     $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
+    $("studioBtn").setAttribute("aria-pressed","false");
     inputBox.focus();inputBox.dispatchEvent(new Event("input",{bubbles:true}));
     note("Design brief placed in the chat composer. Review it and press Send when ready.");
   }
