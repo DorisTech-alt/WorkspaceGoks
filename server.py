@@ -1583,7 +1583,7 @@ async def design_asset_upload(request: Request):
 async def design_unsplash_use(request: Request):
     body = await request.json()
     try:
-        return design_studio.trigger_unsplash_insert(body.get("photo_id", ""))
+        return design_studio.trigger_unsplash_insert(body.get("download_location", ""))
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     except Exception:

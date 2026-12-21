@@ -35,6 +35,17 @@
   function styleText(styles={}) {
     return Object.entries(styles).filter(([key,value]) => allowedStyles.includes(key) && !/[;{}]|url\s*\(|expression|javascript/i.test(String(value))).map(([key,value]) => key.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()) + ":" + String(value)).join(";");
   }
+  function creditMarkup(node) {
+    if (node.provider === "unsplash" && node.creator_url && node.source_url) {
+      return '<figcaption>Photo by <a href="' + esc(node.creator_url) + '" target="_blank" rel="noopener noreferrer">' + esc(node.creator || "the photographer") + '</a> on <a href="' + esc(node.source_url) + '" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>';
+    }
+    if (node.attribution) {
+      const source = node.source_url ? ' <a href="' + esc(node.source_url) + '" target="_blank" rel="noopener noreferrer">View source</a>' : "";
+      const licence = node.license_url ? ' · <a href="' + esc(node.license_url) + '" target="_blank" rel="noopener noreferrer">' + esc(node.license || "Licence") + '</a>' : "";
+      return '<figcaption>' + esc(node.attribution) + source + licence + '</figcaption>';
+    }
+    return "";
+  }
   function makeNodeHTML(node, preview=false) {
     const style = styleText(node.styles || {});
     const styleAttr = style ? ' style="' + esc(style) + '"' : "";
@@ -45,7 +56,7 @@
     if (node.type === "button") return '<a href="#" role="button" class="studio-button studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text || "Learn more") + '</a>';
     if (node.type === "image" || node.type === "product") {
       const image = node.src ? '<img src="' + esc(node.src) + '" alt="' + esc(node.alt || "") + '"' + styleAttr + '>' : '<div class="studio-image-empty">Choose a real product or lifestyle photo from the image library</div>';
-      const credit = node.attribution ? '<figcaption>' + esc(node.attribution) + '</figcaption>' : "";
+      const credit = creditMarkup(node);
       if (node.type === "product") return '<article class="studio-product studio-node' + selected + '"' + idAttr + '><figure>' + image + credit + '</figure><h2>' + esc(node.alt || "Product name") + '</h2><p>Product details and price</p></article>';
       return '<figure class="studio-image studio-node' + selected + '"' + idAttr + '>' + image + credit + '</figure>';
     }
@@ -178,11 +189,12 @@
   function insertAsset(asset) {
     const add = async () => {
       if (asset.provider === "unsplash") {
-        await request("/api/design/assets/unsplash-use", {method:"POST",body:JSON.stringify({photo_id:asset.id})});
+        await request("/api/design/assets/unsplash-use", {method:"POST",body:JSON.stringify({download_location:asset.download_location})});
       }
       const node={id:uid(),type:"image",text:"",src:asset.src,alt:asset.title||"Product or lifestyle image",
-        provider:asset.provider||"",attribution:asset.attribution||"",
+        provider:asset.provider||"",attribution:asset.attribution||"",creator:asset.creator||"",
         source_url:asset.source_url||"",creator_url:asset.creator_url||"",
+        license:asset.license||"",license_url:asset.license_url||"",
         styles:{width:"100%",maxWidth:"100%",borderRadius:"14px",objectFit:"cover"}};
       doc.nodes.push(node); selectedId=node.id; render();
       note("Image added. Its source and creator credit are retained with the design.");
@@ -200,6 +212,8 @@
       const licence=document.createElement("span");licence.textContent=(asset.provider==="unsplash"?"Unsplash":asset.license||"Licence details") + (asset.hotlink_required?" · hotlinked":"");
       meta.append(creator,licence);
       if(asset.creator_url){const a=document.createElement("a");a.href=asset.creator_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Photographer";meta.append(a);}
+      if(asset.source_url){const a=document.createElement("a");a.href=asset.source_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Source";meta.append(a);}
+      if(asset.license_url){const a=document.createElement("a");a.href=asset.license_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=asset.license||"Licence";meta.append(a);}
       const button=document.createElement("button");button.type="button";button.textContent="Use in design";button.onclick=()=>insertAsset(asset);
       card.append(img,meta,button);box.append(card);
     });
@@ -293,6 +307,8 @@
   }
   document.addEventListener("DOMContentLoaded",()=>{
     $("studioBtn")?.addEventListener("click",switchStudio);
+    $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
+    $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("studio-exit")?.addEventListener("click",switchStudio);
     $("studio-new")?.addEventListener("click",()=>{doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();note("New blank design created.");});
     $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
