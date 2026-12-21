@@ -8,12 +8,13 @@ A project-owned starter library for building polished, responsive product interf
 - **11 complete responsive page templates** for e-commerce storefronts and product pages, commerce admin, trading terminals and bot operations, wallet overview and transfers, SaaS analytics and pricing, marketing websites and software project dashboards.
 - **5 light/dark theme presets**: Commerce Atelier, Fintech Terminal, Wallet Modern, SaaS Indigo and Creative Studio.
 - **7 UX playbooks** covering checkout, secure wallet transfers, trading risk controls, SaaS dashboards, responsive layout, accessible forms and visual quality review.
-- **Design tokens** for colour, typography, spacing and corner radii.
+- **Design tokens v1.2** for semantic light/dark colour, type weights and rhythm, spacing, radii, shadows and responsive breakpoints.
+- **9 open-source UI references** with official source, documentation and licence links; third-party code is not bundled by default.
 
 ## Find and use assets in Goks
 
 1. Open **Design library** in the Goks sidebar.
-2. Choose **Components**, **Page templates**, **Theme presets** or **UX playbooks**.
+2. Choose **Components**, **Page templates**, **Theme presets**, **UX playbooks** or **Open-source**.
 3. Search in plain language, for example `premium e-commerce storefront`, `trading bot risk dashboard`, `crypto wallet transfer`, `SaaS analytics`, `agency website` or `software project dashboard`.
 4. Inspect the template at phone, tablet and desktop widths. Switch light/dark mode and inspect the HTML/CSS tabs.
 5. Export a starter ZIP or copy the code into the target project. Apply a matching theme preset and run the accessibility checker before connecting application logic.

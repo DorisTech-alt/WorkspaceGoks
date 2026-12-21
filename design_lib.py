@@ -86,6 +86,11 @@ def tokens_css(tokens: dict = None) -> str:
     shared = "".join(f"  --gk-text-{k}: {v}rem;\n" for k, v in t["type"]["scale"].items())
     shared += "".join(f"  --gk-space-{k}: {v / 16:g}rem;\n" for k, v in t["space"].items())
     shared += "".join(f"  --gk-radius-{k}: {v}px;\n" for k, v in t["radius"].items())
+    shared += "".join(f"  --gk-weight-{k}: {v};\\n" for k, v in t["type"].get("weight", {}).items())
+    shared += "".join(f"  --gk-leading-{k}: {v};\\n" for k, v in t["type"].get("leading", {}).items())
+    shared += "".join(f"  --gk-tracking-{k}: {v}em;\\n" for k, v in t["type"].get("tracking", {}).items())
+    shared += "".join(f"  --gk-shadow-{k}: {v};\\n" for k, v in t.get("shadow", {}).items())
+    shared += "".join(f"  --gk-breakpoint-{k}: {v};\\n" for k, v in t.get("layout", {}).get("breakpoints", {}).items())
     shared += "".join(f"  --gk-motion-{k}: {v};\n" for k, v in t["motion"].items())
     shared += f"  --gk-font-sans: {t['type']['fontSans']};\n  --gk-font-mono: {t['type']['fontMono']};\n"
     return (f"/* Goks design tokens {t['version']} */\n:root {{\n{shared}{_color_vars(t['color']['light'])}}}\n"
