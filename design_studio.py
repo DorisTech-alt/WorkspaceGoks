@@ -1,0 +1,349 @@
+"""Visual design studio: licensed image discovery, local assets, editable design docs and code export."""
+from __future__ import annotations
+
+import base64
+import hashlib
+import html
+import io
+import json
+import mimetypes
+import os
+import re
+import time
+import uuid
+import zipfile
+from pathlib import Path
+from urllib.parse import urlparse
+
+import httpx
+from paths import DATA
+
+ROOT = DATA / "design_studio"
+DOCS = ROOT / "documents"
+MANIFEST = ROOT / "assets.json"
+MAX_ASSET_BYTES = 15 * 1024 * 1024
+ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
+ALLOWED_STYLE_KEYS = {
+    "color", "backgroundColor", "fontSize", "fontWeight", "textAlign", "padding",
+    "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
+    "borderRadius", "width", "maxWidth", "objectFit", "display", "gap",
+    "gridTemplateColumns", "minHeight", "letterSpacing", "lineHeight",
+}
+IMAGE_SIGNATURES = {
+    "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
+    "image/png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
+    "image/webp": lambda b: len(b) > 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP",
+    "image/gif": lambda b: b.startswith((b"GIF87a", b"GIF89a")),
+    "image/avif": lambda b: len(b) > 12 and b[4:12] in (b"ftypavif", b"ftypavis"),
+}
+
+
+def _ensure() -> None:
+    DOCS.mkdir(parents=True, exist_ok=True)
+    (ROOT / "cache").mkdir(parents=True, exist_ok=True)
+
+
+def _clean_query(value: str) -> str:
+    query = " ".join((value or "").split()).strip()
+    if not query or len(query) > 160:
+        raise ValueError("Enter an image search phrase between 1 and 160 characters.")
+    return query
+
+
+def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
+    """Search openly licensed commercial-use imagery or Unsplash through its official API."""
+    query = _clean_query(query)
+    provider = (provider or "openverse").lower()
+    page = max(1, min(int(page or 1), 10))
+    try:
+        with httpx.Client(timeout=15, follow_redirects=True, headers={"User-Agent": "WorkspaceGoks-DesignStudio/1.0"}) as client:
+            if provider == "unsplash":
+                key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+                if not key:
+                    return {
+                        "provider": "unsplash", "query": query, "results": [],
+                        "configured": False,
+                        "message": "Unsplash is not connected yet. Set UNSPLASH_ACCESS_KEY in the app environment, restart Goks, and search again. Openverse and local uploads work without this key.",
+                    }
+                response = client.get(
+                    "https://api.unsplash.com/search/photos",
+                    headers={"Authorization": f"Client-ID {key}"},
+                    params={"query": query, "page": page, "per_page": 18, "content_filter": "high"},
+                )
+                response.raise_for_status()
+                payload = response.json()
+                results = []
+                for photo in payload.get("results", []):
+                    user = photo.get("user") or {}
+                    links = photo.get("links") or {}
+                    urls = photo.get("urls") or {}
+                    image_url = urls.get("regular") or urls.get("small")
+                    if not image_url or urlparse(image_url).scheme != "https":
+                        continue
+                    username = user.get("username") or ""
+                    profile = (user.get("links") or {}).get("html") or "https://unsplash.com"
+                    if username:
+                        profile = f"https://unsplash.com/@{username}"
+                    joiner = "&" if "?" in profile else "?"
+                    profile += joiner + "utm_source=workspacegoks&utm_medium=referral"
+                    landing = links.get("html") or "https://unsplash.com"
+                    joiner = "&" if "?" in landing else "?"
+                    landing += joiner + "utm_source=workspacegoks&utm_medium=referral"
+                    results.append({
+                        "id": str(photo.get("id", "")), "provider": "unsplash",
+                        "title": photo.get("alt_description") or photo.get("description") or "Unsplash photograph",
+                        "creator": user.get("name") or "Unsplash photographer",
+                        "creator_url": profile, "source_url": landing,
+                        "src": image_url, "thumbnail": urls.get("small") or image_url,
+                        "width": photo.get("width"), "height": photo.get("height"),
+                        "license": "Unsplash License", "license_url": "https://unsplash.com/license",
+                        "attribution": "Photo by " + (user.get("name") or "the photographer") + " on Unsplash",
+                        "download_location": links.get("download_location"),
+                        "hotlink_required": True,
+                    })
+                return {"provider": provider, "query": query, "results": results, "configured": True, "total": payload.get("total", len(results))}
+            if provider != "openverse":
+                raise ValueError("Choose Openverse or Unsplash as the image source.")
+            response = client.get(
+                "https://api.openverse.org/v1/images/",
+                params={
+                    "q": query, "page": page, "page_size": 18,
+                    "mature": "false", "license_type": "commercial",
+                    "license": ",".join(sorted(ALLOWED_LICENSES)),
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+            results = []
+            for photo in payload.get("results", []):
+                license_code = (photo.get("license") or "").lower()
+                image_url = photo.get("url") or ""
+                thumb = photo.get("thumbnail") or image_url
+                if license_code not in ALLOWED_LICENSES or urlparse(image_url).scheme != "https":
+                    continue
+                if urlparse(thumb).scheme != "https":
+                    thumb = image_url
+                results.append({
+                    "id": str(photo.get("id", "")), "provider": "openverse",
+                    "title": photo.get("title") or "Untitled image",
+                    "creator": photo.get("creator") or "Creator not identified",
+                    "creator_url": photo.get("creator_url") or "",
+                    "source_url": photo.get("foreign_landing_url") or photo.get("detail_url") or "",
+                    "src": image_url, "thumbnail": thumb,
+                    "width": photo.get("width"), "height": photo.get("height"),
+                    "license": license_code.upper() + ((" " + str(photo.get("license_version"))) if photo.get("license_version") else ""),
+                    "license_url": photo.get("license_url") or "",
+                    "attribution": photo.get("attribution") or "",
+                    "hotlink_required": False,
+                })
+            return {"provider": provider, "query": query, "results": results, "configured": True,
+                    "total": payload.get("result_count", len(results)), "page": page}
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        if provider == "unsplash" and code in (401, 403):
+            message = "Unsplash rejected the configured API key. Check UNSPLASH_ACCESS_KEY and the app's API status."
+        elif code == 429:
+            message = "The image provider rate limit has been reached. Wait before searching again."
+        else:
+            message = f"The image provider returned HTTP {code}."
+        return {"provider": provider, "query": query, "results": [], "configured": provider != "unsplash" or bool(os.getenv("UNSPLASH_ACCESS_KEY")), "message": message}
+    except (httpx.HTTPError, ValueError) as exc:
+        if isinstance(exc, ValueError):
+            raise
+        return {"provider": provider, "query": query, "results": [], "message": "Image search is temporarily unavailable. Check the network and try again."}
+
+
+def trigger_unsplash_insert(photo_id: str) -> dict:
+    key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+    photo_id = (photo_id or "").strip()
+    if not key:
+        raise ValueError("Unsplash is not connected. Configure UNSPLASH_ACCESS_KEY first.")
+    if not re.fullmatch(r"[A-Za-z0-9_-]{3,80}", photo_id):
+        raise ValueError("Invalid Unsplash photo identifier.")
+    with httpx.Client(timeout=12, follow_redirects=True) as client:
+        response = client.get(
+            f"https://api.unsplash.com/photos/{photo_id}/download",
+            headers={"Authorization": f"Client-ID {key}"},
+        )
+        response.raise_for_status()
+        data = response.json()
+    return {"ok": True, "photo_id": photo_id, "download_event": True, "url": data.get("url")}
+
+
+def _manifest() -> list[dict]:
+    _ensure()
+    try:
+        data = json.loads(MANIFEST.read_text("utf-8"))
+        return data if isinstance(data, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def list_local_assets() -> list[dict]:
+    return [x for x in _manifest() if (Path(x.get("path", "")).is_file())]
+
+
+def upload_asset(filename: str, mime_type: str, encoded: str, alt: str = "") -> dict:
+    """Save a user-provided raster image into the active workspace."""
+    filename = Path(filename or "image").name[:140]
+    mime_type = (mime_type or "").split(";", 1)[0].strip().lower()
+    if mime_type not in IMAGE_SIGNATURES:
+        raise ValueError("Upload a JPEG, PNG, WebP, GIF or AVIF image. SVG and executable formats are not accepted.")
+    if not isinstance(encoded, str) or len(encoded) > (MAX_ASSET_BYTES * 4 // 3) + 16:
+        raise ValueError("Image is larger than the 15 MB upload limit.")
+    try:
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("The uploaded image data is invalid.")
+    if not data or len(data) > MAX_ASSET_BYTES:
+        raise ValueError("Image is empty or larger than the 15 MB upload limit.")
+    if not IMAGE_SIGNATURES[mime_type](data):
+        raise ValueError("The file contents do not match the declared image type.")
+    ext = mimetypes.guess_extension(mime_type) or ".img"
+    if ext == ".jpe":
+        ext = ".jpg"
+    digest = hashlib.sha256(data).hexdigest()
+    filename = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(filename).stem).strip("-.")[:55] or "image"
+    target_dir = Path(os.getenv("WORKSPACE", str(Path.home() / "Documents" / "Workbench"))).expanduser() / "design-assets"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{filename}-{digest[:10]}{ext}"
+    target.write_bytes(data)
+    asset = {
+        "id": digest[:20], "name": filename, "filename": target.name, "path": str(target),
+        "src": "/files/design-assets/" + target.name, "mime_type": mime_type,
+        "size": len(data), "alt": " ".join((alt or filename).split())[:240],
+        "provider": "local upload", "license": "User-provided", "created_at": int(time.time()),
+    }
+    rows = [x for x in _manifest() if x.get("id") != asset["id"]]
+    rows.insert(0, asset)
+    MANIFEST.write_text(json.dumps(rows[:500], indent=2), "utf-8")
+    return asset
+
+
+def _safe_document(data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError("Design document must be an object.")
+    title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
+    nodes = data.get("nodes") if isinstance(data.get("nodes"), list) else []
+    if len(nodes) > 100:
+        raise ValueError("A design can contain at most 100 elements.")
+    clean_nodes = []
+    for item in nodes:
+        if not isinstance(item, dict):
+            continue
+        kind = item.get("type")
+        if kind not in {"section", "heading", "paragraph", "button", "image", "product"}:
+            continue
+        styles = item.get("styles") if isinstance(item.get("styles"), dict) else {}
+        safe_styles = {}
+        for key, value in styles.items():
+            if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
+                continue
+            value = str(value).strip()[:80]
+            if re.search(r"[;{}]|url\s*\(|expression|javascript", value, re.I):
+                continue
+            safe_styles[key] = value
+        node = {
+            "id": str(item.get("id") or uuid.uuid4().hex)[:64],
+            "type": kind, "text": str(item.get("text") or "")[:1200],
+            "src": str(item.get("src") or "")[:3000], "alt": str(item.get("alt") or "")[:240],
+            "styles": safe_styles, "attribution": str(item.get("attribution") or "")[:800],
+            "source_url": str(item.get("source_url") or "")[:1200],
+            "creator_url": str(item.get("creator_url") or "")[:1200],
+            "provider": str(item.get("provider") or "")[:40],
+        }
+        if node["src"] and not (node["src"].startswith("https://") or node["src"].startswith("/files/design-assets/")):
+            node["src"] = ""
+        clean_nodes.append(node)
+    doc_id = str(data.get("id") or uuid.uuid4().hex)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id):
+        doc_id = uuid.uuid4().hex
+    return {"id": doc_id, "title": title, "updated_at": int(time.time()),
+            "theme": data.get("theme") if data.get("theme") in ("light", "dark") else "light",
+            "nodes": clean_nodes}
+
+
+def save_document(data: dict) -> dict:
+    _ensure()
+    doc = _safe_document(data)
+    (DOCS / f"{doc['id']}.json").write_text(json.dumps(doc, indent=2), "utf-8")
+    return doc
+
+
+def list_documents() -> list[dict]:
+    _ensure()
+    items = []
+    for path in sorted(DOCS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:50]:
+        try:
+            doc = json.loads(path.read_text("utf-8"))
+            items.append({"id": doc.get("id"), "title": doc.get("title"), "updated_at": doc.get("updated_at"), "elements": len(doc.get("nodes", []))})
+        except (OSError, ValueError):
+            continue
+    return items
+
+
+def get_document(doc_id: str) -> dict | None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id or ""):
+        return None
+    try:
+        return _safe_document(json.loads((DOCS / f"{doc_id}.json").read_text("utf-8")))
+    except (OSError, ValueError):
+        return None
+
+
+def _css(styles: dict) -> str:
+    return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
+
+
+def render_document(doc: dict) -> tuple[str, str]:
+    """Render an editable document as accessible HTML plus a small reusable stylesheet."""
+    doc = _safe_document(doc)
+    chunks = []
+    for node in doc["nodes"]:
+        kind = node["type"]
+        styles = _css(node["styles"])
+        style_attr = f' style="{html.escape(styles, quote=True)}"' if styles else ""
+        if kind == "heading":
+            chunks.append(f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>')
+        elif kind == "paragraph":
+            chunks.append(f'<p class="studio-copy"{style_attr}>{html.escape(node["text"])}</p>')
+        elif kind == "button":
+            chunks.append(f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>')
+        elif kind == "image" and node["src"]:
+            chunks.append(f'<figure class="studio-image"><img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+                          + (f'<figcaption>{html.escape(node["attribution"])}</figcaption>' if node["attribution"] else "") + '</figure>')
+        elif kind == "product":
+            chunks.append(f'<article class="studio-product"><div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
+        elif kind == "section":
+            chunks.append(f'<section class="studio-section"{style_attr}>{html.escape(node["text"] or "Section content")}</section>')
+    title = html.escape(doc["title"])
+    markup = "\n".join(chunks)
+    page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><main class="studio-page">\n{markup}\n</main></body></html>'
+    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product-image{display:grid;place-items:center;min-height:180px;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    return page, css
+
+
+def export_document(data: dict) -> bytes:
+    doc = _safe_document(data)
+    page, css = render_document(doc)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("index.html", page)
+        archive.writestr("styles.css", css)
+        archive.writestr("design.json", json.dumps(doc, indent=2))
+        credits = []
+        local_names = set()
+        for node in doc["nodes"]:
+            if node["provider"] == "unsplash":
+                credits.append(f"- {node['attribution']} — {node['source_url']} (hotlinked; do not replace with a local copy when using the Unsplash API).")
+            elif node["attribution"]:
+                credits.append(f"- {node['attribution']} — {node['source_url']} — {node['provider']}.")
+            if node["src"].startswith("/files/design-assets/"):
+                local_names.add(Path(node["src"]).name)
+        archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
+        for name in local_names:
+            local = Path(os.getenv("WORKSPACE", str(Path.home() / "Documents" / "Workbench"))).expanduser() / "design-assets" / name
+            if local.is_file():
+                archive.write(local, "assets/" + name)
+        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html and styles.css in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md.\n")
+    return buf.getvalue()
