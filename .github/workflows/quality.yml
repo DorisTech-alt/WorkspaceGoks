@@ -49,7 +49,7 @@ jobs:
 
       - name: Run responsive browser and preview checks
         env:
-          UI_ARTIFACT_DIR: \${{ runner.temp }}/ui-artifacts
+          UI_ARTIFACT_DIR: ${{ runner.temp }}/ui-artifacts
         run: python .github/scripts/ui_layout_smoke.py
 
       - name: Upload UI screenshots
@@ -57,5 +57,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: workbench-ui-quality-screenshots
-          path: \${{ runner.temp }}/ui-artifacts/
+          path: ${{ runner.temp }}/ui-artifacts/
           if-no-files-found: ignore
