@@ -339,5 +339,74 @@ class DesignStudioProviderTests(unittest.TestCase):
                 design_studio.trigger_unsplash_insert("https://example.com/photos/photo123/download")
 
 
+    def test_approved_page_template_nodes_render_and_export_with_library_styles(self):
+        template = {
+            "name": "commerce-storefront", "title": "Approved commerce page",
+            "status": "approved", "themePreset": "commerce-atelier",
+            "html": '<main class="page shop"><h1>Imported approved storefront</h1></main>',
+            "css": ".shop{display:grid;grid-template-columns:1fr 1fr}",
+        }
+        with patch.object(design_studio.design_lib, "get_template", return_value=template), \\
+             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{--test-token:1}"), \\
+             patch.object(design_studio.design_lib, "preset_css", return_value=".preset{}"), \\
+             patch.object(design_studio.design_lib, "BASE_CSS", ".base{}"):
+            saved = design_studio.save_document({
+                "id": "approved-template-001", "title": "Imported page",
+                "nodes": [{"id": "template-node-01", "type": "template",
+                           "template_id": "commerce-storefront"}],
+            })
+            self.assertEqual(saved["nodes"][0]["template_title"], "Approved commerce page")
+            page, css = design_studio.render_document(saved)
+            self.assertIn("Imported approved storefront", page)
+            self.assertIn(".shop{display:grid;grid-template-columns:1fr 1fr}", css)
+            self.assertIn(":root{--test-token:1}", css)
+
+            archive = design_studio.export_react_document(saved)
+            with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+                app = zipped.read("src/App.jsx").decode()
+                styles = zipped.read("src/styles.css").decode()
+            self.assertIn("dangerouslySetInnerHTML", app)
+            self.assertIn("Imported approved storefront", app)
+            self.assertIn(".shop{display:grid;grid-template-columns:1fr 1fr}", styles)
+
+    def test_approved_library_component_nodes_are_validated_rendered_and_exported(self):
+        component = {
+            "name": "product-card", "title": "Approved product card",
+            "status": "approved",
+            "html": '<article class="gk-product"><h3>Library product</h3></article>',
+            "css": ".gk-product{border-radius:12px}",
+        }
+        with patch.object(design_studio.design_lib, "get_component", return_value=component), \\
+             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{}"), \\
+             patch.object(design_studio.design_lib, "BASE_CSS", ".base{}"):
+            saved = design_studio.save_document({
+                "id": "approved-component-001", "title": "Component import",
+                "nodes": [{"id": "library-node-001", "type": "library_component",
+                           "library_component_id": "product-card"}],
+            })
+            self.assertEqual(saved["nodes"][0]["library_component_id"], "product-card")
+            self.assertEqual(saved["nodes"][0]["library_component_title"], "Approved product card")
+            page, css = design_studio.render_document(saved)
+            self.assertIn("Library product", page)
+            self.assertIn(".gk-product{border-radius:12px}", css)
+            archive = design_studio.export_react_document(saved)
+            with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+                self.assertIn("Library product", zipped.read("src/App.jsx").decode())
+                self.assertIn(".gk-product{border-radius:12px}", zipped.read("src/styles.css").decode())
+
+    def test_unapproved_or_missing_library_entries_are_not_persisted(self):
+        with patch.object(design_studio.design_lib, "get_template", return_value=None), \\
+             patch.object(design_studio.design_lib, "get_component", return_value=None):
+            safe = design_studio._safe_document({
+                "id": "rejected-library-001", "title": "Rejected library entries",
+                "nodes": [
+                    {"id": "unapproved-template", "type": "template", "template_id": "unknown-page"},
+                    {"id": "unapproved-component", "type": "library_component",
+                     "library_component_id": "unknown-component"},
+                ],
+            })
+        self.assertEqual(safe["nodes"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
