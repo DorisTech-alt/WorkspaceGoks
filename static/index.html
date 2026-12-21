@@ -1089,6 +1089,63 @@ function showLib(name){
   return renderComponent(name);
 }
 
+async function renderImageLibrary(){
+  const d=$('#lib-detail'); d.innerHTML='';
+  const head=el('div','lib-h');
+  head.append(el('h2','','Image library'),el('span','chip','Real photography'));
+  d.append(head);
+  d.append(el('p','muted','Search real product, fashion, food and lifestyle photographs. Openverse filters for commercial-use licences. Unsplash is available when the official API key is configured. Workspace uploads can be inserted too.'));
+  const controls=el('div','template-actions');
+  const provider=el('select');
+  provider.setAttribute('aria-label','Image provider');
+  [['openverse','Openverse · commercial-use licences'],['unsplash','Unsplash · API key required']].forEach(([value,label])=>{
+    const option=el('option'); option.value=value; option.textContent=label; provider.append(option);
+  });
+  const search=el('button','mini','Search images'); search.type='button';
+  const local=el('button','mini','Refresh workspace uploads'); local.type='button';
+  controls.append(provider,search,local); d.append(controls);
+  const message=el('p','muted','Enter a search phrase in the library search field above, then select Search images.');
+  d.append(message);
+  const grid=el('div'); grid.className='image-lib-grid'; d.append(grid);
+  const showAsset=(asset)=>{
+    if(!asset || !asset.src)return;
+    const card=el('article','image-lib-card');
+    const image=el('img'); image.loading='lazy'; image.src=asset.thumbnail||asset.src; image.alt=asset.title||asset.alt||'Image search result';
+    const info=el('div','image-lib-info');
+    info.append(el('strong','',asset.title||asset.name||'Untitled image'),
+      el('span','',(asset.creator||'Creator not identified')+' · '+(asset.provider||'local upload')),
+      el('span','',asset.license||'User-provided image'));
+    const links=el('div','image-lib-links');
+    [[asset.creator_url,'Photographer'],[asset.source_url,'Source'],[asset.license_url,'Licence']].forEach(([url,label])=>{
+      if(url){const a=el('a','',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
+    });
+    const use=el('button','mini','Use in Visual Studio'); use.type='button';
+    use.onclick=()=>document.dispatchEvent(new CustomEvent('goks-insert-image',{detail:asset}));
+    card.append(image,info,links,use); grid.append(card);
+  };
+  search.onclick=async()=>{
+    const query=$('#lib-search').value.trim();
+    if(!query){message.textContent='Enter a search phrase above first, for example "minimal skincare bottle" or "leather handbag studio photography".';return;}
+    grid.innerHTML=''; message.textContent='Searching '+provider.value+'…'; search.disabled=true;
+    try{
+      const result=await J('/api/design/assets/search?q='+encodeURIComponent(query)+'&provider='+encodeURIComponent(provider.value));
+      (result.results||[]).forEach(showAsset);
+      message.textContent=result.message||((result.total??(result.results||[]).length)+' results. Review creator, source and licence details before publication.');
+      if(!(result.results||[]).length)grid.append(el('p','muted','No images found. Try a different search or use a local upload.'));
+    }catch(error){message.textContent=error.message;}
+    finally{search.disabled=false;}
+  };
+  local.onclick=async()=>{
+    grid.innerHTML=''; message.textContent='Loading workspace uploads…';
+    try{
+      const assets=await J('/api/design/assets/local');
+      (assets||[]).forEach(asset=>showAsset({...asset,thumbnail:asset.src,creator:'Workspace upload',license:'User-provided',provider:'local upload'}));
+      message.textContent=assets.length?assets.length+' local image(s).':'No workspace images have been uploaded yet. Open Visual Studio to upload an image.';
+      if(!assets.length)grid.append(el('p','muted','No workspace images have been uploaded yet.'));
+    }catch(error){message.textContent=error.message;}
+  };
+}
+ 
 async function renderTemplate(name){
   if(!name){const d=$('#lib-detail');d.innerHTML='';d.append(el('p','muted','No templates are installed yet.'));return;}
   const c=await J('/api/design/templates/'+encodeURIComponent(name)),d=$('#lib-detail');d.innerHTML='';
