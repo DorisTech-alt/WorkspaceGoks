@@ -316,7 +316,7 @@ class DesignStudioProviderTests(unittest.TestCase):
             self.assertIn("<SectionBlock", app)
             self.assertIn("<ProductCard", app)
             self.assertIn('src={"/assets/shoe.png"}', app)
-            self.assertIn("<SectionBlock", zipped.read("src/components/DesignBlocks.jsx").decode())
+            self.assertIn("export function SectionBlock", zipped.read("src/components/DesignBlocks.jsx").decode())
             self.assertEqual(zipped.read("public/assets/shoe.png"), PIXEL_PNG)
 
     def test_layer_document_rejects_duplicate_ids_and_non_section_parent(self):
