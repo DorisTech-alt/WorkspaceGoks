@@ -9,6 +9,7 @@ AppPublisher=Goks Tech
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
+InfoBeforeFile=installer\INSTALLATION-ACCESS.txt
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=installer
 OutputBaseFilename=WorkbenchSetup
