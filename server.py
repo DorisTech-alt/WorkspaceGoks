@@ -1039,6 +1039,15 @@ async def remote_pair(request: Request):
         return JSONResponse({"error": str(exc)}, status_code=403)
 
 
+@app.post("/api/remote/unpair")
+async def remote_unpair(request: Request):
+    token = request.cookies.get("goks_session") or request.headers.get("x-goks-session")
+    try:
+        return remote_access.unpair(token)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=403)
+
+
 @app.get("/api/status")
 async def status():
     vm = psutil.virtual_memory()
