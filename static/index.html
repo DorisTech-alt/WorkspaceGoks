@@ -258,6 +258,53 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   .lib-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
   #lib-list{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
 }
+
+/* Friendly, hardware-aware model picker. */
+.model-recommendations{margin:18px 0 22px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.model-recommendations-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.model-recommendations-head h3{margin:0 0 5px}
+.model-recommendations-head .sub{margin:0 0 12px;max-width:680px}
+.model-preset-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:12px}
+.model-preset-card{display:flex;flex-direction:column;gap:9px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.model-preset-top,.model-preset-meta,.model-preset-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.model-preset-category,.model-preset-chip{font-size:.68rem;text-transform:capitalize;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px 8px}
+.model-preset-fit{font-size:.67rem;font-weight:700;border-radius:999px;padding:4px 8px}
+.model-preset-fit.good{color:#176b45;background:#e6f4ec}
+.model-preset-fit.installed{color:#185d85;background:#e8f2fa}
+.model-preset-fit.caution{color:#895b12;background:#fff4dc}
+.model-preset-title{font-size:.95rem;margin:0;color:var(--ink)}
+.model-preset-summary{font-size:.76rem;line-height:1.45;color:var(--muted);margin:0;min-height:44px}
+.model-preset-meta{font-size:.69rem;color:var(--muted);flex-wrap:wrap}
+.model-preset-capabilities{display:flex;flex-wrap:wrap;gap:5px}
+.model-preset-chip{text-transform:none;padding:3px 7px}
+.model-preset-guidance{font-size:.7rem;line-height:1.4;color:var(--muted);margin:0;min-height:38px}
+.model-preset-actions button{width:100%;justify-content:center}
+.model-preset-progress{font-size:.7rem;color:var(--muted);min-height:16px}
+.model-preset-link{font-size:.68rem;color:var(--accent);text-decoration:underline;align-self:flex-start}
+.model-catalogue-note{font-size:.69rem;line-height:1.45;color:var(--muted);margin:12px 0 0}
+.model-advanced{margin:16px 0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.model-advanced>summary{font-weight:650;font-size:.82rem;cursor:pointer}
+.model-advanced>.sub{margin-top:10px}
+@media(max-width:640px){
+ .model-recommendations{padding:11px}
+ .model-recommendations-head{flex-direction:column}
+ .model-preset-grid{grid-template-columns:minmax(0,1fr)}
+ .model-preset-summary,.model-preset-guidance{min-height:0}
+}
+
+
+.remote-access-panel{margin:22px 0 4px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.remote-access-panel h3{margin:0 0 6px;font-size:.94rem}
+.remote-access-panel .sub{margin:0 0 12px;font-size:.75rem;color:var(--muted)}
+.remote-access-actions{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.remote-access-status{padding:12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:.8rem;line-height:1.5}
+.remote-access-status p{margin:5px 0}
+.remote-access-address{font-family:var(--mono);font-size:.8rem;padding:5px 0;overflow-wrap:anywhere}
+.remote-access-code-label{margin-top:10px!important;color:var(--muted)}
+.remote-access-code{display:inline-block;padding:8px 14px;border:1px dashed var(--accent);border-radius:8px;font-size:1.5rem;font-weight:800;letter-spacing:.25em;font-variant-numeric:tabular-nums}
+.remote-access-countdown{font-size:.72rem;color:var(--muted);margin-top:8px!important}
+.remote-access-footnote{font-size:.7rem;color:var(--muted);line-height:1.45;margin:10px 0 0}
+
 </style>
   <link rel="stylesheet" href="/static/design-studio.css">
   <link rel="stylesheet" href="/static/subagents.css">
@@ -589,24 +636,57 @@ Has the contract been approved?"></textarea>
     <div class="list" id="mcp-status"></div>
     <label class="f"><span>mcp.json</span><textarea id="mcp-text" class="mono" spellcheck="false"></textarea></label>
     <div class="actions"><button class="mini" id="mcp-save" type="button">Save connections</button><button class="mini" id="mcp-ex" type="button">Insert examples</button><span class="saved" id="mcp-ok"></span></div>
+    <section class="remote-access-panel" aria-labelledby="remote-access-title">
+      <div class="remote-access-head">
+        <div><h3 id="remote-access-title">Connect your phone to this laptop</h3>
+          <p class="sub">Pair the Android companion on the same private Wi-Fi network. Workbench stays local-only until you enable this.</p>
+        </div>
+      </div>
+      <div class="remote-access-actions">
+        <button class="mini primary" id="remote-enable" type="button">Enable phone pairing</button>
+        <button class="mini" id="remote-disable" type="button" disabled>Disable laptop access</button>
+      </div>
+      <div id="remote-access-status" class="remote-access-status" role="status" aria-live="polite">
+        Laptop access is currently off. Your workspace and local models are not shared over the network.
+      </div>
+      <p class="remote-access-footnote">One phone can be paired at a time. The pairing code expires after 15 minutes; disabling access revokes the phone session. Keep this on a trusted private Wi-Fi network only. Windows Firewall may ask whether to allow Workbench on private networks.</p>
+    </section>
   </section>
 
   <section class="pane" id="pane-models">
     <h3>Local model store</h3>
     <p class="sub">Find GGUF models on Hugging Face, download them with pause/resume, then install them into Ollama. Downloads are saved on this PC.</p>
     <div class="item" id="store-hardware"><div class="ds">Checking available RAM and disk…</div></div>
-    <div class="split"><label class="f"><span>Model category</span><select id="store-category"><option value="all">All categories</option><option value="coding">Coding</option><option value="reasoning">Reasoning</option><option value="vision">Vision</option><option value="uncensored">Uncensored</option><option value="general">General chat</option><option value="embedding">Embedding</option></select></label><label class="f"><span>Search Hugging Face models</span><input id="store-query" placeholder="e.g. Qwen coder 1.5B"></label><div class="actions" style="align-self:end;margin-bottom:14px"><button class="mini" id="store-search" type="button">Search models</button></div></div>
-    <div class="list" id="store-results"><div class="item"><div class="ds">Search for a model to see available GGUF repositories.</div></div></div>
+    <section class="model-recommendations" aria-labelledby="model-recommendations-title">
+      <div class="model-recommendations-head">
+        <div><h3 id="model-recommendations-title">Recommended for this laptop</h3>
+          <p class="sub">Choose what you want the model to do. Workbench checks current free memory and disk space, then downloads it for you.</p>
+        </div>
+        <button class="mini" id="store-refresh-recommended" type="button">Refresh</button>
+      </div>
+      <div class="model-preset-grid" id="store-recommended" aria-live="polite">
+        <div class="item"><div class="ds">Checking recommended models…</div></div>
+      </div>
+      <p class="model-catalogue-note" id="store-recommended-note"></p>
+    </section>
+    <details class="model-advanced">
+      <summary>Browse the full Hugging Face GGUF catalogue</summary>
+      <p class="sub">For advanced users who need a custom model or quantization. The recommended models above require no manual model names.</p>
+      <div class="split"><label class="f"><span>Model category</span><select id="store-category"><option value="all">All categories</option><option value="coding">Coding</option><option value="reasoning">Reasoning</option><option value="vision">Vision</option><option value="uncensored">Uncensored</option><option value="general">General chat</option><option value="embedding">Embedding</option></select></label><label class="f"><span>Search Hugging Face models</span><input id="store-query" placeholder="Search by model or task"></label><div class="actions" style="align-self:end;margin-bottom:14px"><button class="mini" id="store-search" type="button">Search models</button></div></div>
+      <div class="list" id="store-results"><div class="item"><div class="ds">Search for a GGUF model to see available files.</div></div></div>
+    </details>
     <h3 style="margin-top:22px">Installed in Ollama</h3>
     <div class="list" id="store-installed"><div class="item"><div class="ds">Loading installed models…</div></div></div>
     <h3 style="margin-top:22px">Download queue</h3>
     <p class="sub">Downloads run in a small concurrent queue. Interrupted downloads are recovered after restart; paused downloads retain partial data when the server supports byte ranges.</p>
     <div class="list" id="store-downloads"><div class="item"><div class="ds">No downloads yet.</div></div></div>
-    <h3 style="margin-top:26px">Download by Ollama name</h3>
-    <p class="sub">For models supported directly by Ollama, such as qwen2.5:1.5b.</p>
-    <label class="f"><span>Ollama model name</span><input id="pull-name" placeholder="qwen2.5:1.5b"></label>
-    <div class="actions"><button class="mini" id="pull-go" type="button">Pull from Ollama</button></div>
-    <div class="out" id="pull-out"></div>
+    <details class="model-advanced">
+      <summary>Advanced: pull a model by its Ollama tag</summary>
+      <p class="sub">Use this only when you already know the exact Ollama model tag. Most users should use the recommended model cards above.</p>
+      <label class="f"><span>Ollama model tag</span><input id="pull-name" placeholder="Advanced users only"></label>
+      <div class="actions"><button class="mini" id="pull-go" type="button">Pull custom model</button></div>
+      <div class="out" id="pull-out"></div>
+    </details>
     <h3 style="margin-top:26px">Import your own model</h3>
     <p class="sub">For a GGUF file on this laptop, such as your own fine-tune.</p>
     <div class="split">
@@ -1016,7 +1096,7 @@ function drawMcp(status){
     box.append(row);
   });
 }
-async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); }
+async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await refreshRemoteAccess(); }
 $('#mcp-save').onclick = async () => {
   const r = await post('/api/mcp', {config: $('#mcp-text').value}), j = await r.json();
   if (!r.ok) { flash('#mcp-ok', j.error); return; }
@@ -1024,9 +1104,98 @@ $('#mcp-save').onclick = async () => {
 };
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
 
+async function refreshRemoteAccess(){
+  const box=$('#remote-access-status');if(!box)return;
+  try{
+    const state=await J('/api/remote/status');
+    $('#remote-enable').disabled=false;
+    $('#remote-disable').disabled=!state.enabled;
+    box.innerHTML='';
+    if(!state.enabled){
+      box.append(el('strong','','Laptop access is off.'));
+      box.append(el('p','', 'The Android companion cannot connect until you enable pairing here.'));
+      return;
+    }
+    box.append(el('strong','',state.paired?'A phone is paired.':'Phone pairing is enabled.'));
+    (state.addresses||[]).forEach(ip=>{
+      const row=el('div','remote-access-address','http://'+ip+':'+state.port);
+      box.append(row);
+    });
+    if(state.pair_code){
+      box.append(el('p','remote-access-code-label','Enter this one-time code in the Android companion:'));
+      box.append(el('div','remote-access-code',state.pair_code));
+      box.append(el('p','remote-access-countdown','Code expires in about '+Math.ceil(state.pair_expires_in/60)+' minutes. Keep this window open while pairing.'));
+    }else if(state.paired){
+      box.append(el('p','remote-access-countdown','The companion is paired. Use the Disable button to revoke its session.'));
+    }else{
+      box.append(el('p','remote-access-countdown','Pairing code expired. Press Enable phone pairing to generate a new one.'));
+    }
+    if(!(state.addresses||[]).length)box.append(el('p','remote-access-countdown','No private Wi-Fi address was detected. Connect this laptop to Wi-Fi and refresh.'));
+  }catch(error){box.textContent='Could not read laptop access status: '+error.message;}
+}
+$('#remote-enable')?.addEventListener('click',async()=>{
+  const button=$('#remote-enable');button.disabled=true;
+  try{await post('/api/remote/enable',{});await refreshRemoteAccess();}
+  catch(error){$('#remote-access-status').textContent='Could not enable phone pairing: '+error.message;}
+  finally{button.disabled=false;}
+});
+$('#remote-disable')?.addEventListener('click',async()=>{
+  if(!confirm('Disable laptop access and revoke the paired phone?'))return;
+  const button=$('#remote-disable');button.disabled=true;
+  try{await post('/api/remote/disable',{});await refreshRemoteAccess();}
+  catch(error){$('#remote-access-status').textContent='Could not disable laptop access: '+error.message;}
+  finally{button.disabled=false;}
+});
+
+
 // Hugging Face model catalogue and resumable download manager.
-async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware()]); }
+async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware(),refreshRecommendations()]); }
 async function refreshHardware(){const box=$('#store-hardware');if(!box)return;try{const h=await J('/api/model-store/hardware');box.innerHTML='';box.append(el('div','nm','This PC · hardware availability'));box.append(el('div','ds',`RAM available ${fmtBytes(h.ram_available)} of ${fmtBytes(h.ram_total)} · Free disk ${fmtBytes(h.disk_free)} · Up to ${h.max_concurrent_downloads} simultaneous downloads`));}catch(e){box.textContent='Hardware information unavailable.';}}
+
+function chooseActiveModel(name){
+  if(![...modelSel.options].some(option=>option.value===name))return;
+  modelSel.value=name;localStorage.setItem('model',name);
+  $('#modelerr')?.remove();
+}
+async function refreshRecommendations(){
+  const box=$('#store-recommended'),note=$('#store-recommended-note');if(!box)return;
+  box.innerHTML='<div class="item"><div class="ds">Checking local hardware and model availability…</div></div>';
+  try{
+    const report=await J('/api/model-store/recommended');box.innerHTML='';
+    (report.models||[]).forEach(item=>{
+      const card=el('article','model-preset-card');
+      const top=el('div','model-preset-top');
+      top.append(el('span','model-preset-category',item.category));
+      const state=el('span','model-preset-fit '+(item.installed?'installed':item.recommended?'good':'caution'),
+        item.installed?'Installed':item.recommended?'Good fit':'Check resources');
+      top.append(state);card.append(top);
+      card.append(el('h4','model-preset-title',item.title));
+      card.append(el('p','model-preset-summary',item.summary));
+      const meta=el('div','model-preset-meta');
+      meta.append(el('span','',fmtBytes(item.size_bytes)+' download'));
+      meta.append(el('span','',item.context+' context'));card.append(meta);
+      const chips=el('div','model-preset-capabilities');
+      (item.capabilities||[]).forEach(tag=>chips.append(el('span','model-preset-chip',tag)));
+      card.append(chips);
+      card.append(el('p','model-preset-guidance',item.installed?'Ready to use in the chat model selector.':item.ram_guidance+'. '+item.disk_guidance+'.'));
+      const actions=el('div','model-preset-actions'),progress=el('div','model-preset-progress','');
+      const button=mini(item.installed?'Use this model':'Download model',async()=>{
+        if(item.installed){chooseActiveModel(item.id);progress.textContent='Selected for new chats.';return;}
+        if(!item.recommended&&!confirm(item.ram_guidance+'. '+item.disk_guidance+'. Download anyway?'))return;
+        button.disabled=true;button.textContent='Downloading…';
+        const done=await pullOllamaModel(item.id,progress,button);
+        if(done){refreshInstalledModels();refreshRecommendations();}
+      });
+      actions.append(button);card.append(actions,progress);
+      const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';
+      link.textContent='Model details and licence ↗';link.className='model-preset-link';card.append(link);
+      box.append(card);
+    });
+    if(note)note.textContent=report.note||'Hardware fit estimates are approximate.';
+  }catch(error){box.innerHTML='';box.append(el('div','item error','Could not load recommendations: '+error.message));}
+}
+$('#store-refresh-recommended').onclick=refreshRecommendations;
+
 async function refreshInstalledModels(){const box=$('#store-installed');if(!box)return;const j=await J('/api/models');box.innerHTML='';if(!j.models?.length){box.append(el('div','item',j.error||'No Ollama models installed yet.'));return;}j.models.forEach(name=>{const row=el('div','item');row.append(el('div','nm',name));box.append(row);});}
 function fmtBytes(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Unknown';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(n);while(v>=1024&&i<u.length-1){v/=1024;i++;}return v.toFixed(i?1:0)+' '+u[i];}
 function fmtTime(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Estimating…';n=Math.max(0,Math.round(n));return n<60?`${n}s`:n<3600?`${Math.floor(n/60)}m ${n%60}s`:`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;}
@@ -1035,25 +1204,41 @@ $('#store-search').onclick=searchStore;$('#store-query').onkeydown=e=>{if(e.key=
 async function chooseModelFile(repo){const box=$('#store-results');box.innerHTML='<div class="item"><div class="ds">Loading model details and GGUF files…</div></div>';const [dr,fr]=await Promise.all([fetch('/api/model-store/details?repo='+encodeURIComponent(repo)),fetch('/api/model-store/files?repo='+encodeURIComponent(repo))]);const d=await dr.json(),j=await fr.json();box.innerHTML='';if(!fr.ok){box.append(el('div','item error',j.error||'Could not list files'));return;}const info=el('div','item');info.append(el('div','nm',repo));info.append(el('div','ds',`Architecture: ${d.architecture||'Not declared'} · Context: ${d.context_length?Number(d.context_length).toLocaleString():'Not declared'} · License: ${d.license||'Check model card'}`));box.append(info);if(!j.files.length){box.append(el('div','item','No GGUF files found in this repository.'));return;}j.files.forEach(f=>{const row=el('div','item'),main=el('div','main');main.append(el('div','nm',f.path),el('div','ds',`${fmtBytes(f.size)} · Quantization ${f.quantization||'Unknown'}`));const assess=f.size?null:null;const detail=el('div','ds','Checking fit…');main.append(detail);fetch('/api/model-store/assess?size='+encodeURIComponent(f.size||0)).then(x=>x.json()).then(a=>{detail.textContent=`${a.recommendation} · Estimated RAM ${fmtBytes(a.estimated_ram)} · Estimated disk need ${fmtBytes(a.estimated_disk_needed)} · Free disk ${fmtBytes(a.disk_free)}`;});row.append(main,mini('Download',async()=>{const res=await post('/api/model-store/downloads',{repo,file:f.path,size:f.size,sha256:f.sha256});const out=await res.json();if(!res.ok){alert(out.error||'Could not start download');return;}refreshDownloads();}));box.append(row);});}
 async function refreshDownloads(){const box=$('#store-downloads');if(!box)return;const j=await J('/api/model-store/downloads');box.innerHTML='';if(!j.downloads.length){box.append(el('div','item','No downloads yet.'));return;}j.downloads.forEach(d=>{const row=el('div','item'),main=el('div','main');const title=el('div','nm',d.repo+' · '+d.file);const pct=d.expected_size?Math.min(100,Math.round(100*d.downloaded/d.expected_size)):0;const speed=d.speed_bps>0?`${fmtBytes(d.speed_bps)}/s · ETA ${fmtTime(d.eta_seconds)}`:'Speed/ETA available while downloading';const detail=el('div','ds',`${d.status} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.expected_size)} · ${speed}${d.error?' · '+d.error:''}`);main.append(title,detail);if(d.expected_size){const bar=el('div');bar.style.cssText='height:6px;background:#e3e9ea;margin-top:7px;border-radius:4px;overflow:hidden';const fill=el('i');fill.style.cssText=`display:block;height:100%;width:${pct}%;background:var(--accent)`;bar.append(fill);main.append(bar);}row.append(main);if(d.status==='downloading')row.append(mini('Pause',()=>downloadAction(d.id,'pause')));if(['paused','failed','queued'].includes(d.status))row.append(mini('Resume',()=>downloadAction(d.id,'resume')));if(d.status==='complete')row.append(mini('Install',()=>installDownloaded(d.id,d.name)));if(['queued','downloading','paused','failed'].includes(d.status))row.append(mini('Cancel',()=>downloadAction(d.id,'cancel'),'danger'));if(['complete','cancelled','failed'].includes(d.status))row.append(mini('Remove',()=>downloadAction(d.id,'delete')));box.append(row);});}
 async function downloadAction(id,action){const r=await fetch(`/api/model-store/downloads/${id}/${action}`,{method:'POST'}),j=await r.json();if(!r.ok)alert(j.error||'Action failed');refreshDownloads();}
-async function installDownloaded(id,file){const fallback=file.replace(/\.gguf$/i,'').replace(/[^\w.-]+/g,'-').slice(0,60);const name=prompt('Name this model in Ollama:',fallback);if(!name)return;const r=await post('/api/model-store/install',{id,name}),j=await r.json();if(!r.ok){alert(j.error||'Install failed');return;}alert('Installed '+j.name+' in Ollama.');loadModels();refreshInstalledModels();}
+async function installDownloaded(id,file){const name=file.replace(/\.gguf$/i,'').replace(/[^\w.-]+/g,'-').slice(0,60);const r=await post('/api/model-store/install',{id,name}),j=await r.json();if(!r.ok){alert(j.error||'Install failed');return;}alert('Installed '+j.name+' in Ollama.');loadModels();refreshInstalledModels();refreshRecommendations();}
 setInterval(()=>{if(dlg?.open&&$('#pane-models')?.classList.contains('on')){refreshDownloads();refreshHardware();}},1500);
 
-$('#pull-go').onclick = async () => {
-  const name = $('#pull-name').value.trim(), out = $('#pull-out'); if (!name) return;
-  out.textContent = 'Starting...';
-  const res = await post('/api/pull', {name}), reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
-  for (;;) {
-    const {value, done} = await reader.read(); if (done) break;
-    buf += dec.decode(value, {stream: true});
-    let i; while ((i = buf.indexOf('\n\n')) >= 0) {
-      const f = buf.slice(0, i); buf = buf.slice(i + 2); if (!f.startsWith('data: ')) continue;
-      const m = JSON.parse(f.slice(6));
-      if (m.error || m.type === 'error') { out.textContent = 'Failed: ' + (m.error || m.text); return; }
-      out.textContent = m.total ? `${m.status}: ${Math.round(100 * (m.completed || 0) / m.total)}%` : (m.status || '');
+async function pullOllamaModel(name,out,button=null){
+  try{
+    out.textContent='Connecting to Ollama…';
+    const res=await post('/api/pull',{name});
+    if(!res.ok)throw new Error((await res.text()).slice(0,500)||'Ollama could not start this download.');
+    const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+    for(;;){
+      const {value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n\n'))>=0){
+        const frame=buf.slice(0,i);buf=buf.slice(i+2);
+        if(!frame.startsWith('data: '))continue;
+        const m=JSON.parse(frame.slice(6));
+        if(m.error||m.type==='error')throw new Error(m.error||m.text||'Model download failed.');
+        if(m.total){
+          const pct=Math.min(100,Math.round(100*(m.completed||0)/m.total));
+          out.textContent=(m.status||'Downloading')+' · '+pct+'%';
+        }else if(m.status)out.textContent=m.status;
+      }
     }
-  }
-  out.textContent = 'Done. The model is in the Chat model list.'; loadModels();
+    out.textContent='Download complete. The model is ready in the chat model selector.';
+    await loadModels();return true;
+  }catch(error){out.textContent='Download failed: '+error.message;return false;}
+  finally{if(button){button.disabled=false;button.textContent='Download model';}}
+}
+$('#pull-go').onclick=async()=>{
+  const name=$('#pull-name').value.trim(),out=$('#pull-out');if(!name)return;
+  const button=$('#pull-go');button.disabled=true;button.textContent='Downloading…';
+  const done=await pullOllamaModel(name,out,button);
+  if(done){refreshInstalledModels();refreshRecommendations();}
 };
+
 $('#imp-go').onclick = async () => {
   const out = $('#imp-out'); out.textContent = 'Importing...';
   const r = await post('/api/models/import', {name: $('#imp-name').value, path: $('#imp-path').value, system: $('#imp-sys').value}), j = await r.json();
