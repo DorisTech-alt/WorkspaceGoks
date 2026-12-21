@@ -214,6 +214,37 @@ def check_template_layout(preview_page, name, html, width):
         )
 
 
+def check_studio_geometry(page, label):
+    result = page.evaluate("""() => {
+      const width = document.documentElement.clientWidth;
+      const docWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+      const rect = (selector) => {
+        const node = document.querySelector(selector);
+        if (!node || !node.getBoundingClientRect().width) return null;
+        const r = node.getBoundingClientRect();
+        return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};
+      };
+      const panels = ['.studio-head','.studio-side:not(.right)','.studio-workspace','.studio-side.right','.studio-code']
+        .map(selector => ({selector,box:rect(selector)})).filter(item => item.box);
+      const outside = panels.filter(item => item.box.left < -1 || item.box.right > width + 1);
+      const collisions = [];
+      const left=rect('.studio-side:not(.right)'), work=rect('.studio-workspace'), right=rect('.studio-side.right');
+      const overlap=(a,b)=>a && b && Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+      if (overlap(left,work) || overlap(left,right) || overlap(work,right)) collisions.push('Studio panels overlap.');
+      return {width,docWidth,panels,outside,collisions};
+    }""")
+    problems = []
+    if result["docWidth"] > result["width"] + 2:
+        problems.append(f"document overflows horizontally ({result['docWidth']}px > {result['width']}px)")
+    if result["outside"]:
+        problems.append("studio panels extend beyond the viewport: " + json.dumps(result["outside"]))
+    if result["collisions"]:
+        problems.extend(result["collisions"])
+    if problems:
+        raise AssertionError(f"{label}: " + "; ".join(problems))
+    print(f"{label}: {result['width']}px viewport, no page-level horizontal overflow or panel collision.")
+
+
 def main():
     audit_markup()
     temp_root = Path(tempfile.mkdtemp(prefix="workbench-ui-qa-"))
@@ -324,6 +355,19 @@ def main():
             page.wait_for_timeout(150)
             check_page_geometry(page, "Design library desktop after theme and size switching")
             page.screenshot(path=str(ARTIFACTS / "design-library-desktop-preview.png"), full_page=True)
+
+            page.locator("#studioBtn").click()
+            page.locator("#studio-frame").wait_for(timeout=15000)
+            page.locator("#studio-add-image").click()
+            page.locator("#studio-add-heading").click()
+            if "Your next headline" not in page.locator("#studio-html-code").input_value():
+                raise AssertionError("Visual studio did not generate editable HTML for a new heading.")
+            for width in (375, 768, 1440):
+                page.set_viewport_size({"width": width, "height": 1000})
+                page.wait_for_timeout(120)
+                check_studio_geometry(page, f"Visual studio {width}px")
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-desktop.png"), full_page=True)
 
             browser.close()
             if page_errors:
