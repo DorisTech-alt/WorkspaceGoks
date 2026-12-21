@@ -1,0 +1,27 @@
+WORKBENCH INSTALLATION AND LAPTOP ACCESS
+
+This installer is for the current Windows user. It does not require administrator access or request unrestricted access to the whole laptop.
+
+FILES AND WORKSPACE
+- Workbench starts with its normal workspace folder, Documents\Workbench.
+- File access is governed by the access level selected in Workbench. The default is Workspace.
+- Protected credential and browser-secret locations remain blocked.
+- File writes, shell commands and other sensitive actions continue to use Workbench approval controls.
+- Choose a broader access level only when you understand the scope.
+
+MODEL DOWNLOADS
+- Workbench contacts Ollama and model providers only when you use those features.
+- Model downloads can be several gigabytes and require free disk space.
+- A model is downloaded only after you select it and press Download.
+- Resource-fit guidance is approximate; actual memory use depends on context length and other running programs.
+
+ANDROID COMPANION
+- Phone access is off by default.
+- Enable it in Workbench under Settings > Connections > Connect your phone to this laptop.
+- Pairing is limited to one phone on a private local network and uses a short-lived six-digit code.
+- The Android companion requests internet/network access only. It does not request broad storage, contacts or location permission.
+- Disable laptop access in Workbench to revoke the paired phone session.
+- Use this only on a trusted private Wi-Fi network. Do not allow the app through Windows Firewall on public networks.
+
+UNINSTALL
+Uninstalling removes the program. Workbench data, model downloads and workspace files are kept so they are not accidentally deleted.
