@@ -445,7 +445,7 @@
       const items=await request("/api/design/templates");
       select.innerHTML="";
       const first=document.createElement("option");first.value="";first.textContent="Choose a page template…";select.append(first);
-      items.forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.title+" · "+item.industry;select.append(option);});
+      items.filter(item=>item.status==="approved").forEach(item=>{const option=document.createElement("option");option.value=item.name;option.textContent=item.title+" · "+item.industry;select.append(option);});
     }catch(error){note("Page templates could not be loaded: "+error.message,true);}
   }
   async function insertSelectedTemplate() {
