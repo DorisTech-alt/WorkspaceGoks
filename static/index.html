@@ -595,18 +595,36 @@ Has the contract been approved?"></textarea>
     <h3>Local model store</h3>
     <p class="sub">Find GGUF models on Hugging Face, download them with pause/resume, then install them into Ollama. Downloads are saved on this PC.</p>
     <div class="item" id="store-hardware"><div class="ds">Checking available RAM and disk…</div></div>
-    <div class="split"><label class="f"><span>Model category</span><select id="store-category"><option value="all">All categories</option><option value="coding">Coding</option><option value="reasoning">Reasoning</option><option value="vision">Vision</option><option value="uncensored">Uncensored</option><option value="general">General chat</option><option value="embedding">Embedding</option></select></label><label class="f"><span>Search Hugging Face models</span><input id="store-query" placeholder="e.g. Qwen coder 1.5B"></label><div class="actions" style="align-self:end;margin-bottom:14px"><button class="mini" id="store-search" type="button">Search models</button></div></div>
-    <div class="list" id="store-results"><div class="item"><div class="ds">Search for a model to see available GGUF repositories.</div></div></div>
+    <section class="model-recommendations" aria-labelledby="model-recommendations-title">
+      <div class="model-recommendations-head">
+        <div><h3 id="model-recommendations-title">Recommended for this laptop</h3>
+          <p class="sub">Choose what you want the model to do. Workbench checks current free memory and disk space, then downloads it for you.</p>
+        </div>
+        <button class="mini" id="store-refresh-recommended" type="button">Refresh</button>
+      </div>
+      <div class="model-preset-grid" id="store-recommended" aria-live="polite">
+        <div class="item"><div class="ds">Checking recommended models…</div></div>
+      </div>
+      <p class="model-catalogue-note" id="store-recommended-note"></p>
+    </section>
+    <details class="model-advanced">
+      <summary>Browse the full Hugging Face GGUF catalogue</summary>
+      <p class="sub">For advanced users who need a custom model or quantization. The recommended models above require no manual model names.</p>
+      <div class="split"><label class="f"><span>Model category</span><select id="store-category"><option value="all">All categories</option><option value="coding">Coding</option><option value="reasoning">Reasoning</option><option value="vision">Vision</option><option value="uncensored">Uncensored</option><option value="general">General chat</option><option value="embedding">Embedding</option></select></label><label class="f"><span>Search Hugging Face models</span><input id="store-query" placeholder="Search by model or task"></label><div class="actions" style="align-self:end;margin-bottom:14px"><button class="mini" id="store-search" type="button">Search models</button></div></div>
+      <div class="list" id="store-results"><div class="item"><div class="ds">Search for a GGUF model to see available files.</div></div></div>
+    </details>
     <h3 style="margin-top:22px">Installed in Ollama</h3>
     <div class="list" id="store-installed"><div class="item"><div class="ds">Loading installed models…</div></div></div>
     <h3 style="margin-top:22px">Download queue</h3>
     <p class="sub">Downloads run in a small concurrent queue. Interrupted downloads are recovered after restart; paused downloads retain partial data when the server supports byte ranges.</p>
     <div class="list" id="store-downloads"><div class="item"><div class="ds">No downloads yet.</div></div></div>
-    <h3 style="margin-top:26px">Download by Ollama name</h3>
-    <p class="sub">For models supported directly by Ollama, such as qwen2.5:1.5b.</p>
-    <label class="f"><span>Ollama model name</span><input id="pull-name" placeholder="qwen2.5:1.5b"></label>
-    <div class="actions"><button class="mini" id="pull-go" type="button">Pull from Ollama</button></div>
-    <div class="out" id="pull-out"></div>
+    <details class="model-advanced">
+      <summary>Advanced: pull a model by its Ollama tag</summary>
+      <p class="sub">Use this only when you already know the exact Ollama model tag. Most users should use the recommended model cards above.</p>
+      <label class="f"><span>Ollama model tag</span><input id="pull-name" placeholder="Advanced users only"></label>
+      <div class="actions"><button class="mini" id="pull-go" type="button">Pull custom model</button></div>
+      <div class="out" id="pull-out"></div>
+    </details>
     <h3 style="margin-top:26px">Import your own model</h3>
     <p class="sub">For a GGUF file on this laptop, such as your own fine-tune.</p>
     <div class="split">
