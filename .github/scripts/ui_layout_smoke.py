@@ -456,10 +456,8 @@ def main():
             )
             if "READY" not in page.locator("#agents-results").inner_text():
                 raise AssertionError("Live model diagnostics did not display specialist generation results.")
-            if not page.locator("#agents-send").is_hidden():
-                raise AssertionError("Model diagnostics should not be sent to chat as a specialist review.")
             if not page.locator("#agents-send").is_visible():
-                raise AssertionError("Sub-agent findings cannot be forwarded to the main chat.")
+                raise AssertionError("A completed specialist report lost its chat handoff after model diagnostics.")
             page.locator("#agents-send").click()
             if "SPECIALIST OUTPUTS" not in page.locator("#input").input_value():
                 raise AssertionError("Sub-agent findings were not placed in the main chat composer.")
