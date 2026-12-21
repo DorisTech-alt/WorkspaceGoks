@@ -1523,8 +1523,6 @@ def design_template(name: str):
     item = design_lib.get_template(name)
     if not item:
         return JSONResponse({"error": "Not found"}, status_code=404)
-    if item.get("status") != "approved":
-        return JSONResponse({"error": "This template is not approved for insertion."}, status_code=404)
     preview_css = "\n".join(filter(None, (
         design_lib.tokens_css(),
         design_lib.preset_css(item.get("themePreset", "")),
@@ -1713,8 +1711,8 @@ async def design_studio_export_react(request: Request):
 @app.get("/api/design/components/{name}")
 def design_component(name: str):
     c = design_lib.get_component(name)
-    if not c or c.get("status") != "approved":
-        return JSONResponse({"error": "Approved design-system component not found."}, status_code=404)
+    if not c:
+        return JSONResponse({"error": "Not found"}, status_code=404)
     preview_css = "\n".join(filter(None, (
         design_lib.tokens_css(),
         design_lib.BASE_CSS,
