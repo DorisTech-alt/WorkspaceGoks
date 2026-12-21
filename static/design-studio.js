@@ -223,7 +223,7 @@
     const styles=[];
     doc.nodes.forEach(node=>{
       if(node.type==="template")styles.push(templateCache.get(node.template_id)?.preview_css||"");
-      if(node.type==="library_component")styles.push(libraryComponentCache.get(node.library_component_id)?.css||"");
+      if(node.type==="library_component")styles.push(libraryComponentCache.get(node.library_component_id)?.preview_css||"");
     });
     return [...new Set(styles.filter(Boolean))].join("\n");
   }
@@ -249,6 +249,7 @@
     stage.style.position = "relative";
     stage.style.flex = "0 0 auto";
     stage.style.width = Math.round(viewportWidth * scale) + "px";
+    wrap.style.justifyContent = scale * viewportWidth > available ? "flex-start" : "center";
     stage.style.height = Math.round(frameHeight * scale) + "px";
     frame.style.position = "absolute";
     frame.style.top = "0";
@@ -427,7 +428,7 @@
   async function loadLibraryComponent(name) {
     if(libraryComponentCache.has(name))return libraryComponentCache.get(name);
     const item=await request("/api/design/components/"+encodeURIComponent(name));
-    if(item.status!=="approved"||!item.html||typeof item.css!=="string")throw new Error("This component is not approved for insertion.");
+    if(item.status!=="approved"||!item.html||typeof item.preview_css!=="string")throw new Error("This component is not approved for insertion.");
     libraryComponentCache.set(name,item);return item;
   }
   async function hydrateLibraryNodesFor(nodes) {
