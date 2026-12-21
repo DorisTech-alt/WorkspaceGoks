@@ -1525,7 +1525,7 @@ def design_template(name: str):
         return JSONResponse({"error": "Not found"}, status_code=404)
     if item.get("status") != "approved":
         return JSONResponse({"error": "This template is not approved for insertion."}, status_code=404)
-    preview_css = "\\n".join(filter(None, (
+    preview_css = "\n".join(filter(None, (
         design_lib.tokens_css(),
         design_lib.preset_css(item.get("themePreset", "")),
         design_lib.BASE_CSS,
