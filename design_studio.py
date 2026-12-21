@@ -20,6 +20,7 @@ from paths import DATA, WORKSPACE_DEFAULT
 
 ROOT = DATA / "design_studio"
 DOCS = ROOT / "documents"
+COMPONENTS = ROOT / "components"
 MANIFEST = ROOT / "assets.json"
 MAX_ASSET_BYTES = 15 * 1024 * 1024
 ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
@@ -40,6 +41,7 @@ IMAGE_SIGNATURES = {
 
 def _ensure() -> None:
     DOCS.mkdir(parents=True, exist_ok=True)
+    COMPONENTS.mkdir(parents=True, exist_ok=True)
     (ROOT / "cache").mkdir(parents=True, exist_ok=True)
 
 
@@ -230,9 +232,9 @@ def _safe_document(data: dict) -> dict:
         raise ValueError("Design document must be an object.")
     title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
     nodes = data.get("nodes") if isinstance(data.get("nodes"), list) else []
-    if len(nodes) > 100:
-        raise ValueError("A design can contain at most 100 elements.")
-    clean_nodes = []
+    if len(nodes) > 250:
+        raise ValueError("A design can contain at most 250 elements.")
+    clean_nodes, seen_ids = [], set()
     for item in nodes:
         if not isinstance(item, dict):
             continue
@@ -248,8 +250,11 @@ def _safe_document(data: dict) -> dict:
             if re.search(r"[;{}]|url\s*\(|expression|javascript", value, re.I):
                 continue
             safe_styles[key] = value
+        requested_id = str(item.get("id") or "")
+        node_id = requested_id if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", requested_id) and requested_id not in seen_ids else uuid.uuid4().hex
+        seen_ids.add(node_id)
         node = {
-            "id": str(item.get("id") or uuid.uuid4().hex)[:64],
+            "id": node_id,
             "type": kind, "text": str(item.get("text") or "")[:1200],
             "src": str(item.get("src") or "")[:3000], "alt": str(item.get("alt") or "")[:240],
             "styles": safe_styles, "attribution": str(item.get("attribution") or "")[:800],
@@ -259,17 +264,153 @@ def _safe_document(data: dict) -> dict:
             "creator": str(item.get("creator") or "")[:160],
             "license": str(item.get("license") or "")[:80],
             "license_url": _https_url(item.get("license_url") or ""),
+            "parent_id": str(item.get("parent_id") or "")[:64] or None,
+            "component_id": str(item.get("component_id") or "")[:48],
+            "component_name": " ".join(str(item.get("component_name") or "").split())[:80],
         }
         local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\" not in node["src"]
         if node["src"] and not (_https_url(node["src"]) or local_src):
             node["src"] = ""
         clean_nodes.append(node)
+
+    by_id = {node["id"]: node for node in clean_nodes}
+    for node in clean_nodes:
+        parent_id = node["parent_id"]
+        parent = by_id.get(parent_id or "")
+        if parent is None or parent["type"] != "section" or parent_id == node["id"]:
+            node["parent_id"] = None
+    # Reject circular and excessively deep nesting instead of allowing recursive renderers to loop.
+    for node in clean_nodes:
+        visited = {node["id"]}
+        parent_id = node["parent_id"]
+        depth = 0
+        while parent_id:
+            if parent_id in visited or depth >= 20:
+                node["parent_id"] = None
+                break
+            visited.add(parent_id)
+            parent = by_id.get(parent_id)
+            parent_id = parent["parent_id"] if parent else None
+            depth += 1
+
     doc_id = str(data.get("id") or uuid.uuid4().hex)
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id):
         doc_id = uuid.uuid4().hex
     return {"id": doc_id, "title": title, "updated_at": int(time.time()),
             "theme": data.get("theme") if data.get("theme") in ("light", "dark") else "light",
             "nodes": clean_nodes}
+
+
+def _component_slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", (name or "").lower()).strip("-")[:48]
+
+
+def save_component(name: str, title: str, nodes: list) -> dict:
+    _ensure()
+    slug = _component_slug(name)
+    if not slug:
+        raise ValueError("A reusable component needs a name.")
+    if not isinstance(nodes, list) or not nodes or len(nodes) > 100:
+        raise ValueError("Select between 1 and 100 elements to save as a component.")
+    safe = _safe_document({"id": uuid.uuid4().hex, "title": title or name, "nodes": nodes})
+    roots = [node for node in safe["nodes"] if not node["parent_id"]]
+    if not roots:
+        raise ValueError("A reusable component needs at least one root element.")
+    record = {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+              "updated_at": int(time.time()), "version": 1}
+    path = COMPONENTS / f"{slug}.json"
+    if path.is_file():
+        try:
+            previous = json.loads(path.read_text("utf-8"))
+            record["version"] = int(previous.get("version", 1)) + 1
+        except (OSError, ValueError, TypeError):
+            pass
+    path.write_text(json.dumps(record, indent=2), "utf-8")
+    return {"id": slug, "name": slug, "title": record["title"], "elements": len(record["nodes"]),
+            "updated_at": record["updated_at"], "version": record["version"]}
+
+
+def list_components() -> list[dict]:
+    _ensure()
+    results = []
+    for path in sorted(COMPONENTS.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True):
+        try:
+            item = json.loads(path.read_text("utf-8"))
+            results.append({"id": item.get("id", path.stem), "name": item.get("name", path.stem),
+                            "title": item.get("title", path.stem), "elements": len(item.get("nodes", [])),
+                            "updated_at": item.get("updated_at", 0), "version": item.get("version", 1)})
+        except (OSError, ValueError):
+            continue
+    return results[:100]
+
+
+def get_component(name: str) -> dict | None:
+    slug = _component_slug(name)
+    if not slug:
+        return None
+    try:
+        item = json.loads((COMPONENTS / f"{slug}.json").read_text("utf-8"))
+        safe = _safe_document({"id": uuid.uuid4().hex, "title": item.get("title", slug), "nodes": item.get("nodes", [])})
+        return {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+                "version": item.get("version", 1)}
+    except (OSError, ValueError):
+        return None
+
+
+def _component_slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", (name or "").lower()).strip("-")[:48]
+
+
+def save_component(name: str, title: str, nodes: list) -> dict:
+    _ensure()
+    slug = _component_slug(name)
+    if not slug:
+        raise ValueError("A reusable component needs a name.")
+    if not isinstance(nodes, list) or not nodes or len(nodes) > 100:
+        raise ValueError("Select between 1 and 100 elements to save as a component.")
+    safe = _safe_document({"id": uuid.uuid4().hex, "title": title or name, "nodes": nodes})
+    roots = [node for node in safe["nodes"] if not node["parent_id"]]
+    if not roots:
+        raise ValueError("A reusable component needs at least one root element.")
+    record = {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+              "updated_at": int(time.time()), "version": 1}
+    path = COMPONENTS / f"{slug}.json"
+    if path.is_file():
+        try:
+            previous = json.loads(path.read_text("utf-8"))
+            record["version"] = int(previous.get("version", 1)) + 1
+        except (OSError, ValueError, TypeError):
+            pass
+    path.write_text(json.dumps(record, indent=2), "utf-8")
+    return {"id": slug, "name": slug, "title": record["title"], "elements": len(record["nodes"]),
+            "updated_at": record["updated_at"], "version": record["version"]}
+
+
+def list_components() -> list[dict]:
+    _ensure()
+    results = []
+    for path in sorted(COMPONENTS.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True):
+        try:
+            item = json.loads(path.read_text("utf-8"))
+            results.append({"id": item.get("id", path.stem), "name": item.get("name", path.stem),
+                            "title": item.get("title", path.stem), "elements": len(item.get("nodes", [])),
+                            "updated_at": item.get("updated_at", 0), "version": item.get("version", 1)})
+        except (OSError, ValueError):
+            continue
+    return results[:100]
+
+
+def get_component(name: str) -> dict | None:
+    slug = _component_slug(name)
+    if not slug:
+        return None
+    try:
+        item = json.loads((COMPONENTS / f"{slug}.json").read_text("utf-8"))
+        safe = _safe_document({"id": uuid.uuid4().hex, "title": item.get("title", slug), "nodes": item.get("nodes", [])})
+        return {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+                "version": item.get("version", 1)}
+    except (OSError, ValueError):
+        return None
 
 
 def save_document(data: dict) -> dict:
@@ -304,54 +445,198 @@ def _css(styles: dict) -> str:
     return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
 
 
-def render_document(doc: dict) -> tuple[str, str]:
-    """Render an editable document as accessible HTML plus a small reusable stylesheet."""
-    doc = _safe_document(doc)
-    chunks = []
+def _children_by_parent(doc: dict) -> dict:
+    children = {}
     for node in doc["nodes"]:
-        kind = node["type"]
-        styles = _css(node["styles"])
-        style_attr = f' style="{html.escape(styles, quote=True)}"' if styles else ""
-        if kind == "heading":
-            chunks.append(f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>')
-        elif kind == "paragraph":
-            chunks.append(f'<p class="studio-copy"{style_attr}>{html.escape(node["text"])}</p>')
-        elif kind == "button":
-            chunks.append(f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>')
-        elif kind == "image" and node["src"]:
-            credit = ""
-            if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
-                credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
-                          f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
-            elif node["provider"] == "openverse" or node["attribution"]:
-                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
-                source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
-                license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
-                credit = f'<figcaption>{html.escape(credit_text)}{source_link}{license_link}</figcaption>'
-            chunks.append(f'<figure class="studio-image"><img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
-                          + credit + '</figure>')
-        elif kind == "product":
-            if node["src"]:
-                product_image = f'<img src="{html.escape(node["src"], quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
-            else:
-                product_image = f'<div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div>'
-            product_credit = ""
-            if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
-                product_credit = (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
-                                  f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
-            elif node["provider"] == "openverse" or node["attribution"]:
-                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
-                source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
-                license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
-                product_credit = f'<figcaption>{html.escape(credit_text)}{source_link}{license_link}</figcaption>'
-            chunks.append(f'<article class="studio-product"><figure>{product_image}{product_credit}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>')
-        elif kind == "section":
-            chunks.append(f'<section class="studio-section"{style_attr}>{html.escape(node["text"] or "Section content")}</section>')
+        children.setdefault(node.get("parent_id"), []).append(node)
+    return children
+
+
+def _html_credit(node: dict) -> str:
+    if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
+        return (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
+                f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
+    if node["provider"] == "openverse" or node["attribution"]:
+        credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+        source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
+        license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
+        return f'<figcaption>{html.escape(credit_text)}{source_link}{license_link}</figcaption>'
+    return ""
+
+
+def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
+    kind = node["type"]
+    style = _css(node["styles"])
+    style_attr = f' style="{html.escape(style, quote=True)}"' if style else ""
+    nested = "".join(_html_node(child, children, local_assets) for child in children.get(node["id"], []))
+    src = node["src"]
+    if local_assets and src.startswith("/files/design-assets/"):
+        src = "assets/" + Path(src).name
+    if kind == "heading":
+        return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
+    if kind == "paragraph":
+        return f'<p class="studio-copy"{style_attr}>{html.escape(node["text"])}</p>'
+    if kind == "button":
+        return f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>'
+    if kind == "image":
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+                 if src else f'<div class="studio-image-empty">{html.escape(node["alt"] or "Add an image from the library")}</div>')
+        return f'<figure class="studio-image">{image}{_html_credit(node)}</figure>'
+    if kind == "product":
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+                 if src else f'<div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div>')
+        return f'<article class="studio-product"><figure>{image}{_html_credit(node)}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>'
+    if kind == "section":
+        label = f'<h2 class="studio-section-label">{html.escape(node["text"])}</h2>' if node["text"] else ""
+        return f'<section class="studio-section"{style_attr}>{label}{nested}</section>'
+    return ""
+
+
+def render_document(doc: dict) -> tuple[str, str]:
+    """Render an editable design as semantic, nested HTML and responsive CSS."""
+    doc = _safe_document(doc)
+    children = _children_by_parent(doc)
+    markup = "\n".join(_html_node(node, children) for node in children.get(None, []))
     title = html.escape(doc["title"])
-    markup = "\n".join(chunks)
     page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><main class="studio-page">\n{markup}\n</main></body></html>'
-    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product-image{display:grid;place-items:center;min-height:180px;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
     return page, css
+
+
+def _react_node(node: dict, children: dict, indent: int = 2) -> str:
+    pad = " " * indent
+    style = json.dumps(node["styles"], ensure_ascii=True) if node["styles"] else "{}"
+    text_value = "{" + json.dumps(node["text"] or "", ensure_ascii=True) + "}"
+    if node["type"] == "heading":
+        return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
+    if node["type"] == "paragraph":
+        return f'{pad}<p className="studio-copy" style={{{style}}}>{text_value}</p>'
+    if node["type"] == "button":
+        return f'{pad}<a className="studio-button" href="#" role="button" style={{{style}}}>{{{json.dumps(node["text"] or "Learn more", ensure_ascii=True)}}}</a>'
+    if node["type"] in ("image", "product"):
+        src = node["src"]
+        if src.startswith("/files/design-assets/"):
+            src = "/assets/" + Path(src).name
+        media_props = (
+            f'src={{{json.dumps(src, ensure_ascii=True)}}} alt={{{json.dumps(node["alt"], ensure_ascii=True)}}} '
+            f'provider={{{json.dumps(node["provider"], ensure_ascii=True)}}} '
+            f'creator={{{json.dumps(node["creator"], ensure_ascii=True)}}} '
+            f'creatorUrl={{{json.dumps(node["creator_url"], ensure_ascii=True)}}} '
+            f'sourceUrl={{{json.dumps(node["source_url"], ensure_ascii=True)}}} '
+            f'license={{{json.dumps(node["license"], ensure_ascii=True)}}} '
+            f'licenseUrl={{{json.dumps(node["license_url"], ensure_ascii=True)}}} '
+            f'attribution={{{json.dumps(node["attribution"], ensure_ascii=True)}}}'
+        )
+        if node["type"] == "product":
+            return f'{pad}<ProductCard name={{{json.dumps(node["alt"] or "Product name", ensure_ascii=True)}}} text={{{json.dumps(node["text"], ensure_ascii=True)}}} style={{{style}}} {media_props} />'
+        return f'{pad}<ImageBlock style={{{style}}} {media_props} />'
+    if node["type"] == "section":
+        label = f'\n{pad}  <h2 className="studio-section-label">{text_value}</h2>' if node["text"] else ""
+        nested = "".join("\n" + _react_node(child, children, indent + 2) for child in children.get(node["id"], []))
+        closing_pad = "\n" + pad if nested or label else ""
+        return f'{pad}<SectionBlock style={{{style}}}>{label}{nested}{closing_pad}</SectionBlock>'
+    return ""
+
+
+def export_react_document(data: dict) -> bytes:
+    """Export a complete, editable React + Vite project with reusable media blocks."""
+    doc = _safe_document(data)
+    children = _children_by_parent(doc)
+    rendered = "\n".join(_react_node(node, children, 4) for node in children.get(None, []))
+    app = (
+        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n\n'
+        'export default function App() {\n'
+        '  return (\n'
+        '    <main className="studio-page">\n' + rendered + '\n'
+        '    </main>\n'
+        '  );\n'
+        '}\n'
+    )
+    blocks = """import React from "react";
+
+function MediaCredit({ provider, creator, creatorUrl, sourceUrl, license, licenseUrl, attribution }) {
+  if (provider === "unsplash" && creatorUrl && sourceUrl) {
+    return <figcaption>Photo by <a href={creatorUrl} target="_blank" rel="noreferrer">{creator || "the photographer"}</a> on <a href={sourceUrl} target="_blank" rel="noreferrer">Unsplash</a></figcaption>;
+  }
+  if (attribution || provider === "openverse") {
+    return <figcaption>{attribution || ("Image by " + (creator || "Creator not identified"))} {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noreferrer">Source</a> : null} {licenseUrl ? <a href={licenseUrl} target="_blank" rel="noreferrer">{license || "Licence"}</a> : null}</figcaption>;
+  }
+  return null;
+}
+
+export function ImageBlock(props) {
+  return <figure className="studio-image">
+    {props.src ? <img src={props.src} alt={props.alt || ""} style={props.style} /> : <div className="studio-image-empty">Add an image from the library</div>}
+    <MediaCredit {...props} />
+  </figure>;
+}
+
+export function ProductCard({ name, text, style, ...media }) {
+  return <article className="studio-product" style={style}>
+    <figure>
+      {media.src ? <img src={media.src} alt={media.alt || name} /> : <div className="studio-product-image">{text || "Product image"}</div>}
+      <MediaCredit {...media} />
+    </figure>
+    <h2>{name}</h2>
+    <p>Product details and price</p>
+  </article>;
+}
+
+export function SectionBlock({ children, style }) {
+  return <section className="studio-section" style={style}>{children}</section>;
+}
+"""
+    main_js = """import React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App.jsx";
+import "./styles.css";
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode><App /></React.StrictMode>
+);
+"""
+    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
+        "private": True, "version": "1.0.0", "type": "module",
+        "scripts": {"dev": "vite", "build": "vite build", "preview": "vite preview"},
+        "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"},
+        "devDependencies": {"@vitejs/plugin-react": "6.3.1", "vite": "8.4.4"},
+        "engines": {"node": "^20.19.0 || >=22.12.0"},
+    }
+    index_html = f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f7f8fa" /><title>{html.escape(doc["title"])}</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>'
+    vite_config = """import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({ plugins: [react()] });
+"""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(package, indent=2))
+        archive.writestr("vite.config.js", vite_config)
+        archive.writestr("index.html", index_html)
+        archive.writestr("src/main.jsx", main_js)
+        archive.writestr("src/App.jsx", app)
+        archive.writestr("src/components/DesignBlocks.jsx", blocks)
+        archive.writestr("src/styles.css", styles)
+        archive.writestr("design.json", json.dumps(doc, indent=2))
+        credits = []
+        local_names = set()
+        for node in doc["nodes"]:
+            if node["provider"] == "unsplash":
+                credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
+            elif node["provider"] == "openverse" or node["attribution"]:
+                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+                credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
+            if node["src"].startswith("/files/design-assets/"):
+                local_names.add(Path(node["src"]).name)
+        archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
+        for name in local_names:
+            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+            if local.is_file():
+                archive.write(local, "public/assets/" + name)
+        archive.writestr("README.md", f"# {doc['title']}\n\nGenerated by WorkspaceGoks Visual Studio.\n\n## Run locally\n\n1. Install Node.js {package['engines']['node']} or newer supported LTS.\n2. Run npm install.\n3. Run npm run dev.\n4. Run npm run build for production output in dist/.\n\nEdit src/App.jsx, src/components/DesignBlocks.jsx and src/styles.css in VS Code. Local uploads are under public/assets/; remote photo URLs and their licence credits remain in ASSET_CREDITS.md.\n")
+    return buf.getvalue()
 
 
 def export_document(data: dict) -> bytes:

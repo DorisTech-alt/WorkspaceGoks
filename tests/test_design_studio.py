@@ -28,6 +28,7 @@ class DesignStudioStorageTests(unittest.TestCase):
         self.patches = [
             patch.object(design_studio, "ROOT", self.data),
             patch.object(design_studio, "DOCS", self.docs),
+            patch.object(design_studio, "COMPONENTS", self.data / "components"),
             patch.object(design_studio, "MANIFEST", self.manifest),
             patch.dict(os.environ, {"WORKSPACE": str(self.workspace)}),
         ]
@@ -211,6 +212,126 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertIn("Studio Artist", page)
         self.assertIn("https://openverse.org/image/abc", credits)
         self.assertIn("https://creativecommons.org/licenses/by/4.0/", credits)
+
+    def test_nested_sections_are_preserved_in_html_and_react_exports(self):
+        document = {
+            "id": "nested-design-001", "title": "Nested storefront",
+            "nodes": [
+                {"id": "section-0001", "type": "section", "text": "Hero section",
+                 "styles": {"padding": "32px"}},
+                {"id": "heading-0001", "type": "heading", "text": "A nested headline",
+                 "parent_id": "section-0001", "styles": {"fontSize": "48px"}},
+                {"id": "copy-000001", "type": "paragraph", "text": "Nested supporting copy.",
+                 "parent_id": "section-0001"},
+                {"id": "button-00001", "type": "button", "text": "Shop now",
+                 "parent_id": "section-0001"},
+            ],
+        }
+        saved = design_studio.save_document(document)
+        self.assertEqual([node["parent_id"] for node in saved["nodes"]], [None, "section-0001", "section-0001", "section-0001"])
+        page, _css = design_studio.render_document(saved)
+        section_start = page.index('<section class="studio-section"')
+        section_end = page.index("</section>", section_start)
+        section_markup = page[section_start:section_end]
+        self.assertIn("<h1", section_markup)
+        self.assertIn("A nested headline", section_markup)
+        self.assertIn("Nested supporting copy.", section_markup)
+        archive = design_studio.export_react_document(saved)
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            app = zipped.read("src/App.jsx").decode()
+            self.assertIn("<SectionBlock", app)
+            self.assertIn("<h1", app)
+            self.assertLess(app.index("<SectionBlock"), app.index("A nested headline"))
+            self.assertIn("src/components/DesignBlocks.jsx", zipped.namelist())
+
+    def test_invalid_and_cyclic_layer_parents_are_safely_detached(self):
+        safe = design_studio._safe_document({
+            "id": "cycle-design-01", "title": "Cycle",
+            "nodes": [
+                {"id": "section-0001", "type": "section", "parent_id": "section-0002"},
+                {"id": "section-0002", "type": "section", "parent_id": "section-0001"},
+                {"id": "heading-0001", "type": "heading", "parent_id": "heading-0001"},
+                {"id": "copy-000001", "type": "paragraph", "parent_id": "missing-0001"},
+            ],
+        })
+        ids = {node["id"] for node in safe["nodes"]}
+        self.assertEqual(len(ids), len(safe["nodes"]))
+        for node in safe["nodes"]:
+            self.assertTrue(node["parent_id"] is None or node["parent_id"] in ids)
+            if node["parent_id"]:
+                self.assertEqual(next(item for item in safe["nodes"] if item["id"] == node["parent_id"])["type"], "section")
+        page, _css = design_studio.render_document(safe)
+        self.assertIn("<main class=", page)
+
+    def test_reusable_components_save_list_and_return_nested_children(self):
+        record = design_studio.save_component("Premium Hero", "Premium hero", [
+            {"id": "hero-sect-001", "type": "section", "text": "Hero"},
+            {"id": "hero-head-001", "type": "heading", "text": "A reusable headline", "parent_id": "hero-sect-001"},
+            {"id": "hero-copy-001", "type": "paragraph", "text": "Reusable paragraph", "parent_id": "hero-sect-001"},
+        ])
+        self.assertEqual(record["name"], "premium-hero")
+        self.assertEqual(record["elements"], 3)
+        self.assertEqual(record["version"], 1)
+        listed = design_studio.list_components()
+        self.assertEqual(listed[0]["name"], "premium-hero")
+        loaded = design_studio.get_component("premium-hero")
+        self.assertEqual(len(loaded["nodes"]), 3)
+        self.assertEqual(loaded["nodes"][1]["parent_id"], loaded["nodes"][0]["id"])
+        updated = design_studio.save_component("Premium Hero", "Premium hero updated", [
+            {"id": "hero-sect-002", "type": "section", "text": "Updated hero"}
+        ])
+        self.assertEqual(updated["version"], 2)
+
+    def test_react_vite_export_contains_runnable_project_and_local_assets(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            asset_dir = workspace / "design-assets"
+            asset_dir.mkdir(parents=True)
+            (asset_dir / "shoe.png").write_bytes(PIXEL_PNG)
+            with patch.dict(os.environ, {"WORKSPACE": str(workspace)}):
+                archive = design_studio.export_react_document({
+            "id": "react-export-001", "title": "React store",
+            "nodes": [
+                {"id": "section-0002", "type": "section", "text": "Featured"},
+                {"id": "product-0001", "type": "product", "text": "Limited edition",
+                 "alt": "Leather bag", "src": "/files/design-assets/shoe.png",
+                 "parent_id": "section-0002"},
+                {"id": "button-00002", "type": "button", "text": "Shop collection",
+                 "parent_id": "section-0002"},
+            ],
+                })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            expected = {
+                "package.json", "vite.config.js", "index.html", "src/main.jsx",
+                "src/App.jsx", "src/components/DesignBlocks.jsx", "src/styles.css",
+                "design.json", "ASSET_CREDITS.md", "README.md", "public/assets/shoe.png",
+            }
+            self.assertTrue(expected.issubset(files))
+            package = json.loads(zipped.read("package.json"))
+            self.assertEqual(package["scripts"]["dev"], "vite")
+            self.assertEqual(package["scripts"]["build"], "vite build")
+            self.assertIn("react", package["dependencies"])
+            app = zipped.read("src/App.jsx").decode()
+            self.assertIn("<SectionBlock", app)
+            self.assertIn("<ProductCard", app)
+            self.assertIn('src={"/assets/shoe.png"}', app)
+            self.assertIn("export function SectionBlock", zipped.read("src/components/DesignBlocks.jsx").decode())
+            self.assertEqual(zipped.read("public/assets/shoe.png"), PIXEL_PNG)
+
+    def test_layer_document_rejects_duplicate_ids_and_non_section_parent(self):
+        safe = design_studio._safe_document({
+            "id": "layer-document-01", "title": "Duplicate layer IDs",
+            "nodes": [
+                {"id": "duplicate-001", "type": "heading", "text": "First"},
+                {"id": "duplicate-001", "type": "paragraph", "text": "Second"},
+                {"id": "child-00001", "type": "heading", "parent_id": "duplicate-001"},
+            ],
+        })
+        ids = [node["id"] for node in safe["nodes"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        parent = next(node for node in safe["nodes"] if node["id"] == safe["nodes"][2]["parent_id"]) if safe["nodes"][2]["parent_id"] else None
+        self.assertTrue(parent is None or parent["type"] == "section")
 
     def test_unsplash_download_location_rejects_non_provider_urls(self):
         with patch.dict(os.environ, {"UNSPLASH_ACCESS_KEY":"test-key"}):

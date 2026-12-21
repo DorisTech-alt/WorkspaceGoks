@@ -62,3 +62,9 @@ These are front-end starter layouts and interaction guidance, not a working comm
 Goks now includes a Visual Design Studio beside the Design Library. It composes editable sections, headings, text, buttons, images and product cards; previews phone, tablet and desktop widths; saves design documents; and exports an HTML/CSS project ZIP for VS Code. Local image uploads are stored in the active workspace under `design-assets/` and included in project exports.
 
 Image search uses Openverse with commercial-use licence filtering. Unsplash search is optional and requires a server-side `UNSPLASH_ACCESS_KEY`. See [DESIGN_STUDIO.md](DESIGN_STUDIO.md) for configuration, attribution, licence details, API routes and VS Code handoff behaviour. The AI can search images through the `design_asset_search` tool and use the resulting source and attribution metadata when writing code.
+
+## Advanced Visual Design Studio
+
+The Visual Design Studio supports nested section layers, canvas and layer-panel drag-and-drop, whole-subtree reorder/duplicate/delete, saved reusable design components, and a React/Vite ZIP export. See [DESIGN_STUDIO.md](DESIGN_STUDIO.md) for the editor workflow and React project structure.
+
+The React export can be opened in VS Code and run with `npm install`, `npm run dev`, and `npm run build`. The quality workflow builds one generated React/Vite export to verify that the handoff is executable.

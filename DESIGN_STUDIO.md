@@ -76,3 +76,44 @@ The search tool finds usable images; it does not train a model on them. The AI s
 - `GET /api/design/studio/documents` and `POST /api/design/studio/documents` — list and save designs.
 - `GET /api/design/studio/documents/{id}` — reopen a saved design.
 - `POST /api/design/studio/export` — return the VS Code project ZIP.
+
+
+## Advanced editor, reusable layers and React/Vite export
+
+The visual editor stores one nested document tree: every element has a stable ID and may be attached to a section. The tree drives the canvas, layer panel, saved design file and code exporters.
+
+### Drag, reorder and layers
+
+- Drag an element onto a section in the canvas to nest it.
+- Drag layer rows to reorder siblings or nest an element into a section.
+- Use the up/down, Nest in section and Move out controls for keyboard-friendly structural edits.
+- Duplicate with children and delete a complete subtree from the selected element's properties.
+- Reordering a section moves its nested children together. Parent IDs are checked and normalized on save to avoid invalid/cyclic trees.
+
+### Reusable components
+
+Select a layer, optionally a section containing nested blocks, enter a component name and choose **Save selected**. Goks stores its nested structure as a reusable design component with a version number. Insert the component from the reusable components shelf in another design; each inserted copy receives fresh element IDs and keeps its hierarchy and media credits.
+
+Reusable components are design-time snippets. Updating a saved component version does not silently overwrite instances that have already been inserted into a document.
+
+### React/Vite handoff
+
+Choose **React/Vite ZIP** to export a runnable React and Vite project. The archive contains:
+
+- `package.json`, `vite.config.js` and `index.html`
+- `src/main.jsx` and `src/App.jsx`
+- `src/components/DesignBlocks.jsx` with reusable `SectionBlock`, `ImageBlock` and `ProductCard` components
+- `src/styles.css`, `design.json`, `ASSET_CREDITS.md` and `README.md`
+- `public/assets/` for uploaded local images used by the design
+
+Extract the ZIP in VS Code, then run:
+
+```sh
+npm install
+npm run dev
+npm run build
+```
+
+The browser preview and generated HTML/React projects use the same nested layer tree. Remote photo URLs remain remote and preserve creator/source/licence information; local uploads are packaged in the project. The generated storefront values remain presentation placeholders, not working inventory, checkout, payment or account logic.
+
+The browser regression workflow checks canvas-to-layer drag-and-drop, reusable component save/insert, responsive editor layout, and runs `npm install` plus `npm run build` against a generated React/Vite archive.

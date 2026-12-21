@@ -32,6 +32,94 @@
     node.style.color = isError ? "#a33a2c" : "";
   }
   function currentNode() { return doc.nodes.find((n) => n.id === selectedId) || null; }
+  function childrenOf(parentId=null) { return doc.nodes.filter((node) => (node.parent_id || null) === parentId); }
+  function descendantsOf(rootId) {
+    const result=[], queue=[rootId];
+    while(queue.length) { const parent=queue.shift(); childrenOf(parent).forEach(child=>{result.push(child);queue.push(child.id);}); }
+    return result;
+  }
+  function subtreeNodes(rootId) {
+    const root=doc.nodes.find(node=>node.id===rootId);if(!root)return [];
+    const result=[];
+    const visit=node=>{result.push(node);childrenOf(node.id).forEach(visit);};
+    visit(root);return result;
+  }
+  function flattenTree() {
+    const buckets=new Map();
+    doc.nodes.forEach(node=>{
+      const parent=node.parent_id||null;
+      if(!buckets.has(parent))buckets.set(parent,[]);
+      buckets.get(parent).push(node);
+    });
+    const flat=[];
+    const visit=node=>{flat.push(node);(buckets.get(node.id)||[]).forEach(visit);};
+    (buckets.get(null)||[]).forEach(visit);
+    if(flat.length!==doc.nodes.length)throw new Error("The layer tree contains an orphan or a cycle.");
+    doc.nodes=flat;
+  }
+  function isDescendant(candidateId, ancestorId) {
+    let item=doc.nodes.find(n=>n.id===candidateId), depth=0;
+    while(item && item.parent_id && depth++<250) { if(item.parent_id===ancestorId)return true; item=doc.nodes.find(n=>n.id===item.parent_id); }
+    return false;
+  }
+  function selectNode(id) { selectedId=id; renderProperties();renderLayers();renderCanvas(); }
+  function moveNode(nodeId,targetId=null,asChild=false) {
+    const node=doc.nodes.find(n=>n.id===nodeId),target=targetId?doc.nodes.find(n=>n.id===targetId):null;
+    if(!node||(targetId&&!target)||nodeId===targetId)return false;
+    if(asChild&&(!target||target.type!=="section"||isDescendant(target.id,node.id)))return false;
+    if(target&&!asChild&&isDescendant(target.id,node.id))return false;
+    const parentId=asChild?target.id:(target?(target.parent_id||null):null);
+    if(parentId===node.id||(parentId&&isDescendant(parentId,node.id)))return false;
+    const moving=subtreeNodes(nodeId),movingIds=new Set(moving.map(item=>item.id));
+    doc.nodes=doc.nodes.filter(item=>!movingIds.has(item.id));
+    node.parent_id=parentId;
+    let insertAt=doc.nodes.length;
+    if(target){
+      if(asChild){
+        const targetTree=subtreeNodes(target.id);
+        const indexes=targetTree.map(item=>doc.nodes.findIndex(item2=>item2.id===item.id)).filter(i=>i>=0);
+        insertAt=indexes.length?Math.max(...indexes)+1:doc.nodes.findIndex(item=>item.id===target.id)+1;
+      }else insertAt=Math.max(0,doc.nodes.findIndex(item=>item.id===target.id));
+    }
+    doc.nodes.splice(insertAt,0,...moving);
+    flattenTree();selectedId=node.id;render();note(asChild?"Element nested inside section.":"Layer order updated.");return true;
+  }
+  function moveLayer(id,direction) {
+    const node=doc.nodes.find(n=>n.id===id);if(!node)return;
+    const parentId=node.parent_id||null,siblings=childrenOf(parentId),at=siblings.findIndex(n=>n.id===id);
+    if(at<0||!siblings[at+direction]){note("The layer is already at that edge.");return;}
+    const reordered=[...siblings];
+    [reordered[at],reordered[at+direction]]=[reordered[at+direction],reordered[at]];
+    const buckets=new Map();
+    doc.nodes.forEach(item=>{const parent=item.parent_id||null;if(!buckets.has(parent))buckets.set(parent,[]);buckets.get(parent).push(item);});
+    buckets.set(parentId,reordered);
+    const flat=[];
+    const visit=item=>{flat.push(item);(buckets.get(item.id)||[]).forEach(visit);};
+    (buckets.get(null)||[]).forEach(visit);
+    doc.nodes=flat;selectedId=id;render();note("Layer and its nested children moved together.");
+  }
+  function nestSelected() {
+    const node=currentNode();if(!node)return;
+    const siblings=childrenOf(node.parent_id||null),at=siblings.findIndex(n=>n.id===node.id);
+    const section=siblings.slice(0,at).reverse().find(n=>n.type==="section");
+    if(!section){note("Add a section before nesting this element.",true);return;}moveNode(node.id,section.id,true);
+  }
+  function unnestSelected() {
+    const node=currentNode();if(!node||!node.parent_id){note("This layer is already at the top level.");return;}
+    const parent=doc.nodes.find(n=>n.id===node.parent_id);node.parent_id=parent?(parent.parent_id||null):null;render();note("Element moved out of its parent section.");
+  }
+  function deleteNodeTree(id) {
+    const remove=new Set([id,...descendantsOf(id).map(n=>n.id)]);
+    doc.nodes=doc.nodes.filter(n=>!remove.has(n.id));
+    if(remove.has(selectedId))selectedId=doc.nodes.find(n=>!n.parent_id)?.id||doc.nodes[0]?.id||null;
+    render();
+  }
+  function duplicateNodeTree(id) {
+    const source=doc.nodes.find(n=>n.id===id);if(!source)return;
+    const originals=[source,...descendantsOf(id)],remap=new Map(originals.map(n=>[n.id,uid()]));
+    const copies=originals.map(n=>({...JSON.parse(JSON.stringify(n)),id:remap.get(n.id),parent_id:remap.has(n.parent_id)?remap.get(n.parent_id):(n.parent_id||null)}));
+    const last=Math.max(...originals.map(n=>doc.nodes.indexOf(n)));doc.nodes.splice(last+1,0,...copies);selectedId=copies[0].id;render();note("Element and nested children duplicated.");
+  }
   function styleText(styles={}) {
     return Object.entries(styles).filter(([key,value]) => allowedStyles.includes(key) && !/[;{}]|url\s*\(|expression|javascript/i.test(String(value))).map(([key,value]) => key.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()) + ":" + String(value)).join(";");
   }
@@ -47,25 +135,26 @@
     return "";
   }
   function makeNodeHTML(node, preview=false) {
-    const style = styleText(node.styles || {});
-    const styleAttr = style ? ' style="' + esc(style) + '"' : "";
-    const idAttr = preview ? ' data-studio-id="' + esc(node.id) + '"' : "";
-    const selected = preview && node.id === selectedId ? " studio-selected" : "";
-    if (node.type === "heading") return '<h1 class="studio-heading studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text) + '</h1>';
-    if (node.type === "paragraph") return '<p class="studio-copy studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text) + '</p>';
-    if (node.type === "button") return '<a href="#" role="button" class="studio-button studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text || "Learn more") + '</a>';
-    if (node.type === "image" || node.type === "product") {
-      const image = node.src ? '<img src="' + esc(node.src) + '" alt="' + esc(node.alt || "") + '"' + styleAttr + '>' : '<div class="studio-image-empty">Choose a real product or lifestyle photo from the image library</div>';
-      const credit = creditMarkup(node);
-      if (node.type === "product") return '<article class="studio-product studio-node' + selected + '"' + idAttr + '><figure>' + image + credit + '</figure><h2>' + esc(node.alt || "Product name") + '</h2><p>Product details and price</p></article>';
-      return '<figure class="studio-image studio-node' + selected + '"' + idAttr + '>' + image + credit + '</figure>';
+    const style=styleText(node.styles||{}),styleAttr=style?' style="'+esc(style)+'"':"";
+    const idAttr=preview?' data-studio-id="'+esc(node.id)+'" data-studio-type="'+esc(node.type)+'" draggable="true"':"";
+    const selected=preview&&node.id===selectedId?" studio-selected":"";
+    const nested=childrenOf(node.id).map(child=>makeNodeHTML(child,preview)).join("\n");
+    if(node.type==="heading")return '<h1 class="studio-heading studio-node'+selected+'"'+idAttr+styleAttr+'>'+esc(node.text)+'</h1>';
+    if(node.type==="paragraph")return '<p class="studio-copy studio-node'+selected+'"'+idAttr+styleAttr+'>'+esc(node.text)+'</p>';
+    if(node.type==="button")return '<a href="#" role="button" class="studio-button studio-node'+selected+'"'+idAttr+styleAttr+'>'+esc(node.text||"Learn more")+'</a>';
+    if(node.type==="image"||node.type==="product"){
+      const image=node.src?'<img src="'+esc(node.src)+'" alt="'+esc(node.alt||"")+'"'+styleAttr+'>':'<div class="studio-image-empty">Choose a real product or lifestyle photo from the image library</div>';
+      const credit=creditMarkup(node);
+      if(node.type==="product")return '<article class="studio-product studio-node'+selected+'"'+idAttr+'><figure>'+image+credit+'</figure><h2>'+esc(node.alt||"Product name")+'</h2><p>Product details and price</p></article>';
+      return '<figure class="studio-image studio-node'+selected+'"'+idAttr+'>'+image+credit+'</figure>';
     }
-    if (node.type === "section") return '<section class="studio-section studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text || "Section content") + '</section>';
+    if(node.type==="section")return '<section class="studio-section studio-node'+selected+'"'+idAttr+styleAttr+'>'+(node.text?'<h2 class="studio-section-label">'+esc(node.text)+'</h2>':"")+nested+'</section>';
     return "";
   }
-  const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
+  function makeDocumentHTML(preview=false){return childrenOf(null).map(node=>makeNodeHTML(node,preview)).join("\n");}
+  const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-node{cursor:grab}.studio-dragging{opacity:.42}.studio-drop-target{outline:2px dashed #1d6f96!important;outline-offset:4px}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
   function htmlCode() {
-    const nodes = doc.nodes.map((n) => makeNodeHTML(n, false)).join("\n");
+    const nodes = makeDocumentHTML(false);
     return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <main class="studio-page">\n' + nodes + '\n  </main>\n</body>\n</html>';
   }
   function updateCode() {
@@ -98,7 +187,7 @@
   }
   function renderCanvas() {
     const frame = $("studio-frame");
-    const markup = doc.nodes.map((node) => makeNodeHTML(node, true)).join("\n");
+    const markup = makeDocumentHTML(true);
     frame.style.width = viewportWidth + "px";
     frame.style.maxWidth = "none";
     frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + '</style></head><body><main class="studio-page">' + markup + '</main></body></html>';
@@ -106,14 +195,33 @@
     frame.onload = () => {
       layoutPreview();
       try {
-        frame.contentDocument.addEventListener("click", (event) => {
-          const node = event.target.closest("[data-studio-id]");
-          if (node) {
-            event.preventDefault();
-            selectedId = node.dataset.studioId;
-            renderProperties();
-            renderCanvas();
-          }
+        const frameDoc=frame.contentDocument;
+        frameDoc.addEventListener("click",(event)=>{
+          const node=event.target.closest("[data-studio-id]");
+          if(node){event.preventDefault();selectedId=node.dataset.studioId;renderProperties();renderLayers();renderCanvas();}
+        });
+        let draggedId=null;
+        frameDoc.addEventListener("dragstart",(event)=>{
+          const node=event.target.closest("[data-studio-id]");if(!node)return;
+          draggedId=node.dataset.studioId;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",draggedId);
+          node.classList.add("studio-dragging");
+        });
+        frameDoc.addEventListener("dragend",()=>{
+          draggedId=null;frameDoc.querySelectorAll(".studio-drop-target,.studio-dragging").forEach(node=>node.classList.remove("studio-drop-target","studio-dragging"));
+        });
+        frameDoc.addEventListener("dragover",(event)=>{
+          const target=event.target.closest("[data-studio-id]");
+          if(target&&draggedId&&target.dataset.studioId!==draggedId){event.preventDefault();target.classList.add("studio-drop-target");}
+        });
+        frameDoc.addEventListener("dragleave",(event)=>{
+          const target=event.target.closest("[data-studio-id]");
+          if(target&&!target.contains(event.relatedTarget))target.classList.remove("studio-drop-target");
+        });
+        frameDoc.addEventListener("drop",(event)=>{
+          const target=event.target.closest("[data-studio-id]");
+          const moving=event.dataTransfer.getData("text/plain")||draggedId;
+          if(!target||!moving||moving===target.dataset.studioId)return;
+          event.preventDefault();moveNode(moving,target.dataset.studioId,target.dataset.studioType==="section");
         });
       } catch (_) {}
     };
@@ -132,6 +240,35 @@
     node.type = type;
     node.value = value ?? "";
     return node;
+  }
+  function renderLayerBranch(node) {
+    const li=document.createElement("li");li.className="studio-layer-item";
+    const row=document.createElement("div");row.className="studio-layer-row"+(node.id===selectedId?" selected":"");row.draggable=true;row.dataset.id=node.id;
+    const grip=document.createElement("span");grip.className="studio-layer-grip";grip.textContent="⠿";grip.setAttribute("aria-hidden","true");
+    const choose=document.createElement("button");choose.type="button";choose.className="studio-layer-name";
+    choose.textContent=node.type==="heading"||node.type==="paragraph"||node.type==="button"?node.text||node.type:node.type==="product"?(node.alt||"Product card"):node.type==="image"?(node.alt||"Image"):node.text||"Section";
+    choose.title=node.type+" · "+(node.text||node.alt||node.type);choose.setAttribute("aria-pressed",String(node.id===selectedId));choose.onclick=()=>selectNode(node.id);
+    const count=descendantsOf(node.id).length;const meta=document.createElement("small");meta.className="studio-layer-count";meta.textContent=count?String(count):"";
+    row.append(grip,choose,meta);
+    row.addEventListener("dragstart",event=>{event.dataTransfer.setData("text/plain",node.id);event.dataTransfer.effectAllowed="move";li.classList.add("dragging");});
+    row.addEventListener("dragend",()=>li.classList.remove("dragging"));
+    row.addEventListener("dragover",event=>{if(event.dataTransfer.types.includes("text/plain")){event.preventDefault();li.classList.add("drop-target");}});
+    row.addEventListener("dragleave",()=>li.classList.remove("drop-target"));
+    row.addEventListener("drop",event=>{event.preventDefault();li.classList.remove("drop-target");const moving=event.dataTransfer.getData("text/plain");if(moving&&moving!==node.id)moveNode(moving,node.id,node.type==="section");});
+    li.append(row);
+    const childNodes=childrenOf(node.id);
+    if(childNodes.length){const list=document.createElement("ul");list.className="studio-layer-children";childNodes.forEach(child=>list.append(renderLayerBranch(child)));li.append(list);}
+    return li;
+  }
+  function renderLayers() {
+    const box=$("studio-layers");if(!box)return;
+    box.innerHTML="";const roots=childrenOf(null);
+    if(!roots.length){const empty=document.createElement("p");empty.className="studio-props-empty";empty.textContent="Your design is empty. Add an element above.";box.append(empty);return;}
+    const list=document.createElement("ul");list.className="studio-layer-tree";
+    roots.forEach(node=>list.append(renderLayerBranch(node)));
+    list.addEventListener("dragover",event=>{if(event.target===list&&event.dataTransfer.types.includes("text/plain"))event.preventDefault();});
+    list.addEventListener("drop",event=>{if(event.target===list){event.preventDefault();const id=event.dataTransfer.getData("text/plain");if(id)moveNode(id,null,false);}});
+    box.append(list);
   }
   function renderProperties() {
     const box = $("studio-properties");
@@ -187,7 +324,10 @@
     box.append(label("Text alignment", align));
     const remove = document.createElement("button");
     remove.type = "button"; remove.className = "studio-action"; remove.textContent = "Delete selected element";
-    remove.onclick = () => { doc.nodes = doc.nodes.filter((x) => x.id !== node.id); selectedId = doc.nodes[0]?.id || null; render(); };
+    const duplicate=document.createElement("button");
+    duplicate.type="button";duplicate.className="studio-action";duplicate.textContent="Duplicate with children";
+    duplicate.onclick=()=>duplicateNodeTree(node.id);box.append(duplicate);
+    remove.onclick = () => deleteNodeTree(node.id);
     box.append(remove);
   }
   function normalColor(value, fallback) {
@@ -198,6 +338,7 @@
     $("studio-doc-title").value = doc.title;
     $("studio-frame").title = doc.title + " preview";
     renderProperties();
+    renderLayers();
     renderCanvas();
   }
   function addNode(type) {
@@ -209,8 +350,11 @@
       image:{text:"",alt:"Describe this image",src:"",styles:{borderRadius:"14px",objectFit:"cover"}},
       product:{text:"",alt:"Product name",src:"",styles:{borderRadius:"14px"}}
     };
-    const node = {id:uid(),type,...samples[type]};
-    doc.nodes.push(node); selectedId=node.id; render();
+    const selected=currentNode();
+    const parent_id=selected?.type==="section"?selected.id:(selected?.parent_id||null);
+    const node = {id:uid(),type,parent_id,...samples[type]};
+    const at=selected?doc.nodes.indexOf(selected)+1:doc.nodes.length;
+    doc.nodes.splice(Math.max(0,at),0,node);selectedId=node.id;render();
   }
   function insertAsset(asset) {
     const add = async () => {
@@ -227,6 +371,7 @@
       } else {
         const node={id:uid(),type:"image",text:"",...imageData,
           styles:{width:"100%",maxWidth:"100%",borderRadius:"14px",objectFit:"cover"}};
+        node.parent_id=currentNode()?.type==="section"?currentNode().id:(currentNode()?.parent_id||null);
         doc.nodes.push(node); selectedId=node.id;
       }
       render();
@@ -284,6 +429,7 @@
     });
     const saved=await request("/api/design/assets/upload",{method:"POST",body:JSON.stringify({filename:file.name,mime_type:file.type,data_base64:encoded,alt:file.name.replace(/\.[^.]+$/,"")})});
     const node={id:uid(),type:"image",text:"",src:saved.src,alt:saved.alt||file.name,provider:"local upload",attribution:"",source_url:"",creator_url:"",styles:{width:"100%",borderRadius:"14px",objectFit:"cover"}};
+    const selected=currentNode();node.parent_id=selected?.type==="section"?selected.id:(selected?.parent_id||null);
     doc.nodes.push(node);selectedId=node.id;render();await loadLocalAssets();
     note("Image copied into your active workspace: design-assets/"+saved.filename);
   }
@@ -308,6 +454,56 @@
     try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));selectedId=doc.nodes[0]?.id||null;render();note("Opened "+doc.title+"."); }
     catch(error){note(error.message,true);}
   }
+  async function exportReactZip() {
+    doc.title=$("studio-doc-title").value.trim()||"Untitled design";
+    try {
+      const response=await fetch("/api/design/studio/export/react",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
+      if(!response.ok){const body=await response.json();throw new Error(body.error||"React/Vite export failed.");}
+      const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=url;a.download=(doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"")||"goks-design")+"-react-vite.zip";
+      document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+      note("React/Vite project downloaded. Extract it, run npm install, then npm run dev.");
+    }catch(error){note(error.message,true);}
+  }
+  async function loadReusableComponents() {
+    try {
+      const items=await request("/api/design/studio/components");
+      const box=$("studio-component-list");box.innerHTML="";
+      if(!items.length){box.textContent="No reusable components saved yet.";return;}
+      items.forEach(item=>{
+        const row=document.createElement("div");row.className="studio-component-row";
+        const label=document.createElement("span");label.textContent=item.title+" · "+item.elements+" layers";
+        const button=document.createElement("button");button.type="button";button.className="mini";button.textContent="Insert";
+        button.onclick=()=>insertReusableComponent(item.name);
+        row.append(label,button);box.append(row);
+      });
+    }catch(error){note(error.message,true);}
+  }
+  async function saveSelectedComponent() {
+    const node=currentNode();if(!node){note("Select a layer to save as a reusable component.",true);return;}
+    const name=$("studio-component-name").value.trim();
+    if(!name){note("Give this reusable component a name first.",true);$("studio-component-name").focus();return;}
+    const selected=[node,...descendantsOf(node.id)].map(item=>({...item,styles:{...(item.styles||{})}}));
+    try {
+      const saved=await request("/api/design/studio/components",{method:"POST",body:JSON.stringify({name,title:name,nodes:selected})});
+      note("Reusable component saved: "+saved.title+" v"+saved.version+".");
+      $("studio-component-name").value="";
+      await loadReusableComponents();
+    }catch(error){note(error.message,true);}
+  }
+  async function insertReusableComponent(name) {
+    try {
+      const component=await request("/api/design/studio/components/"+encodeURIComponent(name));
+      const originals=component.nodes||[],remap=new Map(originals.map(node=>[node.id,uid()]));
+      const selected=currentNode(),rootParent=selected?.type==="section"?selected.id:(selected?.parent_id||null);
+      const copies=originals.map(node=>({...JSON.parse(JSON.stringify(node)),id:remap.get(node.id),
+        parent_id:remap.has(node.parent_id)?remap.get(node.parent_id):rootParent,
+        component_id:node.parent_id?node.component_id||"":component.id,
+        component_name:component.title}));
+      doc.nodes.push(...copies);selectedId=copies[0]?.id||selectedId;render();
+      note("Inserted reusable component: "+component.title+".");
+    }catch(error){note(error.message,true);}
+  }
   async function exportZip() {
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
@@ -320,7 +516,7 @@
     } catch(error){note(error.message,true);}
   }
   function sendToAI() {
-    const summary={title:doc.title,theme:doc.theme,elements:doc.nodes.map((n)=>({type:n.type,text:n.text,alt:n.alt,src:n.src,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles}))};
+    const summary={title:doc.title,theme:doc.theme,elements:doc.nodes.map((n)=>({id:n.id,parent_id:n.parent_id,type:n.type,text:n.text,alt:n.alt,src:n.src,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles,component_id:n.component_id,component_name:n.component_name}))};
     const inputBox=$("input");
     inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
     $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
@@ -333,7 +529,7 @@
     if(!studio.hidden){
       $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;
       $("studioBtn").setAttribute("aria-pressed","true");
-      render();loadLocalAssets();loadDocuments();
+      render();loadLocalAssets();loadDocuments();loadReusableComponents();
       if(!lastAssets.length)searchImages();
     } else {
       $("main").hidden=false;$("studioBtn").setAttribute("aria-pressed","false");
@@ -345,7 +541,7 @@
     if($("studio").hidden){
       $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;$("studio").hidden=false;
       $("studioBtn").setAttribute("aria-pressed","true");
-      render();loadLocalAssets();loadDocuments();
+      render();loadLocalAssets();loadDocuments();loadReusableComponents();
     }
     insertAsset(asset);
   });
@@ -366,6 +562,13 @@
     $("studio-upload")?.addEventListener("change",(event)=>uploadImage(event.target.files[0]).catch((error)=>note(error.message,true)));
     $("studio-save")?.addEventListener("click",saveDoc);
     $("studio-export")?.addEventListener("click",exportZip);
+    $("studio-export-react")?.addEventListener("click",exportReactZip);
+    $("studio-save-component")?.addEventListener("click",saveSelectedComponent);
+    $("studio-layer-up")?.addEventListener("click",()=>{if(selectedId)moveLayer(selectedId,-1);});
+    $("studio-layer-down")?.addEventListener("click",()=>{if(selectedId)moveLayer(selectedId,1);});
+    $("studio-layer-nest")?.addEventListener("click",nestSelected);
+    $("studio-layer-unnest")?.addEventListener("click",unnestSelected);
+    $("studio-refresh-components")?.addEventListener("click",loadReusableComponents);
     $("studio-ai")?.addEventListener("click",sendToAI);
     $("studio-documents")?.addEventListener("change",(event)=>openDocument(event.target.value));
     $("studio-doc-title")?.addEventListener("change",()=>{doc.title=$("studio-doc-title").value;updateCode();});
