@@ -1,0 +1,345 @@
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from html.parser import HTMLParser
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[2]
+ARTIFACTS = Path(os.environ.get("UI_ARTIFACT_DIR", ROOT / "ui-artifacts"))
+ARTIFACTS.mkdir(parents=True, exist_ok=True)
+
+
+class MarkupAudit(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.ids = []
+        self.labels_for = set()
+        self.controls = []
+        self.buttons_without_type = []
+        self.images_without_alt = []
+        self.label_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if attrs.get("id"):
+            self.ids.append(attrs["id"])
+        if tag == "label":
+            self.label_depth += 1
+            if attrs.get("for"):
+                self.labels_for.add(attrs["for"])
+        if tag in {"input", "select", "textarea"}:
+            self.controls.append({
+                "id": attrs.get("id"),
+                "type": attrs.get("type", ""),
+                "aria": bool(attrs.get("aria-label") or attrs.get("aria-labelledby")),
+                "nested": self.label_depth > 0,
+            })
+        if tag == "button" and attrs.get("type") not in {"button", "submit", "reset"}:
+            self.buttons_without_type.append(attrs.get("id", "(unnamed button)"))
+        if tag == "img" and "alt" not in attrs:
+            self.images_without_alt.append(attrs.get("src", "(image without src)"))
+
+    def handle_endtag(self, tag):
+        if tag == "label" and self.label_depth:
+            self.label_depth -= 1
+
+
+def audit_markup():
+    source = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    parser = MarkupAudit()
+    parser.feed(source)
+    duplicates = sorted({item for item in parser.ids if parser.ids.count(item) > 1})
+    unlabeled = [
+        item for item in parser.controls
+        if item["type"] != "hidden"
+        and not (item["aria"] or item["nested"] or item["id"] in parser.labels_for)
+    ]
+    problems = []
+    if duplicates:
+        problems.append("Duplicate HTML ids: " + ", ".join(duplicates))
+    if parser.buttons_without_type:
+        problems.append("Buttons missing an explicit type: " + ", ".join(parser.buttons_without_type))
+    if parser.images_without_alt:
+        problems.append("Images missing alt text: " + ", ".join(parser.images_without_alt))
+    if unlabeled:
+        problems.append("Form controls without an accessible label: " + json.dumps(unlabeled))
+    if problems:
+        raise AssertionError("\n".join(problems))
+    scripts = __import__("re").findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", source, flags=__import__("re").I)
+    if not scripts:
+        raise AssertionError("No inline JavaScript was found in static/index.html")
+    node = __import__("shutil").which("node")
+    if node:
+        for index, content in enumerate(scripts):
+            path = ARTIFACTS / f"inline-script-{index}.js"
+            path.write_text(content, encoding="utf-8")
+            checked = subprocess.run([node, "--check", str(path)], text=True, capture_output=True)
+            if checked.returncode:
+                raise AssertionError("Inline JavaScript syntax check failed:\n" + checked.stderr)
+    print(
+        "Markup audit passed: "
+        f"{len(parser.ids)} ids, {len(parser.controls)} form controls, "
+        f"{len(parser.images_without_alt)} missing image alt labels, "
+        f"{len(scripts)} inline script block(s)."
+    )
+
+
+def choose_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def wait_for_server(url, process, timeout=60):
+    deadline = time.time() + timeout
+    last_error = None
+    while time.time() < deadline:
+        if process.poll() is not None:
+            output = process.stdout.read() if process.stdout else ""
+            raise RuntimeError("Workbench server exited before becoming ready:\n" + output)
+        try:
+            with urllib.request.urlopen(url, timeout=2) as response:
+                if response.status == 200:
+                    return
+        except Exception as exc:
+            last_error = exc
+        time.sleep(0.5)
+    raise RuntimeError(f"Workbench server did not become ready: {last_error}")
+
+
+def as_list(value, label):
+    if isinstance(value, list):
+        return value
+    if isinstance(value, dict):
+        for key in ("items", "components", "templates", "presets", "patterns", "references"):
+            if isinstance(value.get(key), list):
+                return value[key]
+    raise AssertionError(f"{label} endpoint did not return a list")
+
+
+def check_page_geometry(page, label):
+    result = page.evaluate("""() => {
+      const width = document.documentElement.clientWidth;
+      const docWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+      const rect = (selector) => {
+        const node = document.querySelector(selector);
+        if (!node || !node.getBoundingClientRect().width) return null;
+        const r = node.getBoundingClientRect();
+        return {left:r.left, right:r.right, top:r.top, bottom:r.bottom, width:r.width, height:r.height};
+      };
+      const boxes = ['.lib-head', '.lib-body', '#lib-list', '#lib-detail', '.lib-h', '.template-notice', '.pv-wrap']
+        .map(selector => ({selector, box:rect(selector)})).filter(x => x.box);
+      const outside = boxes.filter(x => x.box.left < -1 || x.box.right > width + 1);
+      const siblings = [];
+      const list = rect('#lib-list'), detail = rect('#lib-detail');
+      if (list && detail) {
+        const xOverlap = Math.min(list.right, detail.right) - Math.max(list.left, detail.left);
+        const yOverlap = Math.min(list.bottom, detail.bottom) - Math.max(list.top, detail.top);
+        if (xOverlap > 1 && yOverlap > 1) siblings.push('Design library list and detail panels overlap.');
+      }
+      const textOverflow = [...document.querySelectorAll('#lib-detail h2, #lib-detail h3, #lib-detail p, #lib-detail .template-notice')]
+        .filter(node => {
+          const s = getComputedStyle(node);
+          return node.getBoundingClientRect().width > 0 &&
+            node.scrollWidth > node.clientWidth + 3 &&
+            !['hidden','clip','auto','scroll'].includes(s.overflowX) &&
+            s.whiteSpace !== 'nowrap';
+        }).slice(0, 12).map(node => (node.tagName.toLowerCase()+': '+node.textContent.trim().slice(0,90)));
+      return {width, docWidth, boxes, outside, siblings, textOverflow};
+    }""")
+    problems = []
+    if result["docWidth"] > result["width"] + 1:
+        problems.append(f"document overflows horizontally ({result['docWidth']}px > {result['width']}px)")
+    if result["outside"]:
+        problems.append("library elements extend beyond the viewport: " + json.dumps(result["outside"]))
+    if result["siblings"]:
+        problems.extend(result["siblings"])
+    if result["textOverflow"]:
+        problems.append("text clips without a scrolling container: " + json.dumps(result["textOverflow"]))
+    if problems:
+        raise AssertionError(f"{label}: " + "; ".join(problems))
+    print(f"{label}: {result['width']}px viewport, no page-level horizontal overflow or panel collision.")
+
+
+def check_template_layout(preview_page, name, html, width):
+    preview_page.set_viewport_size({"width": width, "height": 900})
+    preview_page.set_content(html, wait_until="load")
+    preview_page.wait_for_timeout(80)
+    metrics = preview_page.evaluate("""() => {
+      const width = document.documentElement.clientWidth;
+      const docWidth = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+      const clipped = [...document.querySelectorAll('h1,h2,h3,p,label,button,a,th,td')]
+        .filter(node => {
+          const s = getComputedStyle(node);
+          return node.getBoundingClientRect().width > 0 &&
+            node.scrollWidth > node.clientWidth + 3 &&
+            !['hidden','clip','auto','scroll'].includes(s.overflowX) &&
+            s.whiteSpace !== 'nowrap';
+        }).slice(0, 8).map(node => node.tagName.toLowerCase()+': '+node.textContent.trim().slice(0,70));
+      const overflowElements = [...document.body.querySelectorAll('*')]
+        .map(node => ({node, rect:node.getBoundingClientRect()}))
+        .filter(item => item.rect.width > 0 && item.rect.right > width + 1)
+        .sort((a,b) => b.rect.right - a.rect.right)
+        .slice(0, 10)
+        .map(({node,rect}) => {
+          const style=getComputedStyle(node);
+          return {
+            tag:node.tagName.toLowerCase(), id:node.id, className:typeof node.className==='string'?node.className:'',
+            text:(node.textContent||'').trim().slice(0,65),
+            left:Math.round(rect.left), right:Math.round(rect.right), width:Math.round(rect.width),
+            cssWidth:style.width, minWidth:style.minWidth, margin:style.margin, padding:style.padding,
+            display:style.display, position:style.position, transform:style.transform
+          };
+        });
+      return {width, docWidth, clipped, overflowElements};
+    }""")
+    if metrics["docWidth"] > metrics["width"] + 2:
+        raise AssertionError(
+            f"Template {name} overflows at {width}px: "
+            f"document width {metrics['docWidth']}px; overflowing elements: {metrics['overflowElements']}."
+        )
+    if metrics["clipped"]:
+        raise AssertionError(
+            f"Template {name} has clipped text at {width}px: {metrics['clipped']}"
+        )
+
+
+def main():
+    audit_markup()
+    temp_root = Path(tempfile.mkdtemp(prefix="workbench-ui-qa-"))
+    port = choose_port()
+    base_url = f"http://127.0.0.1:{port}"
+    env = os.environ.copy()
+    env["WORKBENCH_HOME"] = str(temp_root / "data")
+    env["WORKSPACE"] = str(temp_root / "workspace")
+    env["OLLAMA_URL"] = "http://127.0.0.1:9"
+    env["PORT"] = str(port)
+    process = subprocess.Popen(
+        [sys.executable, "-m", "uvicorn", "server:app", "--host", "127.0.0.1",
+         "--port", str(port), "--log-level", "warning"],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    )
+    try:
+        wait_for_server(base_url + "/api/status", process)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            page = browser.new_page(viewport={"width": 1440, "height": 1000})
+            page_errors = []
+            page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
+
+            endpoints = {
+                "components": ("/api/design/components", 47),
+                "templates": ("/api/design/templates", 16),
+                "presets": ("/api/design/presets", 5),
+                "patterns": ("/api/design/patterns", 12),
+                "references": ("/api/design/references", 9),
+            }
+            data = {}
+            for key, (route, minimum) in endpoints.items():
+                response = page.request.get(base_url + route)
+                if response.status != 200:
+                    raise AssertionError(f"{route} returned HTTP {response.status}")
+                rows = as_list(response.json(), key)
+                if len(rows) < minimum:
+                    raise AssertionError(f"{route} returned {len(rows)} items; expected at least {minimum}")
+                data[key] = rows
+                print(f"{route}: {len(rows)} records.")
+
+            templates = data["templates"]
+            preview_page = browser.new_page(viewport={"width": 375, "height": 900})
+            for template in templates:
+                name = template.get("name")
+                if not name:
+                    raise AssertionError("A template record is missing its name.")
+                response = page.request.get(
+                    base_url + f"/api/design/templates/{name}/preview?theme=light"
+                )
+                if response.status != 200:
+                    raise AssertionError(f"Template preview {name} returned HTTP {response.status}")
+                rendered = response.text()
+                if len(rendered) < 300 or "<html" not in rendered.lower():
+                    raise AssertionError(f"Template preview {name} returned incomplete HTML.")
+                for width in (375, 768, 1440):
+                    check_template_layout(preview_page, name, rendered, width)
+            preview_page.close()
+            print(f"All {len(templates)} templates rendered at phone, tablet and desktop widths.")
+
+            page.locator("#libBtn").click()
+            page.locator("#lib-list button").first.wait_for(timeout=30000)
+            page.wait_for_function(
+                "() => document.querySelector('#lib-detail')?.textContent.trim().length > 0",
+                timeout=30000,
+            )
+            check_page_geometry(page, "Design library desktop")
+            page.screenshot(path=str(ARTIFACTS / "design-library-desktop.png"), full_page=True)
+
+            for button_id in ("lib-components", "lib-templates", "lib-themes", "lib-patterns", "lib-references"):
+                page.locator("#" + button_id).click()
+                page.wait_for_timeout(180)
+                if not page.locator("#lib-list button").count():
+                    raise AssertionError(f"Design library tab {button_id} did not populate its list.")
+
+            page.locator("#lib-search").fill("mit")
+            if not page.locator("#lib-list button").count():
+                raise AssertionError("Open-source reference search for 'mit' returned no matches.")
+            page.locator("#lib-search").fill("")
+
+            page.locator("#lib-templates").click()
+            page.locator("#lib-list button").first.click()
+            frame = page.frame_locator("#lib-detail iframe")
+            frame.locator("body").wait_for(timeout=30000)
+            page.set_viewport_size({"width": 375, "height": 900})
+            page.wait_for_timeout(150)
+            check_page_geometry(page, "Design library phone")
+
+            for size, expected in (("phone", 360), ("tablet", 768)):
+                page.locator(f'.seg[aria-label="Preview size"] button[data-v="{size}"]').click()
+                page.wait_for_timeout(150)
+                actual = frame.locator("body").evaluate("() => window.innerWidth")
+                if actual != expected:
+                    raise AssertionError(
+                        f"{size.title()} preview reports {actual}px; expected {expected}px."
+                    )
+                check_page_geometry(page, f"{size.title()} preview panel")
+            page.screenshot(path=str(ARTIFACTS / "design-library-phone-tablet-preview.png"), full_page=True)
+
+            page.locator('.seg[aria-label="Preview theme"] button[data-v="dark"]').click()
+            page.wait_for_timeout(120)
+            page.locator('.seg[aria-label="Preview theme"] button[data-v="light"]').click()
+            page.set_viewport_size({"width": 768, "height": 900})
+            check_page_geometry(page, "Design library tablet")
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator('.seg[aria-label="Preview size"] button[data-v="desktop"]').click()
+            page.wait_for_timeout(150)
+            check_page_geometry(page, "Design library desktop after theme and size switching")
+            page.screenshot(path=str(ARTIFACTS / "design-library-desktop-preview.png"), full_page=True)
+
+            browser.close()
+            if page_errors:
+                raise AssertionError("Browser JavaScript errors:\n" + "\n".join(page_errors))
+        print("Browser smoke test passed: all tabs, template previews, theme switching and responsive widths.")
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+        if process.stdout:
+            log = process.stdout.read()
+            if process.returncode not in (0, -15, 143) and log.strip():
+                print("Workbench server output:\n" + log, file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
