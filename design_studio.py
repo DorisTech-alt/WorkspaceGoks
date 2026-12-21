@@ -53,7 +53,7 @@ def _clean_query(value: str) -> str:
 def _https_url(value: str) -> str:
     value = str(value or "").strip()[:1200]
     parsed = urlparse(value)
-    if parsed.scheme == "https" and parsed.netloc and not parsed.username and not parsed.password and not re.search(r"\\s", value):
+    if parsed.scheme == "https" and parsed.netloc and not parsed.username and not parsed.password and not re.search(r"\s", value):
         return value
     return ""
 
@@ -260,7 +260,7 @@ def _safe_document(data: dict) -> dict:
             "license": str(item.get("license") or "")[:80],
             "license_url": _https_url(item.get("license_url") or ""),
         }
-        local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\\\" not in node["src"]
+        local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\" not in node["src"]
         if node["src"] and not (_https_url(node["src"]) or local_src):
             node["src"] = ""
         clean_nodes.append(node)

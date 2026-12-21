@@ -88,6 +88,41 @@ class DesignStudioStorageTests(unittest.TestCase):
             self.assertIn('src="assets/shoe.png"', zipped.read("index.html").decode())
             self.assertEqual(zipped.read("assets/shoe.png"), PIXEL_PNG)
 
+    def test_product_card_exports_selected_local_image(self):
+        asset_dir = self.workspace / "design-assets"
+        asset_dir.mkdir()
+        (asset_dir / "product.png").write_bytes(PIXEL_PNG)
+        archive = design_studio.export_document({
+            "id": "export-product-01", "title": "Product catalogue",
+            "nodes": [{"id": "product-1", "type": "product", "src": "/files/design-assets/product.png",
+                       "alt": "Leather shoulder bag"}],
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            page = zipped.read("index.html").decode()
+            self.assertIn('<article class="studio-product">', page)
+            self.assertIn('src="assets/product.png"', page)
+            self.assertIn("Leather shoulder bag", page)
+            self.assertEqual(zipped.read("assets/product.png"), PIXEL_PNG)
+
+    def test_unsafe_attribution_urls_are_not_persisted_or_rendered(self):
+        saved = design_studio.save_document({
+            "id": "safe-links-0001", "title": "Unsafe links",
+            "nodes": [{"id": "image-1", "type": "image",
+                       "src": "https://images.example/photo.jpg",
+                       "attribution": "Photo credit",
+                       "source_url": "javascript:alert(1)",
+                       "creator_url": "https://user:password@example.com/photo",
+                       "license_url": "data:text/html,unsafe"}],
+        })
+        node = saved["nodes"][0]
+        self.assertEqual(node["source_url"], "")
+        self.assertEqual(node["creator_url"], "")
+        self.assertEqual(node["license_url"], "")
+        page, _css = design_studio.render_document(saved)
+        self.assertNotIn("javascript:", page)
+        self.assertNotIn("data:text/html", page)
+        self.assertNotIn("user:password@", page)
+
     def test_unsplash_export_keeps_hotlinked_image_and_clickable_attribution(self):
         archive = design_studio.export_document({
             "id": "export-design-002", "title": "Editorial store",
