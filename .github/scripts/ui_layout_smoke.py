@@ -323,6 +323,31 @@ def main():
 
             if "Image library" not in page.locator("#lib-detail").inner_text():
                 raise AssertionError("Design Library image tab did not render its image discovery panel.")
+            page.set_viewport_size({"width": 375, "height": 900})
+            check_page_geometry(page, "Design library Images phone")
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            mock_image = {
+                "provider": "openverse", "query": "mock product photo", "configured": True, "total": 1,
+                "results": [{
+                    "id": "mock-photo-1", "provider": "openverse", "title": "Mock product photograph",
+                    "creator": "Goks QA", "creator_url": "https://example.org/creator",
+                    "source_url": "https://openverse.org/image/mock-photo-1",
+                    "src": "https://images.example/mock-product.jpg",
+                    "thumbnail": "https://images.example/mock-product-thumb.jpg",
+                    "license": "BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
+                    "attribution": "Mock product photograph by Goks QA"
+                }]
+            }
+            page.route("**/api/design/assets/search?*", lambda route: route.fulfill(
+                status=200, content_type="application/json", body=json.dumps(mock_image)))
+            page.locator("#lib-search").fill("mock product photo")
+            page.locator("#lib-detail").get_by_role("button", name="Search images").click()
+            page.locator("#lib-detail").get_by_role("button", name="Use in Visual Studio").wait_for(timeout=10000)
+            page.locator("#lib-detail").get_by_role("button", name="Use in Visual Studio").click()
+            page.wait_for_function(
+                "() => document.querySelector('#studio-html-code')?.value.includes('https://images.example/mock-product.jpg')",
+                timeout=10000,
+            )
             page.locator("#lib-references").click()
             page.locator("#lib-search").fill("mit")
             if not page.locator("#lib-list button").count():
@@ -358,8 +383,14 @@ def main():
             page.wait_for_timeout(150)
             check_page_geometry(page, "Design library desktop after theme and size switching")
             page.screenshot(path=str(ARTIFACTS / "design-library-desktop-preview.png"), full_page=True)
+            page.locator("#lib-detail").get_by_role("button", name="Continue with AI").wait_for(timeout=10000)
+            page.locator("#lib-detail").get_by_role("button", name="Continue with AI").click()
+            if "template:" not in page.locator("#input").input_value():
+                raise AssertionError("Page template did not hand off its template reference to the AI chat.")
+            page.locator("#libBtn").click()
 
-            page.locator("#studioBtn").click()
+            if page.locator("#studio").is_hidden():
+                page.locator("#studioBtn").click()
             page.locator("#studio-frame").wait_for(timeout=15000)
             page.locator("#studio-add-image").click()
             page.locator("#studio-add-heading").click()
