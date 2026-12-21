@@ -315,12 +315,15 @@ def main():
             check_page_geometry(page, "Design library desktop")
             page.screenshot(path=str(ARTIFACTS / "design-library-desktop.png"), full_page=True)
 
-            for button_id in ("lib-components", "lib-templates", "lib-themes", "lib-patterns", "lib-references"):
+            for button_id in ("lib-components", "lib-templates", "lib-themes", "lib-patterns", "lib-references", "lib-images"):
                 page.locator("#" + button_id).click()
                 page.wait_for_timeout(180)
                 if not page.locator("#lib-list button").count():
                     raise AssertionError(f"Design library tab {button_id} did not populate its list.")
 
+            if "Image library" not in page.locator("#lib-detail").inner_text():
+                raise AssertionError("Design Library image tab did not render its image discovery panel.")
+            page.locator("#lib-references").click()
             page.locator("#lib-search").fill("mit")
             if not page.locator("#lib-list button").count():
                 raise AssertionError("Open-source reference search for 'mit' returned no matches.")
