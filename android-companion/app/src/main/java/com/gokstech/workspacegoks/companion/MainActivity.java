@@ -49,8 +49,9 @@ public final class MainActivity extends Activity {
     private static final String PREFS = "workspacegoks_companion";
     private static final String TOKEN_KEY = "encrypted_session";
     private static final String IP_KEY = "paired_laptop_ip";
+    private static final String PORT_KEY = "paired_laptop_port";
     private static final String KEY_ALIAS = "WorkspaceGoks.Companion.SessionKey";
-    private static final int PORT = 8765;
+    private static final int DEFAULT_PORT = 8765;
 
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
@@ -60,6 +61,7 @@ public final class MainActivity extends Activity {
     private EditText ipInput;
     private EditText pinInput;
     private Button connectButton;
+    private int activePort = DEFAULT_PORT;
 
     @Override
     public void onCreate(Bundle state) {
@@ -149,7 +151,7 @@ public final class MainActivity extends Activity {
         laptopLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         card.addView(laptopLabel);
 
-        ipInput = input("Example: 192.168.1.20", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        ipInput = input("Example: 192.168.1.20:8765", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         String savedIp = preferences.getString(IP_KEY, "");
         if (!savedIp.isEmpty()) ipInput.setText(savedIp);
         LinearLayout.LayoutParams fieldParams = params(-1, -2);
@@ -180,8 +182,9 @@ public final class MainActivity extends Activity {
         card.addView(reopen, reopenParams);
         String rememberedIp = preferences.getString(IP_KEY, "");
         String rememberedToken = readToken();
+        activePort = preferences.getInt(PORT_KEY, DEFAULT_PORT);
         reopen.setEnabled(!rememberedIp.isEmpty() && rememberedToken != null);
-        reopen.setOnClickListener(v -> openLaptop(rememberedIp, rememberedToken));
+        reopen.setOnClickListener(v -> openLaptop(rememberedIp, activePort, rememberedToken));
 
         connectionStatus = text(
             "On your laptop: open Workbench → Connections → Connect your phone to this laptop → Enable phone pairing.",
@@ -213,9 +216,17 @@ public final class MainActivity extends Activity {
     }
 
     private void confirmLaptopAccess() {
-        String ip = ipInput.getText().toString().trim();
+        String rawAddress = ipInput.getText().toString().trim();
+        String ip = rawAddress;
+        int port = DEFAULT_PORT;
+        int separator = rawAddress.lastIndexOf(':');
+        if (separator > 0) {
+            ip = rawAddress.substring(0, separator).trim();
+            try { port = Integer.parseInt(rawAddress.substring(separator + 1).trim()); }
+            catch (NumberFormatException ignored) { port = -1; }
+        }
         String code = pinInput.getText().toString().trim();
-        if (!isPrivateIpv4(ip)) {
+        if (!isPrivateIpv4(ip) || port < 1 || port > 65535) {
             connectionStatus.setText("Enter a private IPv4 address from your laptop's Workbench pairing screen.");
             return;
         }
@@ -223,11 +234,12 @@ public final class MainActivity extends Activity {
             connectionStatus.setText("Enter the six-digit pairing code displayed on your laptop.");
             return;
         }
+        final int selectedPort = port;
         new AlertDialog.Builder(this)
             .setTitle("Allow laptop connection?")
-            .setMessage("WorkspaceGoks Companion will connect to " + ip + " on your private Wi-Fi and open the Workbench session you approve with the pairing code. Continue?")
+            .setMessage("WorkspaceGoks Companion will connect to " + ip + ":" + selectedPort + " on your private Wi-Fi and open the Workbench session you approve with the pairing code. Continue?")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Allow connection", (dialog, which) -> pairWithLaptop(ip, code))
+            .setPositiveButton("Allow connection", (dialog, which) -> pairWithLaptop(ip, selectedPort, code))
             .show();
     }
 
@@ -245,13 +257,13 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void pairWithLaptop(String ip, String code) {
+    private void pairWithLaptop(String ip, int port, String code) {
         connectButton.setEnabled(false);
         connectionStatus.setText("Requesting access from your laptop…");
         network.execute(() -> {
             HttpURLConnection connection = null;
             try {
-                URL url = new URL("http://" + ip + ":" + PORT + "/api/remote/pair");
+                URL url = new URL("http://" + ip + ":" + port + "/api/remote/pair");
                 connection = (HttpURLConnection) url.openConnection();
                 connection.setRequestMethod("POST");
                 connection.setConnectTimeout(7000);
@@ -269,8 +281,8 @@ public final class MainActivity extends Activity {
                     throw new IllegalStateException(response.optString("error", "Laptop pairing was refused."));
                 }
                 String token = response.getString("token");
-                savePairing(ip, token);
-                runOnUiThread(() -> openLaptop(ip, token));
+                savePairing(ip, port, token);
+                runOnUiThread(() -> openLaptop(ip, port, token));
             } catch (Exception ex) {
                 runOnUiThread(() -> {
                     connectionStatus.setText("Could not connect: " + ex.getMessage() +
@@ -293,9 +305,10 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void savePairing(String ip, String token) throws Exception {
+    private void savePairing(String ip, int port, String token) throws Exception {
         String encrypted = encrypt(token);
-        preferences.edit().putString(IP_KEY, ip).putString(TOKEN_KEY, encrypted).apply();
+        preferences.edit().putString(IP_KEY, ip).putInt(PORT_KEY, port).putString(TOKEN_KEY, encrypted).apply();
+        activePort = port;
     }
 
     private String readToken() {
@@ -340,19 +353,20 @@ public final class MainActivity extends Activity {
         return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
     }
 
-    private void openLaptop(String ip, String token) {
-        String baseUrl = "http://" + ip + ":" + PORT;
+    private void openLaptop(String ip, int port, String token) {
+        activePort = port;
+        String baseUrl = "http://" + ip + ":" + port;
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.removeAllCookies(removed -> cookies.setCookie(
             baseUrl, "goks_session=" + token + "; Path=/; HttpOnly; SameSite=Strict",
             saved -> {
                 cookies.flush();
-                runOnUiThread(() -> showWorkspace(ip, baseUrl));
+                runOnUiThread(() -> showWorkspace(ip, port, baseUrl));
             }));
     }
 
-    private void showWorkspace(String ip, String baseUrl) {
+    private void showWorkspace(String ip, int port, String baseUrl) {
         root = column();
         root.setBackgroundColor(0xFFF4F7F8);
 
@@ -379,7 +393,7 @@ public final class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri.getHost() != null && uri.getHost().equals(ip) && uri.getPort() == PORT) return false;
+                if (uri.getHost() != null && uri.getHost().equals(ip) && uri.getPort() == port) return false;
                 try {
                     startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri));
                 } catch (Exception ignored) { }
@@ -388,11 +402,11 @@ public final class MainActivity extends Activity {
         });
         root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
-        disconnect.setOnClickListener(v -> disconnectFromLaptop(ip, readToken()));
+        disconnect.setOnClickListener(v -> disconnectFromLaptop(ip, port, readToken()));
         webView.loadUrl(baseUrl + "/");
     }
 
-    private void disconnectFromLaptop(String ip, String token) {
+    private void disconnectFromLaptop(String ip, int port, String token) {
         new AlertDialog.Builder(this)
             .setTitle("Disconnect from laptop?")
             .setMessage("This removes the companion's saved session and revokes this phone's pairing on the laptop.")
@@ -400,7 +414,7 @@ public final class MainActivity extends Activity {
             .setPositiveButton("Disconnect", (dialog, which) -> network.execute(() -> {
                 try {
                     if (token != null) {
-                        URL url = new URL("http://" + ip + ":" + PORT + "/api/remote/unpair");
+                        URL url = new URL("http://" + ip + ":" + port + "/api/remote/unpair");
                         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
                         connection.setRequestMethod("POST");
                         connection.setConnectTimeout(4000);
@@ -415,7 +429,7 @@ public final class MainActivity extends Activity {
                         connection.disconnect();
                     }
                 } catch (Exception ignored) { }
-                preferences.edit().remove(TOKEN_KEY).remove(IP_KEY).apply();
+                preferences.edit().remove(TOKEN_KEY).remove(IP_KEY).remove(PORT_KEY).apply();
                 CookieManager.getInstance().removeAllCookies(removed -> runOnUiThread(this::showConnectScreen));
             }))
             .show();
