@@ -1,12 +1,12 @@
 #define AppName "Workbench"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 
 [Setup]
 AppId={{B6E4A1F2-7C3D-4E58-9A1B-2F6D8C0E5A47}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=Workbench
-DefaultDirName={autopf}\{#AppName}
+AppPublisher=Goks Tech
+DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
