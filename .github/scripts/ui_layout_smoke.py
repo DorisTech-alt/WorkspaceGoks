@@ -186,12 +186,27 @@ def check_template_layout(preview_page, name, html, width):
             !['hidden','clip','auto','scroll'].includes(s.overflowX) &&
             s.whiteSpace !== 'nowrap';
         }).slice(0, 8).map(node => node.tagName.toLowerCase()+': '+node.textContent.trim().slice(0,70));
-      return {width, docWidth, clipped};
+      const overflowElements = [...document.body.querySelectorAll('*')]
+        .map(node => ({node, rect:node.getBoundingClientRect()}))
+        .filter(item => item.rect.width > 0 && item.rect.right > width + 1)
+        .sort((a,b) => b.rect.right - a.rect.right)
+        .slice(0, 10)
+        .map(({node,rect}) => {
+          const style=getComputedStyle(node);
+          return {
+            tag:node.tagName.toLowerCase(), id:node.id, className:typeof node.className==='string'?node.className:'',
+            text:(node.textContent||'').trim().slice(0,65),
+            left:Math.round(rect.left), right:Math.round(rect.right), width:Math.round(rect.width),
+            cssWidth:style.width, minWidth:style.minWidth, margin:style.margin, padding:style.padding,
+            display:style.display, position:style.position, transform:style.transform
+          };
+        });
+      return {width, docWidth, clipped, overflowElements};
     }""")
     if metrics["docWidth"] > metrics["width"] + 2:
         raise AssertionError(
             f"Template {name} overflows at {width}px: "
-            f"document width {metrics['docWidth']}px."
+            f"document width {metrics['docWidth']}px; overflowing elements: {metrics['overflowElements']}."
         )
     if metrics["clipped"]:
         raise AssertionError(
