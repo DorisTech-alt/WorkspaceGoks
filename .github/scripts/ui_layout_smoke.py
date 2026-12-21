@@ -231,7 +231,21 @@ def check_studio_geometry(page, label):
       const left=rect('.studio-side:not(.right)'), work=rect('.studio-workspace'), right=rect('.studio-side.right');
       const overlap=(a,b)=>a && b && Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
       if (overlap(left,work) || overlap(left,right) || overlap(work,right)) collisions.push('Studio panels overlap.');
-      return {width,docWidth,panels,outside,collisions};
+      const wrap=document.querySelector('#studio-frame-wrap');
+      const stage=document.querySelector('#studio-frame-stage');
+      const frame=document.querySelector('#studio-frame');
+      const wrapRect=wrap?.getBoundingClientRect(), stageRect=stage?.getBoundingClientRect();
+      const preview={
+        wrapWidth:wrap?.clientWidth||0, stageWidth:stageRect?.width||0,
+        stageLeft:stageRect?.left||0, stageRight:stageRect?.right||0,
+        wrapLeft:wrapRect?.left||0, wrapRight:wrapRect?.right||0,
+        scale:Number(stage?.dataset.scale||0),
+        viewportWidth:frame?.contentWindow?.innerWidth||0
+      };
+      const previewOutside=!!(wrapRect&&stageRect&&(
+        stageRect.left<wrapRect.left-1 || stageRect.right>wrapRect.right+1 ||
+        stageRect.width>wrap.clientWidth+1));
+      return {width,docWidth,panels,outside,collisions,preview,previewOutside};
     }""")
     problems = []
     if result["docWidth"] > result["width"] + 2:
@@ -240,6 +254,13 @@ def check_studio_geometry(page, label):
         problems.append("studio panels extend beyond the viewport: " + json.dumps(result["outside"]))
     if result["collisions"]:
         problems.extend(result["collisions"])
+    preview = result["preview"]
+    if result["previewOutside"]:
+        problems.append("scaled canvas preview extends beyond its frame: " + json.dumps(preview))
+    if preview["viewportWidth"] and preview["viewportWidth"] not in (375, 768, 1280):
+        problems.append("canvas iframe has an unexpected viewport width: " + json.dumps(preview))
+    if not (0 < preview["scale"] <= 1):
+        problems.append("canvas preview scale is outside (0, 1]: " + json.dumps(preview))
     if problems:
         raise AssertionError(f"{label}: " + "; ".join(problems))
     print(f"{label}: {result['width']}px viewport, no page-level horizontal overflow or panel collision.")
@@ -403,6 +424,13 @@ def main():
                 check_studio_geometry(page, f"Visual studio {width}px")
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.screenshot(path=str(ARTIFACTS / "visual-studio-desktop.png"), full_page=True)
+            page.locator("#studio-focus").click()
+            page.wait_for_timeout(180)
+            check_studio_geometry(page, "Visual studio focus canvas")
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-focus-preview.png"), full_page=True)
+            page.locator("#studio-focus").click()
+            page.wait_for_timeout(180)
+            check_studio_geometry(page, "Visual studio panels restored")
 
             browser.close()
             if page_errors:

@@ -72,13 +72,39 @@
     $("studio-html-code").value = htmlCode();
     $("studio-css-code").value = studioCSS;
   }
+  function layoutPreview() {
+    const wrap = $("studio-frame-wrap");
+    const stage = $("studio-frame-stage");
+    const frame = $("studio-frame");
+    if (!wrap || !stage || !frame) return;
+    const wrapStyle = getComputedStyle(wrap);
+    const padding = (parseFloat(wrapStyle.paddingLeft) || 0) + (parseFloat(wrapStyle.paddingRight) || 0);
+    const available = Math.max(1, wrap.clientWidth - padding - 8);
+    const scale = Math.min(1, available / viewportWidth);
+    const frameHeight = 900;
+    stage.style.position = "relative";
+    stage.style.flex = "0 0 auto";
+    stage.style.width = Math.round(viewportWidth * scale) + "px";
+    stage.style.height = Math.round(frameHeight * scale) + "px";
+    frame.style.position = "absolute";
+    frame.style.top = "0";
+    frame.style.left = "0";
+    frame.style.width = viewportWidth + "px";
+    frame.style.height = frameHeight + "px";
+    frame.style.maxWidth = "none";
+    frame.style.transformOrigin = "top left";
+    frame.style.transform = "scale(" + scale + ")";
+    stage.dataset.scale = String(scale);
+  }
   function renderCanvas() {
     const frame = $("studio-frame");
     const markup = doc.nodes.map((node) => makeNodeHTML(node, true)).join("\n");
     frame.style.width = viewportWidth + "px";
     frame.style.maxWidth = "none";
     frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + '</style></head><body><main class="studio-page">' + markup + '</main></body></html>';
+    layoutPreview();
     frame.onload = () => {
+      layoutPreview();
       try {
         frame.contentDocument.addEventListener("click", (event) => {
           const node = event.target.closest("[data-studio-id]");
@@ -349,6 +375,17 @@
       renderCanvas();
     }));
     $("studio-search-reset")?.addEventListener("click",()=>{$("studio-media-search").value="e-commerce product photography";searchImages();});
+    $("studio-focus")?.addEventListener("click",()=>{
+      const layout=document.querySelector("#studio .studio-layout");
+      if(!layout)return;
+      const focused=layout.classList.toggle("studio-focus");
+      $("studio-focus").setAttribute("aria-pressed",String(focused));
+      $("studio-focus").textContent=focused?"Show panels":"Focus canvas";
+      requestAnimationFrame(layoutPreview);
+    });
+    const previewWrap=$("studio-frame-wrap");
+    if(previewWrap && typeof ResizeObserver!=="undefined")new ResizeObserver(layoutPreview).observe(previewWrap);
+    window.addEventListener("resize",layoutPreview);
     $("studio-copy-html")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-html-code").value).then(()=>note("HTML copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
     $("studio-copy-css")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-css-code").value).then(()=>note("CSS copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
   });

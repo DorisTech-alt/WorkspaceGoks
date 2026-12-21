@@ -397,9 +397,10 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button type="button" data-studio-width="768" aria-pressed="false">Tablet</button>
         <button type="button" data-studio-width="1280" aria-pressed="true">Desktop</button>
         <span class="spacer"></span>
+        <button type="button" id="studio-focus" aria-pressed="false">Focus canvas</button>
         <span class="studio-muted-link">Select an element to edit it</span>
       </div>
-      <div id="studio-frame-wrap"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div>
+      <div id="studio-frame-wrap"><div id="studio-frame-stage"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div></div>
     </main>
     <aside class="studio-side right" aria-label="Selected element properties">
       <h3>Properties</h3>
