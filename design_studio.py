@@ -518,12 +518,12 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return '<div class="studio-library-template">' + str(template.get("html", "")) + "</div>"
+        return '<div class="studio-library-template"' + style_attr + '>' + str(template.get("html", "")) + "</div>"
     if kind == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
             return ""
-        return '<div class="studio-library-component">' + str(component.get("html", "")) + "</div>"
+        return '<div class="studio-library-component"' + style_attr + '>' + str(component.get("html", "")) + "</div>"
     if kind == "heading":
         return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
     if kind == "paragraph":
@@ -564,13 +564,13 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return (pad + '<div className="studio-library-template" dangerouslySetInnerHTML={{__html: '
+        return (pad + '<div className="studio-library-template" style={' + style + '} dangerouslySetInnerHTML={{__html: '
                 + json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
             return ""
-        return (pad + '<div className="studio-library-component" dangerouslySetInnerHTML={{__html: '
+        return (pad + '<div className="studio-library-component" style={' + style + '} dangerouslySetInnerHTML={{__html: '
                 + json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "heading":
         return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
