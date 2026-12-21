@@ -100,7 +100,7 @@ def main() -> None:
         ensure_ollama()
         import uvicorn
         import server
-        uv = uvicorn.Server(uvicorn.Config(server.app, host="127.0.0.1", port=port, log_level="warning", log_config=None))
+        uv = uvicorn.Server(uvicorn.Config(server.app, host="0.0.0.0", port=port, log_level="warning", log_config=None))
         threading.Thread(target=uv.run, daemon=True).start()
         for _ in range(100):
             if uv.started:
