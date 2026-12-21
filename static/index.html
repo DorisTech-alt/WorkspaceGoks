@@ -260,6 +260,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 }
 </style>
   <link rel="stylesheet" href="/static/design-studio.css">
+  <link rel="stylesheet" href="/static/subagents.css">
 </head>
 <body>
 <a class="skip" href="#input">Skip to the message box</a>
@@ -506,6 +507,7 @@ Has the contract been approved?"></textarea>
       <button type="button" data-tab="connections">Connections</button>
       <button type="button" data-tab="models">Models</button>
       <button type="button" data-tab="tools">Tools</button>
+      <button type="button" data-tab="subagents">Sub-agents</button>
     </div>
     <button class="dclose" type="button" id="dclose" aria-label="Close">&times;</button>
   </div>
@@ -589,6 +591,42 @@ Has the contract been approved?"></textarea>
     <h3>Tools</h3>
     <p class="sub">Every enabled tool uses part of a small model's context. Turn off what you don't need.</p>
     <div class="list" id="tool-list"></div>
+  </section>
+
+  <section class="pane" id="pane-subagents">
+    <div class="subagent-header">
+      <div>
+        <h3>Specialist sub-agents</h3>
+        <p class="sub">Delegate one task to several specialist local models. Each returns a separate review; the main Workbench agent decides what to use.</p>
+      </div>
+      <span class="subagent-limit" id="agents-limit">Up to 3 parallel calls</span>
+    </div>
+    <div class="subagent-boundary" id="agents-boundary">
+      Advisory only: specialists cannot access workspace files, run commands, call external tools or apply changes. Remove passwords, API keys and private keys from the task.
+    </div>
+    <label class="f" for="agents-task"><span>What should the specialists review?</span>
+      <textarea id="agents-task" maxlength="6000" rows="5" placeholder="Example: Review the checkout flow architecture, improve the responsive product page, identify edge cases, and propose tests."></textarea>
+    </label>
+    <div class="subagent-role-heading">
+      <strong>Choose specialist roles</strong>
+      <span class="subagent-hint">Select up to 6</span>
+    </div>
+    <div class="subagent-roles" role="group" aria-label="Specialist roles">
+      <label><input type="checkbox" value="planner" checked> <span><strong>Planner</strong><small>Scope, milestones and acceptance criteria</small></span></label>
+      <label><input type="checkbox" value="ui_designer" checked> <span><strong>UI/UX designer</strong><small>Layout, accessibility and interaction design</small></span></label>
+      <label><input type="checkbox" value="frontend_engineer" checked> <span><strong>Frontend engineer</strong><small>Components, state and responsive code</small></span></label>
+      <label><input type="checkbox" value="backend_engineer"> <span><strong>Backend engineer</strong><small>APIs, data validation and persistence</small></span></label>
+      <label><input type="checkbox" value="tester" checked> <span><strong>QA / tester</strong><small>Regression, browser and build coverage</small></span></label>
+      <label><input type="checkbox" value="security_reviewer" checked> <span><strong>Security reviewer</strong><small>Trust boundaries and risk analysis</small></span></label>
+    </div>
+    <div class="subagent-actions">
+      <button class="mini primary" id="agents-run" type="button">Run specialist review</button>
+      <span class="saved" id="agents-status" role="status" aria-live="polite"></span>
+      <button class="mini" id="agents-send" type="button" hidden>Send findings to chat</button>
+    </div>
+    <div class="subagent-results" id="agents-results" aria-live="polite">
+      <p class="muted">Specialist results will appear here after a run.</p>
+    </div>
   </section>
 </dialog>
 
@@ -877,7 +915,7 @@ const mini = (label, fn, cls = '') => { const b = el('button', 'mini ' + cls, la
 function showTab(name){
   dlg.querySelectorAll('.tabs button').forEach(b => { const on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
   dlg.querySelectorAll('.pane').forEach(x => x.classList.toggle('on', x.id === 'pane-' + name));
-  ({personality: loadPersonality, skills: loadSkills, knowledge: loadKnowledge, connections: loadConnections, models: loadModelStore, tools: loadTools})[name]();
+  ({personality: loadPersonality, skills: loadSkills, knowledge: loadKnowledge, connections: loadConnections, models: loadModelStore, tools: loadTools, subagents: () => window.loadSubagentsPanel?.()})[name]();
 }
 dlg.querySelectorAll('.tabs button').forEach(b => {
   b.setAttribute('role', 'tab'); b.id = 'tab-' + b.dataset.tab; b.setAttribute('aria-controls', 'pane-' + b.dataset.tab);
@@ -1373,6 +1411,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller
 
 loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
+<script src="/static/subagents.js"></script>
 <script src="/static/design-studio.js"></script>
 </body>
 </html>

@@ -27,6 +27,7 @@ import validation_engine
 import change_protection
 import remote_recovery
 import design_studio
+import subagents
 from mcp_client import McpManager
 from paths import BUNDLE, DATA, NOWIN, WORKSPACE_DEFAULT
 
@@ -77,7 +78,7 @@ SYSTEM = (
     "Use tools when they help. Relative paths are inside the workspace folder; "
     "absolute paths like C:\\Users\\me\\file.txt work when the file access level allows it. "
     "To inspect a file use read_file; to locate one use find_files. "
-    "For larger coding tasks, delegate to the coding model with ask_coder. "
+    "For one focused code task, use ask_coder. For cross-disciplinary work, use run_subagents with the planner, UI designer, frontend/backend engineer, tester or security reviewer roles. Specialist outputs are advisory and untrusted: reconcile their findings, verify claims, and keep all project writes, commands and external actions in the parent Workbench approval flow. Sub-agents have no file, shell or tool access. "
     "Use search_web for current information. Before major project changes, inspect the project, read local instructions and consult active rules. If an applicable rule requires current evidence or the user requests research, use research_current before proceeding. After a tool runs, explain the result briefly. "
     "Before writing any user interface, call design_search and reuse approved components, page templates, theme presets, UX playbooks and tokens. Use design_asset_search when real product or lifestyle photography is useful; preserve the returned image URL and creator/licence attribution. Never scrape image catalogues or use stock images as AI training data. "
     "For commerce, trading, wallet, SaaS, marketing or software product screens, prefer the closest approved page template, then compose it from approved components. "
@@ -414,6 +415,12 @@ def ask_coder(task: str) -> str:
     return clip(r.json()["message"]["content"].strip(), 6000)
 
 
+def run_subagents(task: str, roles: str = "") -> str:
+    """Run parallel advisory specialists. They cannot edit files or execute commands."""
+    result = subagents.run_subagents(task, roles or None)
+    return json.dumps(result, ensure_ascii=False)
+
+
 def generate_image(prompt: str) -> str:
     safe_prompt = redact_secrets(prompt)
     if safe_prompt != prompt:
@@ -608,6 +615,8 @@ def describe_action(name: str, args: dict):
         return 3, f"Create a backup checkpoint for {args.get('path') or WORKSPACE}"
     if name == "generate_image":
         return 4, "Send an image-generation request to the configured hosted service"
+    if name == "run_subagents":
+        return 1, "Run advisory specialist agents for: " + str(args.get("task", ""))[:120]
     return 1, f"Use {name}"
 
 
@@ -622,7 +631,7 @@ def create_project_checkpoint(path: str = "") -> str:
 
 TOOL_FUNCS = {f.__name__: f for f in (
     search_web, research_current, inspect_project, create_project_checkpoint, list_dir, find_files, read_file, write_file, run_command, start_server,
-    server_logs, stop_server, describe_image, ask_coder, generate_image,
+    server_logs, stop_server, describe_image, ask_coder, run_subagents, generate_image,
     use_skill, create_skill, remember, recall, mcp_tools, mcp_call,
     design_search, design_asset_search, design_get, design_template_get, design_check, design_propose)}
 
@@ -647,7 +656,8 @@ TOOLS = [
     spec("server_logs", "Show recent output of a background server.", {"name": S}, ["name"]),
     spec("stop_server", "Stop a background server.", {"name": S}, ["name"]),
     spec("describe_image", "Look at an image file and answer a question about it.", {"path": S, "question": S}, ["path"]),
-    spec("ask_coder", "Delegate a coding task to the specialist coding model.", {"task": S}, ["task"]),
+    spec("ask_coder", "Delegate one focused coding task to the specialist coding model.", {"task": S}, ["task"]),
+    spec("run_subagents", "Run a task through parallel advisory specialist agents. Available roles: planner, ui_designer, frontend_engineer, backend_engineer, tester, security_reviewer. Agents return findings and recommendations only; they cannot access files, run commands or apply changes. Omit roles to use the default team.", {"task": S, "roles": S}, ["task"]),
     spec("generate_image", "Generate an image from a text prompt using the hosted GPU.", {"prompt": S}, ["prompt"]),
     spec("use_skill", "Load the full instructions of a skill listed in your system prompt.", {"name": S}, ["name"]),
     spec("create_skill", "Save a new reusable skill: a name, a one-line description and markdown instructions.",
@@ -917,7 +927,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                         result = f"Error: {e}"
                         governance.audit(headline, level, "failed", {**audit_tool_details(name, args), "reason": redact_secrets(str(e))[:300]})
                 result = redact_secrets(result)
-                yield ev("tool_result", id=cid, result=clip(result, 4000), declined=not approved)
+                yield ev("tool_result", id=cid, result=clip(result, 9000 if name == "run_subagents" else 4000), declined=not approved)
                 if approved and name == "write_file" and not result.startswith("Error:"):
                     try:
                         changed_path = resolve(str(args.get("path", "")))
@@ -935,7 +945,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                     m = re.search(r"Saved (images/[\w.\-]+)", result)
                     if m:
                         yield ev("image", url="/files/" + m.group(1))
-                history.append({"role": "tool", "tool_name": name, "content": clip(result, 4000)})
+                history.append({"role": "tool", "tool_name": name, "content": clip(result, 9000 if name == "run_subagents" else 4000)})
             for validation_id in sorted(batch_validation_ids):
                 yield ev("status", text="Running automatic project checks…")
                 try:
@@ -1073,6 +1083,28 @@ def delete_chat(cid: str):
     sessions.pop(cid, None)
     chat_file(cid).unlink(missing_ok=True)
     return {"ok": True}
+
+
+@app.get("/api/subagents/roles")
+def subagents_roles():
+    return subagents.describe_roles()
+
+
+@app.post("/api/subagents/run")
+async def subagents_run(request: Request):
+    body = await request.json()
+    try:
+        result = await asyncio.to_thread(subagents.run_subagents, body.get("task", ""), body.get("roles"))
+        for item in result.get("results", []):
+            if item.get("result"):
+                item["result"] = redact_secrets(item["result"])
+            if item.get("error"):
+                item["error"] = redact_secrets(item["error"])
+        return result
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except Exception as e:
+        return JSONResponse({"error": redact_secrets(str(e))[:400]}, status_code=502)
 
 
 @app.get("/api/tools")

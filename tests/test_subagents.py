@@ -1,0 +1,119 @@
+import os
+import threading
+import time
+import unittest
+from unittest.mock import patch
+
+import httpx
+
+import subagents
+
+
+class FakeResponse:
+    def __init__(self, text="Specialist findings and recommendations."):
+        self.text = text
+
+    def raise_for_status(self):
+        return None
+
+    def json(self):
+        return {"message": {"content": self.text}}
+
+
+class SubagentOrchestrationTests(unittest.TestCase):
+    def test_parallel_roles_return_structured_results_in_requested_order(self):
+        captured = []
+        def fake_post(url, json, timeout):
+            captured.append(json)
+            return FakeResponse("Review completed.")
+        with patch.dict(os.environ, {"CODER_MODEL": "test-coder", "OLLAMA_URL": "http://ollama.test"}), \
+             patch.object(subagents.httpx, "post", side_effect=fake_post):
+            result = subagents.run_subagents(
+                "Plan a responsive product page with a reusable product card.",
+                "planner,ui_designer,tester",
+            )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["roles_requested"], ["planner", "ui_designer", "tester"])
+        self.assertEqual([item["role"] for item in result["results"]], ["planner", "ui_designer", "tester"])
+        self.assertEqual(result["completed"], 3)
+        self.assertLessEqual(result["parallel_limit"], subagents.MAX_PARALLEL)
+        self.assertTrue(all(item["result"] == "Review completed." for item in result["results"]))
+        self.assertEqual(len(captured), 3)
+        self.assertTrue(all("tools" not in payload for payload in captured))
+        self.assertTrue(all("no tools" in payload["messages"][0]["content"].lower() for payload in captured))
+
+    def test_model_overrides_are_role_specific_and_fall_back_to_coder_model(self):
+        captured = []
+        def fake_post(url, json, timeout):
+            captured.append(json["model"])
+            return FakeResponse()
+        with patch.dict(os.environ, {
+            "CODER_MODEL": "shared-coder",
+            "GOKS_AGENT_TESTER_MODEL": "qa-model",
+        }), patch.object(subagents.httpx, "post", side_effect=fake_post):
+            result = subagents.run_subagents("Review the acceptance tests.", "tester,planner")
+        by_role = {item["role"]: item["model"] for item in result["results"]}
+        self.assertEqual(by_role["tester"], "qa-model")
+        self.assertEqual(by_role["planner"], "shared-coder")
+        self.assertCountEqual(captured, ["qa-model", "shared-coder"])
+
+    def test_parallelism_is_bounded_for_low_memory_workstations(self):
+        lock = threading.Lock()
+        active = 0
+        peak = 0
+        def fake_post(url, json, timeout):
+            nonlocal active, peak
+            with lock:
+                active += 1
+                peak = max(peak, active)
+            time.sleep(0.04)
+            with lock:
+                active -= 1
+            return FakeResponse()
+        all_roles = "planner,ui_designer,frontend_engineer,backend_engineer,tester,security_reviewer"
+        with patch.object(subagents.httpx, "post", side_effect=fake_post):
+            result = subagents.run_subagents("Review the architecture and tests.", all_roles)
+        self.assertEqual(result["completed"], 6)
+        self.assertLessEqual(peak, subagents.MAX_PARALLEL)
+        self.assertGreaterEqual(peak, 2)
+
+    def test_one_agent_failure_returns_partial_results_without_losing_other_agents(self):
+        def fake_post(url, json, timeout):
+            if "QA and test engineer" in json["messages"][0]["content"]:
+                raise httpx.ConnectError("agent model unavailable")
+            return FakeResponse("Review completed.")
+        with patch.object(subagents.httpx, "post", side_effect=fake_post):
+            result = subagents.run_subagents("Review a small UI change.", "planner,tester")
+        self.assertEqual(result["status"], "partial")
+        self.assertEqual(result["completed"], 1)
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["results"][1]["role"], "tester")
+        self.assertEqual(result["results"][1]["status"], "error")
+
+    def test_tasks_with_credentials_are_rejected_before_any_model_call(self):
+        with patch.object(subagents.httpx, "post") as post:
+            with self.assertRaisesRegex(ValueError, "credential-like"):
+                subagents.run_subagents('Use api_key="ghp_123456789012345678901234" in the code.', "planner")
+            post.assert_not_called()
+
+    def test_empty_unknown_or_excessive_role_requests_are_rejected(self):
+        with self.assertRaisesRegex(ValueError, "at least 8 characters"):
+            subagents.run_subagents("short", "planner")
+        with self.assertRaisesRegex(ValueError, "Unknown specialist"):
+            subagents.run_subagents("Review this system safely.", "planner,magic_agent")
+        with self.assertRaisesRegex(ValueError, "no more than"):
+            subagents.run_subagents(
+                "Review this system safely.",
+                "planner,ui_designer,frontend_engineer,backend_engineer,tester,security_reviewer,planner",
+            )
+
+    def test_role_catalogue_discloses_advisory_boundary_and_defaults(self):
+        data = subagents.describe_roles()
+        self.assertEqual(data["default_roles"], list(subagents.DEFAULT_ROLES))
+        self.assertEqual(data["parallel_limit"], 3)
+        self.assertIn("cannot apply code changes", data["execution_boundary"])
+        self.assertEqual({role["id"] for role in data["roles"]}, set(subagents.ROLES))
+
+
+if __name__ == "__main__":
+    unittest.main()
