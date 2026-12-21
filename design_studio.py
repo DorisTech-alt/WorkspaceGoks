@@ -243,12 +243,22 @@ def _safe_document(data: dict) -> dict:
         if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template"}:
             continue
         template_id = ""
+        template_title = ""
+        library_component_id = ""
         if kind == "template":
             template_id = str(item.get("template_id") or "").strip().lower()
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", template_id):
                 continue
             approved_template = design_lib.get_template(template_id)
             if not approved_template or approved_template.get("status") != "approved":
+                continue
+            template_title = " ".join(str(approved_template.get("title") or template_id).split())[:120]
+        if kind == "library_component":
+            library_component_id = str(item.get("component_id") or "").strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", library_component_id):
+                continue
+            approved_component = design_lib.get_component(library_component_id)
+            if not approved_component or approved_component.get("status") != "approved":
                 continue
         styles = item.get("styles") if isinstance(item.get("styles"), dict) else {}
         safe_styles = {}
@@ -277,6 +287,9 @@ def _safe_document(data: dict) -> dict:
             "component_id": str(item.get("component_id") or "")[:48],
             "component_name": " ".join(str(item.get("component_name") or "").split())[:80],
             "template_id": template_id,
+            "template_title": template_title,
+            "library_component_id": library_component_id,
+            "library_component_title": (" ".join(str(design_lib.get_component(library_component_id).get("title") or library_component_id).split())[:120] if library_component_id else ""),
         }
         local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\" not in node["src"]
         if node["src"] and not (_https_url(node["src"]) or local_src):
@@ -459,14 +472,18 @@ def _library_stylesheet(doc: dict) -> str:
     """Return CSS only for approved first-party templates referenced by the document."""
     styles = []
     for node in doc.get("nodes", []):
-        if node.get("type") != "template":
-            continue
-        template = design_lib.get_template(node.get("template_id", ""))
-        if not template or template.get("status") != "approved":
-            continue
-        preset = template.get("themePreset", "")
-        styles.extend((design_lib.tokens_css(), design_lib.preset_css(preset, doc.get("theme", "light")),
-                       design_lib.BASE_CSS, str(template.get("css", ""))))
+        if node.get("type") == "template":
+            template = design_lib.get_template(node.get("template_id", ""))
+            if not template or template.get("status") != "approved":
+                continue
+            preset = template.get("themePreset", "")
+            styles.extend((design_lib.tokens_css(), design_lib.preset_css(preset, doc.get("theme", "light")),
+                           design_lib.BASE_CSS, str(template.get("css", ""))))
+        elif node.get("type") == "library_component":
+            component = design_lib.get_component(node.get("library_component_id", ""))
+            if not component or component.get("status") != "approved":
+                continue
+            styles.extend((design_lib.tokens_css(), design_lib.BASE_CSS, str(component.get("css", ""))))
     return "\n".join(dict.fromkeys(style for style in styles if style))
 
 
@@ -502,6 +519,11 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
         if not template or template.get("status") != "approved":
             return ""
         return '<div class="studio-library-template">' + str(template.get("html", "")) + "</div>"
+    if kind == "library_component":
+        component = design_lib.get_component(node.get("library_component_id", ""))
+        if not component or component.get("status") != "approved":
+            return ""
+        return '<div class="studio-library-component">' + str(component.get("html", "")) + "</div>"
     if kind == "heading":
         return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
     if kind == "paragraph":
@@ -544,6 +566,12 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
             return ""
         return (pad + '<div className="studio-library-template" dangerouslySetInnerHTML={{__html: '
                 + json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
+    if node["type"] == "library_component":
+        component = design_lib.get_component(node.get("library_component_id", ""))
+        if not component or component.get("status") != "approved":
+            return ""
+        return (pad + '<div className="studio-library-component" dangerouslySetInnerHTML={{__html: '
+                + json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "heading":
         return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
     if node["type"] == "paragraph":
