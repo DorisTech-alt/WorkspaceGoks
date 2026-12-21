@@ -5,29 +5,55 @@ on:
   push:
     tags: ["v*"]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install -r requirements.txt pywebview pyinstaller
-      - name: Run Workbench unit tests
-        run: python -m unittest discover -s tests -v
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pywebview pyinstaller
+      - name: Compile source and run tests
+        run: |
+          python -m compileall -q .
+          python -m unittest discover -s tests -v
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
-      - name: Build the app
+      - name: Build portable Windows application
         run: >
           python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico
-          --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "libraries;libraries" --add-data "mcp.example.json;."
-          --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio --collect-data docx --collect-all webview
+          --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge"
+          --add-data "libraries;libraries" --add-data "governance;governance"
+          --add-data "GOVERNANCE.md;." --add-data "mcp.example.json;."
+          --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio
+          --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil
           app.py
-      - name: Build the installer
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - name: Build the setup installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
+      - name: Verify Windows outputs
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/Workbench/Workbench.exe")) { throw "Portable Workbench executable is missing." }
+          if (!(Test-Path "installer/WorkbenchSetup.exe")) { throw "Workbench setup installer is missing." }
+          Get-FileHash "installer/WorkbenchSetup.exe" -Algorithm SHA256 | Format-List
+          Get-FileHash "dist/Workbench/Workbench.exe" -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
         with:
-          name: WorkbenchSetup
+          name: Workbench-Windows-Setup
           path: installer/WorkbenchSetup.exe
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Workbench-Windows-Portable
+          path: dist/Workbench/
+          if-no-files-found: error
+          retention-days: 30
