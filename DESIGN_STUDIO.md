@@ -1,0 +1,78 @@
+# WorkspaceGoks Visual Design Studio
+
+The Visual Design Studio is the design-to-code workspace alongside the existing Design Library.
+
+## What it does
+
+- Add sections, headings, body copy, buttons, image blocks and product cards to a visual canvas.
+- Select an element in the preview and edit its text, alt text, font size, colour, background and alignment.
+- Preview the design at phone (375 px), tablet (768 px) and desktop (1280 px) widths.
+- Search product, fashion, food, home and lifestyle photography from Openverse. Search results are filtered to commercially usable CC0, public-domain, CC BY and CC BY-SA licences.
+- Search Unsplash through its official API when `UNSPLASH_ACCESS_KEY` is configured.
+- Upload local JPEG, PNG, WebP, GIF and AVIF images. SVG files are intentionally not accepted.
+- Save designs locally, reopen them, copy generated HTML/CSS, or download a VS Code-ready ZIP.
+- Give the AI access to image search through the `design_asset_search` tool. The AI can use returned image URLs and metadata when writing project code.
+
+## Image source and licensing behaviour
+
+### Openverse
+
+Openverse search requests commercial-use media and applies an explicit allow-list of CC0, public-domain, CC BY and CC BY-SA results. The studio retains the title, creator, source page, licence, licence URL and attribution where supplied. The generated page and `ASSET_CREDITS.md` retain source and licence links.
+
+CC BY and CC BY-SA images require the licence's attribution and other applicable conditions. CC BY-SA has share-alike requirements for adaptations. Users remain responsible for reviewing the source listing and exact licence before publishing a project. Search metadata is not a legal determination.
+
+Openverse search is an image discovery integration, not a mirror or bulk downloader. Third-party images stay at their source URL in generated code. Local assets uploaded by the user are copied into the active workspace and included in exports.
+
+### Unsplash
+
+Set `UNSPLASH_ACCESS_KEY` in the app process environment and restart Goks. On Windows, for example:
+
+```bat
+setx UNSPLASH_ACCESS_KEY "your_unsplash_access_key"
+```
+
+The access key is read server-side and is not stored in the Goks settings file or exposed to browser JavaScript. Without the key, the Unsplash option explains how to configure it and Openverse remains available.
+
+The studio uses the exact image URLs returned by the Unsplash API and keeps photographer and Unsplash links with the required referral parameters. When a user inserts a result, the server calls the photo's returned `links.download_location` endpoint. Unsplash image URLs remain hotlinked in generated HTML; the export does not silently download and re-host API photos.
+
+Follow the current [Unsplash API guidelines](https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines), [hotlinking guidance](https://help.unsplash.com/en/articles/2511271-guideline-hotlinking-images), [download-event guidance](https://help.unsplash.com/en/articles/2511258-guideline-triggering-a-download) and [licence](https://unsplash.com/license). Do not use the image search integration to scrape or bulk-copy a stock catalogue, and do not use these images as AI training data.
+
+## VS Code handoff
+
+Choose **Download for VS Code** in the editor. The ZIP contains:
+
+- `index.html` — editable page markup.
+- `styles.css` — responsive page styles.
+- `design.json` — saved visual element data.
+- `ASSET_CREDITS.md` — source, creator and licence references.
+- `assets/` — uploaded local images used in the design.
+
+Unsplash and Openverse images continue to reference their original HTTPS URLs in the HTML. Openverse attribution and licence links remain in the document. The ZIP does not claim to include remote images for offline use.
+
+Extract the ZIP and open the folder in VS Code. The copied HTML and CSS are the first handoff format; convert or refactor them into React, Vue, Svelte or another framework as part of the application implementation.
+
+## AI handoff
+
+**Continue with AI** places the current design structure, element content, image URLs, providers and credit metadata into the chat composer. The user reviews the prompt and sends it. The AI has a server-side `design_asset_search` tool as well as the existing component, template, theme, UX playbook and token tools.
+
+The search tool finds usable images; it does not train a model on them. The AI should preserve the image URL, creator, source, licence and attribution when producing code.
+
+## Storage and safeguards
+
+- Saved visual design documents are stored in the Goks app data directory.
+- Uploaded images are copied into the active workspace's `design-assets/` folder so that project code can reference them.
+- Uploads are limited to 15 MB and validated against supported raster image signatures. SVG is excluded to avoid importing active markup.
+- Generated design documents are limited to 100 elements and use an explicit allow-list of CSS properties. Image URLs must be HTTPS or point to the local workspace asset path.
+- The editor is a starter canvas for front-end composition. It is not a production Figma replacement: free-form vector drawing, arbitrary drag handles, component-framework export and full design-system token binding are future increments.
+- Commerce product, stock, price, customer and checkout data remain presentation placeholders. Real payments, authentication, inventory and order processing require a separate secure backend.
+
+## Endpoints
+
+- `GET /api/design/assets/search?q=...` — search Openverse images.
+- `GET /api/design/assets/search?q=...&provider=unsplash` — search Unsplash, when configured.
+- `POST /api/design/assets/unsplash-use` — trigger the selected photo's official download-location event.
+- `POST /api/design/assets/upload` — save a validated local raster image.
+- `GET /api/design/assets/local` — list local workspace images.
+- `GET /api/design/studio/documents` and `POST /api/design/studio/documents` — list and save designs.
+- `GET /api/design/studio/documents/{id}` — reopen a saved design.
+- `POST /api/design/studio/export` — return the VS Code project ZIP.
