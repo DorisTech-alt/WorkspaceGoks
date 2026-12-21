@@ -248,6 +248,7 @@ def test_subagent_models(roles=None) -> dict:
             for role in selected
         ]
         return {"status": "unavailable", "roles_requested": selected, "models_checked": 0,
+                "ready": 0, "failed": len(results),
                 "elapsed_seconds": round(time.monotonic() - started, 2), "results": results,
                 "message": "Cannot reach the local Ollama model service. Start Ollama and confirm its URL."}
 
