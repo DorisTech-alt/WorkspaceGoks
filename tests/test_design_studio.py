@@ -283,10 +283,13 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertEqual(updated["version"], 2)
 
     def test_react_vite_export_contains_runnable_project_and_local_assets(self):
-        asset_dir = self.workspace / "design-assets"
-        asset_dir.mkdir()
-        (asset_dir / "shoe.png").write_bytes(PIXEL_PNG)
-        archive = design_studio.export_react_document({
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            asset_dir = workspace / "design-assets"
+            asset_dir.mkdir(parents=True)
+            (asset_dir / "shoe.png").write_bytes(PIXEL_PNG)
+            with patch.dict(os.environ, {"WORKSPACE": str(workspace)}):
+                archive = design_studio.export_react_document({
             "id": "react-export-001", "title": "React store",
             "nodes": [
                 {"id": "section-0002", "type": "section", "text": "Featured"},
@@ -296,7 +299,7 @@ class DesignStudioProviderTests(unittest.TestCase):
                 {"id": "button-00002", "type": "button", "text": "Shop collection",
                  "parent_id": "section-0002"},
             ],
-        })
+                })
         with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
             files = set(zipped.namelist())
             expected = {

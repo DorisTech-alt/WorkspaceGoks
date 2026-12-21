@@ -247,7 +247,7 @@ def _safe_document(data: dict) -> dict:
             if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
                 continue
             value = str(value).strip()[:80]
-            if re.search(r"[;{}]|url\\s*\\(|expression|javascript", value, re.I):
+            if re.search(r"[;{}]|url\s*\(|expression|javascript", value, re.I):
                 continue
             safe_styles[key] = value
         requested_id = str(item.get("id") or "")
