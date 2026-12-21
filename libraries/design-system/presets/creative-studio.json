@@ -1,0 +1,51 @@
+{
+  "name": "creative-studio",
+  "title": "Creative Studio",
+  "description": "Expressive editorial palette for agencies, portfolios, marketing websites and creator platforms.",
+  "version": "1.0.0",
+  "industries": [
+    "agency",
+    "portfolio",
+    "marketing",
+    "website",
+    "creator"
+  ],
+  "font": "Editorial display with clean sans body copy",
+  "fontSans": "\"Manrope\", \"Segoe UI\", system-ui, sans-serif",
+  "color": {
+    "light": {
+      "bg": "#FAF6F2",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#F2EAE4",
+      "ink": "#2B2522",
+      "inkMuted": "#665A54",
+      "line": "#E2D6CE",
+      "border": "#8A7970",
+      "accent": "#8F482F",
+      "onAccent": "#FFFFFF",
+      "success": "#286548",
+      "warning": "#80560F",
+      "danger": "#A13A32",
+      "onDanger": "#FFFFFF",
+      "focus": "#8F482F",
+      "shadow": "rgba(50,30,20,.13)"
+    },
+    "dark": {
+      "bg": "#1B1715",
+      "surface": "#28201D",
+      "surfaceAlt": "#362B26",
+      "ink": "#F6EEE9",
+      "inkMuted": "#C7B7AE",
+      "line": "#514039",
+      "border": "#A38B7F",
+      "accent": "#E5A080",
+      "onAccent": "#2A1710",
+      "success": "#85D3A5",
+      "warning": "#F0C56D",
+      "danger": "#F18B81",
+      "onDanger": "#281312",
+      "focus": "#E5A080",
+      "shadow": "rgba(0,0,0,.48)"
+    }
+  }
+}

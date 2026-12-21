@@ -1,0 +1,24 @@
+{
+  "name": "form-field-group",
+  "title": "Accessible form field group",
+  "category": "Forms",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Form field group with labels, hint text and explicit validation region.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Input uses explicit label, autocomplete and described hint.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not rely on colour alone for validation errors; show actionable text."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<div class=\"gk-field\"><label for=\"company-email\">Work email</label><input id=\"company-email\" type=\"email\" autocomplete=\"email\" aria-describedby=\"company-email-hint\"><small id=\"company-email-hint\">Use your organisation email address.</small><p class=\"gk-field-error\" role=\"status\" hidden>Please enter a valid email address.</p></div>",
+  "css": ".gk-field{max-width:420px;display:grid;gap:6px;color:var(--gk-color-ink)}.gk-field label{font-size:.82rem;font-weight:700}.gk-field input{padding:11px 12px;border:1px solid var(--gk-color-border);border-radius:6px;background:var(--gk-color-surface);color:var(--gk-color-ink);font:inherit}.gk-field input:focus-visible{outline:3px solid var(--gk-color-focus);outline-offset:2px}.gk-field small{font-size:.72rem;color:var(--gk-color-inkMuted)}.gk-field-error{margin:0;font-size:.75rem;color:var(--gk-color-danger)}"
+}

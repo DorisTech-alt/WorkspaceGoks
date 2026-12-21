@@ -1,0 +1,24 @@
+{
+  "name": "risk-limit-card",
+  "title": "Trading risk limit card",
+  "category": "Trading & markets",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Risk threshold panel that communicates current exposure and hard limits clearly.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Risk indicator states its exact sample percentage and limit.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not call a risk card a safety guarantee or remove emergency-stop controls."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<section class=\"gk-risk\" aria-labelledby=\"risk-title\"><p>RISK CONTROL</p><h3 id=\"risk-title\">Daily loss limit</h3><div class=\"gk-risk-numbers\"><strong>0.64%</strong><span>of 2.00% limit</span></div><div class=\"gk-risk-track\" role=\"img\" aria-label=\"32 percent of daily loss limit used\"><i></i></div><small>Paper mode \u00b7 Sample data</small></section>",
+  "css": ".gk-risk{max-width:360px;background:var(--gk-color-surface);border:1px solid var(--gk-color-line);border-radius:10px;padding:18px;color:var(--gk-color-ink)}.gk-risk>p{font-size:.65rem;letter-spacing:.12em;color:var(--gk-color-inkMuted);font-weight:800}.gk-risk h3{font-size:1rem}.gk-risk-numbers{display:flex;align-items:baseline;gap:8px}.gk-risk-numbers strong{font-size:1.7rem}.gk-risk-numbers span,.gk-risk small{font-size:.7rem;color:var(--gk-color-inkMuted)}.gk-risk-track{height:8px;background:var(--gk-color-surfaceAlt);border-radius:99px;margin:14px 0;overflow:hidden}.gk-risk-track i{display:block;width:32%;height:100%;background:var(--gk-color-success)}"
+}

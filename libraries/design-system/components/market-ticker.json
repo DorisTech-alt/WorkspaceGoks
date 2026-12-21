@@ -1,0 +1,24 @@
+{
+  "name": "market-ticker",
+  "title": "Market ticker",
+  "category": "Trading & markets",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Compact market quote row with symbol, price and direction represented by text as well as colour.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Positive movement includes a signed text value; sample/demo feed is explicit.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not use colour alone to represent price movement."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<article class=\"gk-ticker\"><div><strong>BTC / USD</strong><small>Bitcoin \u00b7 Demo feed</small></div><b>$67,420.20</b><span class=\"gk-up\">+1.82%</span></article>",
+  "css": ".gk-ticker{display:grid;grid-template-columns:1fr auto auto;gap:18px;align-items:center;padding:14px;border:1px solid var(--gk-color-line);border-radius:8px;background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-ticker div{display:grid;gap:3px}.gk-ticker strong,.gk-ticker b{font-size:.86rem;font-variant-numeric:tabular-nums}.gk-ticker small{font-size:.7rem;color:var(--gk-color-inkMuted)}.gk-up{color:var(--gk-color-success);font-size:.78rem;font-weight:750}"
+}

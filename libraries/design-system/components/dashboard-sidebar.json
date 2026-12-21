@@ -1,0 +1,24 @@
+{
+  "name": "dashboard-sidebar",
+  "title": "Responsive dashboard sidebar",
+  "category": "Navigation",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Navigation shell with a current section, workspace identity and account menu area.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Navigation uses nav landmark and aria-current.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Keep a clear mobile navigation alternative when this sidebar collapses."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<aside class=\"gk-sidebar\"><a class=\"gk-side-brand\" href=\"#home\">orbit<span>work</span></a><p>WORKSPACE</p><nav aria-label=\"Dashboard navigation\"><a href=\"#overview\" aria-current=\"page\">Overview</a><a href=\"#projects\">Projects</a><a href=\"#reports\">Reports</a><a href=\"#settings\">Settings</a></nav><div class=\"gk-side-user\">Alex Morgan \u00b7 Owner</div></aside>",
+  "css": ".gk-sidebar{width:230px;min-height:320px;padding:20px;background:var(--gk-color-surface);border:1px solid var(--gk-color-line);border-radius:10px;color:var(--gk-color-ink);display:flex;flex-direction:column}.gk-side-brand{font-weight:800;font-size:1.1rem;text-decoration:none;color:inherit}.gk-side-brand span{color:var(--gk-color-accent)}.gk-sidebar>p{font-size:.65rem;letter-spacing:.12em;color:var(--gk-color-inkMuted);margin-top:28px}.gk-sidebar nav{display:grid;gap:5px}.gk-sidebar nav a{padding:10px;border-radius:6px;text-decoration:none;color:var(--gk-color-inkMuted);font-size:.83rem}.gk-sidebar nav a[aria-current=page]{background:var(--gk-color-surfaceAlt);color:var(--gk-color-accent);font-weight:750}.gk-side-user{margin-top:auto;padding-top:18px;border-top:1px solid var(--gk-color-line);font-size:.75rem}"
+}

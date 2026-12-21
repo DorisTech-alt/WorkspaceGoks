@@ -5,3 +5,4 @@ psutil
 ddgs
 pypdf
 python-docx
+watchdog>=4.0,<7.0

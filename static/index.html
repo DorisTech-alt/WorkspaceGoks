@@ -220,6 +220,13 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 .swatches{grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:12px}.sw{border-radius:11px;box-shadow:0 2px 8px #16232A0A}.sw i{height:58px}
 .prop{border-radius:12px;padding:18px;box-shadow:0 2px 10px #16232A0A}.issue{border-radius:9px;padding:11px 14px}.dtabs{gap:8px}.dtabs button{border-radius:8px 8px 0 0}
 #lib .mini{border-radius:8px;min-height:36px;padding:7px 12px}#lib button:hover{filter:brightness(.98)}
+.lib-modes{display:flex;gap:5px;align-items:center;padding:4px;background:var(--bg);border-radius:10px}
+.lib-modes button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.template-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start;padding:16px 0;border-top:1px solid var(--line)}
+.template-card h3{margin:0 0 5px;font-size:1rem}.template-card p{margin:0;color:var(--muted);font-size:.84rem;max-width:720px}.template-meta{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}.template-actions{display:flex;gap:7px;flex-wrap:wrap}
+.template-notice{padding:13px 15px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:.82rem;margin:14px 0}
+.preset-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.preset-palette{display:grid;grid-template-columns:repeat(auto-fill,minmax(8rem,1fr));gap:10px}.preset-swatch{overflow:hidden;border:1px solid var(--line);border-radius:10px;background:#fff}.preset-swatch i{display:block;height:48px}.preset-swatch span{display:block;padding:7px;font-size:.74rem;color:#18262E;word-break:break-word}
+@media(max-width:820px){.lib-modes{order:4;width:100%;overflow:auto}.lib-modes button{white-space:nowrap}.template-card{grid-template-columns:1fr}}
 .gov-head{display:flex;align-items:center;gap:12px;padding:20px 26px;border-bottom:1px solid var(--line);background:var(--panel)}
 .gov-head h2{margin:0 auto 0 0;font-size:1.25rem}.gov-body{overflow:auto;padding:24px clamp(16px,4vw,52px) 56px;max-width:1180px;width:100%;margin:0 auto}
 .gov-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.gov-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0;box-shadow:0 3px 14px #16232A08}
@@ -314,6 +321,13 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 <section id="lib" hidden aria-label="Design library">
   <header class="lib-head">
     <h2>Design library</h2>
+    <p class="sub">Professional starter patterns for commerce, trading, wallets, SaaS, websites and software products. Reuse, preview, adapt and export.</p>
+    <div class="lib-modes" role="group" aria-label="Design library collection">
+      <button class="mini" id="lib-components" type="button" aria-pressed="true">Components</button>
+      <button class="mini" id="lib-templates" type="button" aria-pressed="false">Page templates</button>
+      <button class="mini" id="lib-themes" type="button" aria-pressed="false">Theme presets</button>
+      <button class="mini" id="lib-patterns" type="button" aria-pressed="false">UX playbooks</button>
+    </div>
     <input id="lib-search" type="search" placeholder="Search components" aria-label="Search the design library">
     <button class="mini" id="lib-new" type="button">New component</button>
     <button class="mini" id="lib-prop" type="button">Proposals <span id="lib-pcount"></span></button>
@@ -366,8 +380,13 @@ Has the contract been approved?"></textarea>
         <label for="remote-provider">Provider</label><select id="remote-provider"><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
         <label for="remote-repo">Repository / project path</label><input id="remote-repo" placeholder="owner/repository or group/subgroup/project">
         <label for="remote-sha">Full commit SHA to revert</label><input id="remote-sha" placeholder="40- or 64-character commit SHA">
-        <label for="remote-branch">GitLab target branch (required for GitLab)</label><input id="remote-branch" placeholder="main">
-        <button class="mini danger" id="remote-revert" type="button">Create remote revert commit</button><div id="remote-recovery-result" class="gov-output" role="status"></div>
+        <label for="remote-branch">GitLab target branch (required for GitLab revert)</label><input id="remote-branch" placeholder="main">
+        <button class="mini danger" id="remote-revert" type="button">Create remote revert commit</button>
+        <h4>Restore one file from a historical commit</h4><p class="sub">Creates a new commit that restores one file's contents from the reference commit to the target branch. Supports files up to 1 MB. It does not restore folders, branches, issues, releases or deployments.</p>
+        <label for="remote-file-path">Repository-relative file path</label><input id="remote-file-path" placeholder="src/components/Header.tsx">
+        <label for="remote-file-sha">Historical reference commit SHA</label><input id="remote-file-sha" placeholder="Full 40- or 64-character commit SHA">
+        <label for="remote-file-branch">Target branch</label><input id="remote-file-branch" placeholder="main">
+        <button class="mini danger" id="remote-restore-file" type="button">Restore file by new commit</button><div id="remote-recovery-result" class="gov-output" role="status"></div>
       </article>
       <article class="gov-card full"><h3>Permission levels & audit trail</h3><p class="sub">Actions should show what they do, affected files, permission level and result. External, destructive or irreversible actions require approval.</p>
         <div id="permission-levels" class="gov-row"></div><div id="audit-list"></div>
@@ -919,21 +938,53 @@ function mkTabs(items, idp){
 const bullets = arr => { const u = el('ul'); (arr || []).forEach(x => u.append(el('li', '', x))); return u; };
 const section = (title, ...kids) => { const s = el('div', 'lib-sec'); s.append(el('h3', '', title), ...kids); return s; };
 
+let libMode = 'components', libTemplates = [], libPresets = [], libPatterns = [];
 async function loadLib(){
-  libItems = await J('/api/design/components'); libReady = true;
-  renderLibList(); refreshProposalCount(); showLib(libCur);
+  [libItems, libTemplates, libPresets, libPatterns] = await Promise.all([
+    J('/api/design/components'), J('/api/design/templates'), J('/api/design/presets'), J('/api/design/patterns')
+  ]);
+  libReady = true; renderLibList(); refreshProposalCount(); showLib(libCur);
 }
+function setLibMode(mode){
+  libMode = mode;
+  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
+  $('#lib-new').hidden = mode !== 'components';
+  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : 'Search UX playbooks and interaction guidance';
+  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':'UX playbooks');
+  renderLibList();
+  if(mode==='components') showLib('tokens');
+  else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
+  else if(mode==='themes') showLib('preset:'+((libPresets[0]||{}).name||''));
+  else showLib('pattern:'+((libPatterns[0]||{}).name||''));
+}
+$('#lib-components').onclick=()=>setLibMode('components');
+$('#lib-templates').onclick=()=>setLibMode('templates');
+$('#lib-themes').onclick=()=>setLibMode('themes');
+$('#lib-patterns').onclick=()=>setLibMode('patterns');
 function renderLibList(){
   const q = $('#lib-search').value.trim().toLowerCase(), box = $('#lib-list'); box.innerHTML = '';
-  const add = (label, name) => { const b = el('button', '', label); b.type = 'button'; b.dataset.name = name; b.setAttribute('aria-current', String(name === libCur)); b.onclick = () => showLib(name); box.append(b); };
-  if (!q || 'design tokens colour color type spacing contrast'.includes(q)) add('Design tokens', 'tokens');
-  let last = '';
-  libItems.filter(c => !q || (c.title + ' ' + c.purpose + ' ' + c.category + ' ' + c.name).toLowerCase().includes(q)).forEach(c => {
-    if (c.category !== last) { box.append(el('div', 'grp', c.category)); last = c.category; }
-    add(c.title, c.name);
-  });
+  const add = (label, name, meta='') => { const b = el('button', '', label); b.type = 'button'; b.dataset.name = name; b.setAttribute('aria-current', String(name === libCur)); if(meta)b.title=meta; b.onclick = () => showLib(name); box.append(b); };
+  if(libMode==='components'){
+    if (!q || 'design tokens colour color type spacing contrast'.includes(q)) add('Design tokens', 'tokens');
+    let last = '';
+    libItems.filter(c => !q || (c.title + ' ' + c.purpose + ' ' + c.category + ' ' + c.name).toLowerCase().includes(q)).forEach(c => {
+      if (c.category !== last) { box.append(el('div', 'grp', c.category)); last = c.category; }
+      add(c.title, c.name, c.purpose);
+    });
+  } else if(libMode==='templates'){
+    let last='';
+    libTemplates.filter(c => !q || (c.title+' '+c.purpose+' '+c.industry+' '+c.category+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>{
+      if(c.industry!==last){box.append(el('div','grp',c.industry));last=c.industry;}
+      add(c.title,'template:'+c.name,c.purpose);
+    });
+  } else if(libMode==='themes') {
+    libPresets.filter(c=>!q||(c.title+' '+c.description+' '+c.name+' '+(c.industries||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'preset:'+c.name,c.description));
+  } else {
+    libPatterns.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'pattern:'+c.name,c.purpose));
+  }
   if (!box.querySelector('button')) box.append(el('div', 'grp', 'No matches.'));
 }
+
 async function refreshProposalCount(){
   const n = (await J('/api/design/proposals')).length;
   $('#lib-pcount').textContent = n ? '(' + n + ')' : '';
@@ -944,7 +995,48 @@ function showLib(name){
   if (name === 'tokens') return renderTokens();
   if (name === 'proposals') return renderProposals();
   if (name === 'new') return renderNew();
+  if (name.startsWith('template:')) return renderTemplate(name.slice(9));
+  if (name.startsWith('preset:')) return renderPreset(name.slice(7));
+  if (name.startsWith('pattern:')) return renderPattern(name.slice(8));
   return renderComponent(name);
+}
+
+async function renderTemplate(name){
+  if(!name){const d=$('#lib-detail');d.innerHTML='';d.append(el('p','muted','No templates are installed yet.'));return;}
+  const c=await J('/api/design/templates/'+encodeURIComponent(name)),d=$('#lib-detail');d.innerHTML='';
+  const h=el('div','lib-h');h.append(el('h2','',c.title),el('span','chip','Page template'),el('span','chip',c.industry),el('span','chip','v'+c.version));d.append(h,el('p','muted',c.purpose));
+  const notice=el('div','template-notice','Starter design only. Sample financial, commerce and operational values are illustrative. Connect secure APIs and validate business rules before production.');d.append(notice);
+  const iframe=el('iframe');iframe.title='Responsive preview of '+c.title;iframe.setAttribute('sandbox','');
+  const apply=()=>{const sz=pvSize||'desktop';iframe.src='/api/design/templates/'+encodeURIComponent(c.name)+'/preview?theme='+pvTheme;iframe.style.width={phone:'360px',tablet:'768px',desktop:'100%'}[sz];iframe.style.height=(c.previewHeight||900)+'px';};
+  const bar=el('div','pv-bar');bar.append(seg('Preview size',[['phone','Phone'],['tablet','Tablet'],['desktop','Desktop']],()=>pvSize||'desktop',v=>{pvSize=v;apply();}),seg('Preview theme',[['light','Light'],['dark','Dark']],()=>pvTheme,v=>{pvTheme=v;apply();}));
+  const wrap=el('div','pv-wrap');wrap.append(iframe);d.append(bar,wrap);apply();
+  const code=el('div');code.append(codeBlock('HTML',c.html),codeBlock('CSS',c.css));
+  const guide=el('div');guide.append(section('Implementation guidance',el('p','',c.responsive||'Responsive desktop, tablet and mobile layout.')));
+  if(c.accessibility?.length)guide.append(section('Accessibility',bullets(c.accessibility)));
+  if(c.avoid?.length)guide.append(section('Production cautions',bullets(c.avoid)));
+  const meta=el('dl','dl');[['Industry',c.industry],['Category',c.category],['Theme preset',c.themePreset],['Version',c.version],['License',c.license],['Source',c.source]].forEach(([k,v])=>meta.append(el('dt','',k),el('dd','',v||'—')));guide.append(section('Template details',meta));
+  const actions=el('div','template-actions');const exp=el('button','mini','Export starter ZIP');exp.type='button';exp.onclick=async()=>{exp.disabled=true;try{const r=await post('/api/design/templates/'+encodeURIComponent(c.name)+'/export',{}),j=await r.json();if(!r.ok)throw Error(j.error||'Export failed');note('Template starter exported: '+j.path);const a=el('a','mini','Download ZIP');a.href=j.url;a.download='';a.target='_blank';actions.append(a);}catch(e){note(e.message);}finally{exp.disabled=false;}};actions.append(exp);
+  const useTheme=el('button','mini','Open theme preset');useTheme.type='button';useTheme.onclick=()=>{setLibMode('themes');showLib('preset:'+c.themePreset);};actions.append(useTheme);
+  d.append(actions,mkTabs([{label:'Preview',node:wrap},{label:'HTML & CSS',node:code},{label:'Guidance',node:guide}], 'tpl'));
+}
+
+async function renderPreset(name){
+  if(!name){const d=$('#lib-detail');d.innerHTML='';d.append(el('p','muted','No theme presets are installed yet.'));return;}
+  const r=await J('/api/design/presets/'+encodeURIComponent(name)),p=r.preset,d=$('#lib-detail');d.innerHTML='';
+  const h=el('div','lib-h');h.append(el('h2','',p.title),el('span','chip','Theme preset'),el('span','chip','v'+p.version));d.append(h,el('p','muted',p.description));
+  const use=libTemplates.filter(t=>t.themePreset===name);const actions=el('div','template-actions');use.forEach(t=>{const b=el('button','mini','Preview '+t.title);b.type='button';b.onclick=()=>{setLibMode('templates');showLib('template:'+t.name);};actions.append(b);});d.append(actions);
+  ['light','dark'].forEach(theme=>{const g=el('div','preset-palette');Object.entries(r.tokens.color[theme]).forEach(([key,value])=>{const card=el('div','preset-swatch');const sw=el('i');sw.style.background=value;sw.setAttribute('aria-hidden','true');card.append(sw,el('span','',key+' · '+value));g.append(card);});d.append(section(theme==='light'?'Light colour tokens':'Dark colour tokens',g));});
+  const failed=r.contrast.filter(x=>!x.passes);d.append(section('Contrast verification',el('p',failed.length?'fail':'pass',failed.length?failed.length+' contrast pair(s) need revision.':'All '+r.contrast.length+' text and control contrast checks pass for this preset.')));
+  const meta=el('dl','dl');[['Font direction',p.font],['Industries',(p.industries||[]).join(', ')],['Version',p.version]].forEach(([k,v])=>meta.append(el('dt','',k),el('dd','',v||'—')));d.append(section('Preset guidance',meta));
+  d.append(section('CSS variables',codeBlock('Preset-aware tokens.css',r.css)));
+}
+
+async function renderPattern(name){
+  if(!name){const d=$('#lib-detail');d.innerHTML='';d.append(el('p','muted','No UX playbooks are installed yet.'));return;}
+  const item=await J('/api/design/patterns/'+encodeURIComponent(name)),d=$('#lib-detail');d.innerHTML='';
+  const h=el('div','lib-h');h.append(el('h2','',item.title),el('span','chip','UX playbook'));d.append(h,el('p','muted',item.purpose||'Reusable interaction guidance.'));
+  d.append(section('Playbook',codeBlock(item.title,item.content)));
+  d.append(section('How to use this guidance',el('p','muted','Apply these decisions to the page flow, components, empty/error states, accessibility, and responsive behavior. Adapt content to the actual product rules; do not invent transaction, market or financial outcomes.')));
 }
 
 async function renderTokens(){
@@ -1054,7 +1146,7 @@ async function renderProposals(){
 $('#lib-prop').onclick = () => { $('#lib-list').querySelectorAll('button').forEach(b => b.setAttribute('aria-current', 'false')); showLib('proposals'); };
 $('#lib-export').onclick = async () => {
   note('Exporting...'); const r = await (await post('/api/design/export', {})).json();
-  note('Saved to ' + r.path + '. It holds the tokens, a Flutter theme, every component, documentation and a manifest.');
+  note('Saved to ' + r.path + '. It includes tokens, a Flutter theme, components, page templates, theme presets, UX playbooks, documentation and a manifest.');
 };
 // ----- Goks rules, research and project safety centre -----
 const gov = $('#gov');
@@ -1074,10 +1166,11 @@ async function loadGovResearch(){const rows=await J('/api/governance/research'),
 async function loadGovAudit(){const [rows,levels]=await Promise.all([J('/api/governance/audit'),J('/api/governance/permissions')]);const p=$('#permission-levels'),a=$('#audit-list');p.innerHTML='';a.innerHTML='';Object.entries(levels).forEach(([n,v])=>{const w=el('div','gov-item');w.style.flex='1 1 180px';w.append(el('strong','','Level '+n+' · '+v.name),el('div','gov-meta',v.description));p.append(w);});if(!rows.length)a.append(el('div','gov-empty','No actions recorded yet.'));rows.forEach(r=>govItem(a,r.action,r.time+' · Level '+r.permission_level+' · '+r.permission+' · '+r.result,JSON.stringify(r.details||{})));}
 async function loadCheckpoints(){const rows=await J('/api/projects/checkpoints'),box=$('#checkpoint-list');box.innerHTML='';if(!rows.length){box.append(el('div','gov-empty','No backup checkpoints created yet.'));return;}rows.forEach(r=>{const w=el('div','gov-item');w.append(el('strong','',r.id),el('div','gov-meta',r.created+' · '+r.files+' files · '+r.type),el('p','',r.note));const restore=el('button','mini','Restore this checkpoint');restore.type='button';restore.onclick=async()=>{if(!confirm('Restore files from '+r.id+'? This overwrites matching current files. Goks will first create a safety backup of the current project. Files created after the checkpoint will not be deleted.'))return;const res=await post('/api/projects/restore/'+encodeURIComponent(r.id),{path:r.project});const data=await res.json();$('#project-result').textContent=res.ok?'Restored '+data.restored+' files. Safety backup: '+data.safety_backup+'.':(data.error||'Restore failed.');await loadCheckpoints();await loadGovAudit();};w.append(restore);box.append(w);});}
 async function loadValidations(){const path=$('#project-path').value.trim(),url='/api/projects/validations'+(path?'?path='+encodeURIComponent(path):''),rows=await J(url),box=$('#validation-history');box.innerHTML='';if(!Array.isArray(rows)||!rows.length){box.append(el('div','gov-empty','No previous validation runs.'));return;}for(const row of rows.slice(0,8)){const item=el('div','gov-item');item.append(el('strong','',row.status.replaceAll('_',' ')),el('div','gov-meta',row.updated+' · '+row.project),el('p','',row.summary||row.id));const b=el('button','mini','View report');b.type='button';b.onclick=async()=>{const r=await J('/api/projects/validations/'+encodeURIComponent(row.id));$('#validation-result').innerHTML='';validationCard($('#validation-result'),{...r.latest_report,report:r.latest_report,validation_id:r.id,rollback_available:r.rollback_available,project:r.project});};item.append(b);box.append(item);}}
-async function loadMonitoredFolders(){const [roots,events]=await Promise.all([J('/api/projects/monitored-folders'),J('/api/projects/monitored-changes?limit=40')]);const box=$('#monitored-folders'),changes=$('#monitored-changes');box.innerHTML='';changes.innerHTML='';if(!roots.length)box.append(el('div','gov-empty','No folders registered yet.'));roots.forEach(root=>{const row=el('div','gov-item');row.append(el('strong','',root.label||root.path),el('div','gov-meta',root.path+' · '+root.baseline_files+' eligible files · monitoring active'));if(root.label!=='Active Workbench workspace'){const remove=el('button','mini danger','Stop monitoring');remove.type='button';remove.onclick=async()=>{if(!confirm('Stop monitoring '+root.path+'? Existing recovery history will remain.'))return;await fetch('/api/projects/monitored-folders/'+encodeURIComponent(root.id),{method:'DELETE'});await loadMonitoredFolders();};row.append(remove);}box.append(row);});if(!events.length)changes.append(el('div','gov-empty','No changes detected in monitored folders.'));events.forEach(ev=>{const row=el('div','gov-item');row.append(el('strong','',ev.kind+' · '+ev.path),el('div','gov-meta',ev.detected_at+' · '+ev.root));if((ev.before_blob||ev.kind==='created')&&!ev.restored){const restore=el('button','mini','Restore previous version');restore.type='button';restore.onclick=async()=>{if(!confirm('Restore the previous version of '+ev.path+'? Goks first creates a safety checkpoint of the monitored folder.'))return;restore.disabled=true;const r=await post('/api/projects/monitored-changes/'+encodeURIComponent(ev.id)+'/restore',{confirmed:true}),j=await r.json();if(!r.ok){restore.disabled=false;row.append(el('div','gov-warning',j.error||'Restore failed.'));return;}row.append(el('div','gov-meta','Restored. Safety checkpoint: '+j.safety_checkpoint));await loadMonitoredFolders();await loadGovAudit();};row.append(restore);}else if(ev.restored)row.append(el('div','gov-meta','Previous version restored.'));else row.append(el('div','gov-meta','No previous file content was retained.'));changes.append(row);});}
+async function loadMonitoredFolders(){const [roots,events,monitor]=await Promise.all([J('/api/projects/monitored-folders'),J('/api/projects/monitored-changes?limit=60'),J('/api/projects/monitor-status')]);const box=$('#monitored-folders'),changes=$('#monitored-changes');box.innerHTML='';changes.innerHTML='';const status=el('div','gov-meta',`Watcher: ${monitor.backend} · ${monitor.active_watchers}/${monitor.enabled_roots} roots event-watched · reconciliation every ${monitor.reconciliation_seconds}s · snapshot store ${(monitor.snapshot_store_used_bytes/1048576).toFixed(1)} MB / ${(monitor.snapshot_store_limit_bytes/1048576).toFixed(0)} MB`);box.append(status);if(!monitor.event_driven)box.append(el('div','gov-warning','Filesystem event notifications are not active. Goks is using periodic polling, which can miss a file created and deleted between scans. Install the watchdog requirement and restart the app for event-driven monitoring.'));if(!roots.length)box.append(el('div','gov-empty','No folders registered yet.'));roots.forEach(root=>{const row=el('div','gov-item');row.append(el('strong','',(root.label||root.path)+(root.enabled?' · Monitoring':' · Paused')),el('div','gov-meta',root.path+' · '+root.baseline_files+' tracked files · '+(root.coverage?.excluded_protected||0)+' protected/excluded · '+(root.coverage?.excluded_oversize||0)+' oversized · '+(root.coverage?.snapshot_capacity||0)+' without retained snapshots · '+(root.coverage?.unavailable||0)+' currently unavailable'));if(root.coverage?.file_limit_reached)row.append(el('div','gov-warning','File tracking cap reached. Some files in this folder are not monitored.'));if(root.label!=='Active Workbench workspace'){const action=el('button',root.enabled?'mini danger':'mini',root.enabled?'Pause monitoring':'Resume monitoring');action.type='button';action.onclick=async()=>{if(root.enabled&&!confirm('Pause monitoring '+root.path+'? Existing recovery history will remain available.'))return;const r=root.enabled?await fetch('/api/projects/monitored-folders/'+encodeURIComponent(root.id),{method:'DELETE'}):await post('/api/projects/monitored-folders',{path:root.path,label:root.label});if(!r.ok){const j=await r.json();row.append(el('div','gov-warning',j.error||'Could not update folder monitoring.'));return;}await loadMonitoredFolders();};row.append(action);}box.append(row);});if(!events.length)changes.append(el('div','gov-empty','No changes detected in monitored folders.'));events.forEach(ev=>{const row=el('div','gov-item');row.append(el('strong','',ev.kind+' · '+ev.path),el('div','gov-meta',ev.detected_at+' · '+ev.root+' · '+(ev.source||'monitor')));if(ev.active_processes?.length)row.append(el('div','gov-meta','Active process context: '+ev.active_processes.map(x=>x.name+' (PID '+x.pid+')').join(', ')+'. This is context, not proof of causation.'));if(ev.snapshot_warning)row.append(el('div','gov-warning','Snapshot note: '+ev.snapshot_warning+'. Restoration may not be available.'));if(ev.validation_id)row.append(el('div','gov-meta','Live validation: '+ev.validation_status+' · '+ev.validation_id+' · '+(ev.validation_summary||'')));else if(ev.kind!=='observed_transient_delete')row.append(el('div','gov-meta','Live static validation queued or pending. Project-defined tests are not run automatically.'));if((ev.before_blob||ev.kind==='created')&&!ev.restored&&ev.restore_available){const restore=el('button','mini','Restore previous version');restore.type='button';restore.onclick=async()=>{if(!confirm('Restore the state immediately before '+ev.kind+' of '+ev.path+'? Goks first creates a safety checkpoint. It will refuse if the file has changed again.'))return;restore.disabled=true;const r=await post('/api/projects/monitored-changes/'+encodeURIComponent(ev.id)+'/restore',{confirmed:true}),j=await r.json();if(!r.ok){restore.disabled=false;row.append(el('div','gov-warning',j.error||'Restore failed.'));return;}row.append(el('div','gov-meta','Restored. Safety checkpoint: '+j.safety_checkpoint));await loadMonitoredFolders();await loadGovAudit();};row.append(restore);}else if(ev.restored)row.append(el('div','gov-meta','Previous version restored.'));else if(!ev.restore_available)row.append(el('div','gov-meta','No safe previous file snapshot was retained; this event is evidence only.'));changes.append(row);});}
 $('#monitor-add').onclick=async()=>{const path=$('#project-path').value.trim();if(!path){$('#project-path').focus();return;}const r=await post('/api/projects/monitored-folders',{path}),j=await r.json();if(!r.ok){$('#project-result').textContent=j.error||'Could not register folder.';return;}$('#project-result').textContent='Monitoring enabled for '+j.path+'. Initial baseline: '+j.baseline_files+' eligible files.';await loadMonitoredFolders();await loadGovAudit();};
-$('#monitor-refresh').onclick=async()=>{const roots=await J('/api/projects/monitored-folders');for(const root of roots)await post('/api/projects/monitored-folders/'+encodeURIComponent(root.id)+'/scan',{});await loadMonitoredFolders();await loadGovAudit();};
+$('#monitor-refresh').onclick=async()=>{const roots=await J('/api/projects/monitored-folders');for(const root of roots)if(root.enabled)await post('/api/projects/monitored-folders/'+encodeURIComponent(root.id)+'/scan',{});await loadMonitoredFolders();await loadGovAudit();};
 $('#remote-revert').onclick=async()=>{const provider=$('#remote-provider').value,repository=$('#remote-repo').value.trim(),commit_sha=$('#remote-sha').value.trim(),branch=$('#remote-branch').value.trim();if(!repository||!commit_sha){$('#remote-recovery-result').textContent='Enter the repository and full commit SHA.';return;}const ok=confirm('Create a new '+provider.toUpperCase()+' revert commit for '+commit_sha+' in '+repository+'? This changes the remote repository. It does not force-push or rewrite history. Review the target and confirm you have authority to revert it.');if(!ok)return;const b=$('#remote-revert');b.disabled=true;b.textContent='Requesting provider revert…';try{const r=await post('/api/remote/revert-commit',{provider,repository,commit_sha,branch,confirmed:true}),j=await r.json();if(!r.ok)throw Error(j.error||'Remote revert was not completed');$('#remote-recovery-result').textContent='Created revert commit '+j.revert_commit+(j.url?' · '+j.url:'')+'. '+j.note;await loadGovAudit();}catch(e){$('#remote-recovery-result').textContent=e.message;}finally{b.disabled=false;b.textContent='Create remote revert commit';}};
+$('#remote-restore-file').onclick=async()=>{const provider=$('#remote-provider').value,repository=$('#remote-repo').value.trim(),file_path=$('#remote-file-path').value.trim(),reference_commit_sha=$('#remote-file-sha').value.trim(),target_branch=$('#remote-file-branch').value.trim();if(!repository||!file_path||!reference_commit_sha||!target_branch){$('#remote-recovery-result').textContent='Enter the repository, file path, historical commit SHA and target branch.';return;}const ok=confirm('Write '+file_path+' content from historical commit '+reference_commit_sha+' to '+repository+' on branch '+target_branch+'? This creates a new remote commit. Existing branch history is not rewritten. Confirm that you reviewed the target and have permission.');if(!ok)return;const b=$('#remote-restore-file');b.disabled=true;b.textContent='Restoring file…';try{const r=await post('/api/remote/restore-file',{provider,repository,file_path,reference_commit_sha,target_branch,confirmed:true}),j=await r.json();if(!r.ok)throw Error(j.error||'Remote file restore was not completed');$('#remote-recovery-result').textContent='Restored file by new commit '+j.restore_commit+(j.url?' · '+j.url:'')+'. '+j.note;await loadGovAudit();}catch(e){$('#remote-recovery-result').textContent=e.message;}finally{b.disabled=false;b.textContent='Restore file by new commit';}};
 async function refreshGovernance(){try{await Promise.all([loadGovRules(),loadGovResearch(),loadGovAudit(),loadCheckpoints(),loadValidations(),loadMonitoredFolders()]);}catch(e){$('#gov-status').textContent='Could not refresh the control centre: '+e.message;}}
 $('#rule-save').onclick=async()=>{const b=$('#rule-save');const body={id:b.dataset.ruleId||undefined,title:$('#rule-title').value,source_type:$('#rule-source').value,severity:$('#rule-severity').value,scope:$('#rule-scope').value,body:$('#rule-body').value,source_url:$('#rule-url').value,effective_date:$('#rule-effective').value,review_date:$('#rule-review').value,notes:$('#rule-notes').value,preflight_questions:$('#rule-questions').value.split('\n')};const r=await post('/api/governance/rules',body),j=await r.json();$('#rule-status').textContent=r.ok?'Saved '+j.id+' v'+j.version+'.':(j.error||'Could not save rule.');if(r.ok){b.dataset.ruleId='';await loadGovRules();await loadGovAudit();}};
 $('#research-run').onclick=async()=>{const q=$('#research-query').value.trim();if(!q){$('#research-query').focus();return;}const b=$('#research-run');b.disabled=true;b.textContent='Researching…';try{const r=await post('/api/governance/research',{query:q}),j=await r.json();if(!r.ok)throw Error(j.error||'Research failed');await loadGovResearch();await loadGovAudit();}catch(e){$('#research-results').textContent=e.message;}finally{b.disabled=false;b.textContent='Research current sources';}};

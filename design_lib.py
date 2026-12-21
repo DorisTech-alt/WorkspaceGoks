@@ -15,9 +15,12 @@ from paths import DATA
 
 LIB = DATA / "libraries" / "design-system"
 COMPONENTS = LIB / "components"
+TEMPLATES = LIB / "templates"
+PRESETS = LIB / "presets"
+PATTERNS = LIB / "patterns"
 VERSIONS = LIB / "versions"
 PROPOSALS = LIB / "proposals"
-for _d in (COMPONENTS, VERSIONS, PROPOSALS):
+for _d in (COMPONENTS, TEMPLATES, PRESETS, PATTERNS, VERSIONS, PROPOSALS):
     _d.mkdir(parents=True, exist_ok=True)
 
 CATEGORY_ORDER = ["Foundations", "Controls", "Feedback", "Navigation", "Layout and data", "Goks", "Pages and flows"]
@@ -187,18 +190,163 @@ def list_components() -> list:
     return [{k: c.get(k, "") for k in keys} for c in all_components()]
 
 
+def _score_record(record: dict, words: set[str]) -> int:
+    hay = {
+        "name": record.get("name", "") + " " + record.get("title", ""),
+        "purpose": record.get("purpose", "") + " " + record.get("description", ""),
+        "rest": record.get("category", "") + " " + record.get("industry", "") + " " +
+                " ".join(record.get("tags", [])) + " " + record.get("usage", "") + " " +
+                " ".join(record.get("related", [])),
+    }
+    return sum(4 * (w in hay["name"].lower()) + 2 * (w in hay["purpose"].lower()) +
+               (w in hay["rest"].lower()) for w in words)
+
+
+def all_templates() -> list:
+    out = []
+    for f in TEMPLATES.glob("*.json"):
+        try:
+            item = json.loads(f.read_text("utf-8"))
+            item["kind"] = "page-template"
+            out.append(item)
+        except (OSError, ValueError):
+            continue
+    return sorted(out, key=lambda x: (x.get("industry", ""), x.get("title", "")))
+
+
+def get_template(name: str):
+    if not _slug_ok(name):
+        return None
+    f = TEMPLATES / f"{name}.json"
+    try:
+        return json.loads(f.read_text("utf-8")) if f.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
+def list_templates() -> list:
+    keys = ("name", "title", "industry", "category", "purpose", "themePreset", "version", "previewHeight", "tags")
+    return [{k: item.get(k, "") for k in keys} for item in all_templates()]
+
+
+def get_preset(name: str):
+    if not _slug_ok(name):
+        return None
+    f = PRESETS / f"{name}.json"
+    try:
+        return json.loads(f.read_text("utf-8")) if f.is_file() else None
+    except (OSError, ValueError):
+        return None
+
+
+def list_presets() -> list:
+    out = []
+    for f in sorted(PRESETS.glob("*.json")):
+        try:
+            item = json.loads(f.read_text("utf-8"))
+            out.append({k: item.get(k, "") for k in ("name", "title", "description", "font", "version", "industries")} |
+                       {"kind": "theme-preset", "category": "Theme presets"})
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def list_patterns() -> list:
+    out = []
+    for f in sorted(PATTERNS.glob("*.md")):
+        try:
+            content = f.read_text("utf-8")
+        except OSError:
+            continue
+        lines = [line.strip() for line in content.splitlines() if line.strip()]
+        title = (lines[0].lstrip("# ").strip() if lines else f.stem.replace("-", " ").title())
+        purpose = next((line for line in lines[1:] if not line.startswith("#") and not line.startswith("```")), "")
+        purpose = purpose.lstrip("- *• ").strip()
+        out.append({"name": f.stem, "title": title, "purpose": purpose[:240],
+                    "category": "UX patterns", "kind": "ux-pattern", "tags": f.stem.split("-")})
+    return out
+
+
+def get_pattern(name: str):
+    if not _slug_ok(name):
+        return None
+    f = PATTERNS / f"{name}.md"
+    try:
+        content = f.read_text("utf-8") if f.is_file() else None
+    except OSError:
+        return None
+    if content is None:
+        return None
+    item = next((x for x in list_patterns() if x["name"] == name), {"name": name, "title": name.replace("-", " ").title()})
+    return {**item, "content": content}
+
+
+def preset_tokens(name: str, base: dict | None = None) -> dict:
+    tokens = json.loads(json.dumps(base or load_tokens()))
+    preset = get_preset(name)
+    if preset:
+        for theme in ("light", "dark"):
+            if theme in (preset.get("color") or {}):
+                tokens["color"][theme].update(preset["color"][theme])
+        if preset.get("fontSans"):
+            tokens["type"]["fontSans"] = preset["fontSans"]
+    return tokens
+
+
+def preset_css(name: str, theme: str = "light") -> str:
+    if theme not in ("light", "dark"):
+        theme = "light"
+    tokens = preset_tokens(name)
+    if not get_preset(name):
+        return ""
+    return f":root,[data-theme=\"light\"] {{\n{_color_vars(tokens['color']['light'])}}}\n[data-theme=\"dark\"] {{\n{_color_vars(tokens['color']['dark'])}}}\n"
+
+
+def preview_template_html(name: str, theme: str = "light"):
+    item = get_template(name)
+    if not item:
+        return None
+    theme = theme if theme in ("light", "dark") else "light"
+    preset = item.get("themePreset", "")
+    title = _html.escape(item.get("title", "Goks template"))
+    return (f'<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">'
+            f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
+            f"<style>{tokens_css()}{preset_css(preset, theme)}{BASE_CSS}{item.get('css', '')}</style>"
+            f"</head><body>{item.get('html', '')}</body></html>")
+
+
+def template_export(name: str):
+    item = get_template(name)
+    if not item:
+        raise ValueError("Template not found.")
+    preset = item.get("themePreset", "")
+    css = tokens_css() + preset_css(preset) + BASE_CSS + item.get("css", "")
+    page = ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+            f"<title>{_html.escape(item.get('title', name))}</title><link rel=\"stylesheet\" href=\"styles.css\"></head>"
+            f"<body>{item.get('html', '')}</body></html>")
+    readme = (f"# {item.get('title', name)}\n\n{item.get('purpose', '')}\n\n"
+              f"Industry: {item.get('industry', '')}\nTheme preset: {preset or 'base'}\nVersion: {item.get('version', '1.0.0')}\n\n"
+              "This is a front-end starter design, not a connected payment, wallet, trading, or backend implementation. "
+              "Connect validated APIs, authorization, server-side validation, security controls and tests before production use.\n")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"{name}/index.html", page)
+        z.writestr(f"{name}/styles.css", css)
+        z.writestr(f"{name}/README.md", readme)
+        z.writestr(f"{name}/template.json", json.dumps({k: v for k, v in item.items() if k not in ("html", "css")}, indent=2))
+    return buf.getvalue(), f"goks-template-{name}.zip"
+
+
 def search(query: str, limit: int = 6) -> list:
     words = {w for w in re.findall(r"[a-z0-9]{2,}", (query or "").lower())}
+    candidates = all_components() + all_templates() + list_presets() + list_patterns()
     scored = []
-    for c in all_components():
-        hay = {"name": c["name"] + " " + c.get("title", ""), "purpose": c.get("purpose", ""),
-               "rest": c.get("category", "") + " " + c.get("usage", "") + " " + " ".join(c.get("related", []))}
-        score = 0
-        for w in words:
-            score += 4 * (w in hay["name"].lower()) + 2 * (w in hay["purpose"].lower()) + (w in hay["rest"].lower())
+    for record in candidates:
+        score = _score_record(record, words)
         if score or not words:
-            scored.append((score, c))
-    return [c for _, c in sorted(scored, key=lambda x: -x[0])[:limit]]
+            scored.append((score, record))
+    return [record for _, record in sorted(scored, key=lambda x: (-x[0], x[1].get("title", "")))[:max(1, min(limit, 30))]]
 
 
 BASE_CSS = """*{box-sizing:border-box}
@@ -433,6 +581,27 @@ def build_export():
             docs.append("\n**Avoid**\n\n" + "\n".join(f"- {x}" for x in c["avoid"]) + "\n")
         catalog += f'<section><h2>{_html.escape(c["title"])}</h2>{c["html"]}</section><hr>'
     files["README.md"] = "".join(docs)
+    template_docs = ["\n# Page templates\n", "These are project-owned HTML/CSS starter layouts. They do not implement backend transactions or business logic.\n"]
+    for item in all_templates():
+        page_css = tokens_css(t) + preset_css(item.get("themePreset", "")) + BASE_CSS + item.get("css", "")
+        page_html = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+                     f"<title>{_html.escape(item.get('title', item['name']))}</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body>{item.get('html', '')}</body></html>")
+        files[f"templates/{item['name']}/index.html"] = page_html
+        files[f"templates/{item['name']}/styles.css"] = page_css
+        files[f"templates/{item['name']}/template.json"] = json.dumps({k: v for k, v in item.items() if k not in ("html", "css")}, indent=2)
+        template_docs.append(f"\n## {item.get('title', item['name'])}\n\n{item.get('industry', '')} · {item.get('purpose', '')}\n\nTheme preset: {item.get('themePreset', 'base')}\n")
+    files["TEMPLATES.md"] = "".join(template_docs)
+    pattern_docs = ["# UX patterns and playbooks\n", "Reusable interaction guidance for production-facing interfaces.\n"]
+    for pattern in list_patterns():
+        item = get_pattern(pattern["name"])
+        files[f"patterns/{pattern['name']}.md"] = item["content"]
+        pattern_docs.append(f"\n- **{pattern['title']}** — {pattern.get('purpose', '')}\n")
+    files["UX_PATTERNS.md"] = "".join(pattern_docs)
+    for preset_file in PRESETS.glob("*.json"):
+        try:
+            files[f"presets/{preset_file.name}"] = preset_file.read_text("utf-8")
+        except OSError:
+            pass
     secret_patterns = [r"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----", r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})", r"(?i)(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*[\"'](?!\$\{)(?!your-|example|placeholder|changeme)[A-Za-z0-9_./+=-]{12,}[\"']"]
     for output_name, output_text in files.items():
         if any(re.search(pattern, output_text) for pattern in secret_patterns):
@@ -461,10 +630,14 @@ def build_export():
         },
         "build_command": "Open Workbench > Design library > Export for developers",
         "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", "Project-owned"), "source": c.get("source", "")} for c in comps],
+        "templates": [{"name": x["name"], "industry": x.get("industry", ""), "version": x.get("version", "1.0.0"), "themePreset": x.get("themePreset", "")} for x in all_templates()],
+        "ux_patterns": list_patterns(),
+        "theme_presets": list_presets(),
         "output_files": sorted(files) + ["manifest.json"],
         "known_limitations": ["Flutter theme file has not been compiled by Workbench.",
                               "Dependency versions are listed from requirements.txt and are not resolved runtime versions.",
-                              "Components are HTML and CSS only. Behaviour such as tab switching must be added in code."],
+                              "Components and page templates are HTML and CSS starters. Backend data, authentication, payments, trading execution and other business behaviour must be implemented and security-tested in the target application.",
+                              "Some files and framework-specific integrations are intentionally not included; the export is not a complete React, Next.js, Flutter or mobile application."],
     }
     files["manifest.json"] = json.dumps(manifest, indent=2) + "\n"
     buf = io.BytesIO()

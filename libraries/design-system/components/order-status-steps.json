@@ -1,0 +1,24 @@
+{
+  "name": "order-status-steps",
+  "title": "Order status tracker",
+  "category": "E-commerce",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Order fulfilment progress for checkout confirmation and customer order details.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Ordered list identifies each shipment stage and current progress.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not estimate delivery until supported by carrier or fulfilment data."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<ol class=\"gk-order-steps\" aria-label=\"Order progress\"><li class=\"done\"><span>\u2713</span><div><strong>Order placed</strong><small>21 Dec \u00b7 10:42 AM</small></div></li><li class=\"done\"><span>\u2713</span><div><strong>Preparing order</strong><small>Payment confirmed</small></div></li><li class=\"current\"><span>3</span><div><strong>On the way</strong><small>Estimated delivery shown after carrier confirmation</small></div></li><li><span>4</span><div><strong>Delivered</strong><small>Awaiting delivery</small></div></li></ol>",
+  "css": ".gk-order-steps{list-style:none;padding:0;margin:0;display:grid;gap:0;max-width:420px}.gk-order-steps li{display:grid;grid-template-columns:30px 1fr;gap:12px;position:relative;padding-bottom:22px}.gk-order-steps li:not(:last-child):after{content:\"\";position:absolute;left:14px;top:29px;bottom:0;width:2px;background:var(--gk-color-line)}.gk-order-steps li>span{z-index:1;display:grid;place-items:center;width:29px;height:29px;border-radius:50%;background:var(--gk-color-surfaceAlt);font-size:.72rem;font-weight:800}.gk-order-steps li.done>span{background:var(--gk-color-success);color:var(--gk-color-onAccent)}.gk-order-steps li.current>span{background:var(--gk-color-accent);color:var(--gk-color-onAccent)}.gk-order-steps li div{display:grid;gap:4px}.gk-order-steps strong{font-size:.83rem}.gk-order-steps small{font-size:.7rem;color:var(--gk-color-inkMuted)}"
+}

@@ -1,0 +1,24 @@
+{
+  "name": "confirmation-summary",
+  "title": "Checkout confirmation summary",
+  "category": "E-commerce",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Order total breakdown and final confirmation details for a checkout review step.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Summary labels subtotal, delivery, tax and total separately.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not calculate taxes or fees on the client without authoritative server calculation."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<section class=\"gk-checkout-summary\" aria-labelledby=\"checkout-summary-title\"><h3 id=\"checkout-summary-title\">Your order</h3><div><span>Subtotal</span><b>$128.00</b></div><div><span>Delivery</span><b>$8.00</b></div><div><span>Tax</span><b>$10.88</b></div><div class=\"total\"><strong>Total</strong><strong>$146.88</strong></div><p>All amounts are sample data for this preview.</p></section>",
+  "css": ".gk-checkout-summary{max-width:360px;padding:20px;border:1px solid var(--gk-color-line);border-radius:10px;background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-checkout-summary h3{margin:0 0 14px}.gk-checkout-summary div{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--gk-color-line);font-size:.8rem}.gk-checkout-summary div span{color:var(--gk-color-inkMuted)}.gk-checkout-summary .total{font-size:1rem;border:0;padding-top:16px}.gk-checkout-summary p{font-size:.68rem;color:var(--gk-color-inkMuted)}"
+}

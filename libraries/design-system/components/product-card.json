@@ -1,0 +1,24 @@
+{
+  "name": "product-card",
+  "title": "Product card",
+  "category": "E-commerce",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "A flexible product tile with image region, category, title, price and quick action.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Product image has an accessible label; use a real image with descriptive alt text in production.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not make the whole card a clickable div; use links and buttons."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<article class=\"gk-product\"><div class=\"gk-product-art\" role=\"img\" aria-label=\"Product image placeholder\"><span>NEW</span></div><div class=\"gk-product-meta\"><div><p>HOME / OBJECTS</p><h3>Studio ceramic vase</h3><small>Sand \u00b7 24 cm</small></div><strong>$68</strong></div><button type=\"button\" class=\"gk-product-btn\">View product \u2197</button></article>",
+  "css": ".gk-product{max-width:320px;border:1px solid var(--gk-color-line);border-radius:12px;overflow:hidden;background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-product-art{height:220px;background:var(--gk-color-surfaceAlt);display:grid;place-items:center;position:relative}.gk-product-art:after{content:\"\";width:68px;height:120px;background:var(--gk-color-accent);border-radius:35% 35% 20% 20%}.gk-product-art span{position:absolute;top:12px;left:12px;font-size:.65rem;letter-spacing:.1em}.gk-product-meta{display:flex;justify-content:space-between;gap:12px;padding:14px}.gk-product-meta p,.gk-product-meta small{font-size:.68rem;color:var(--gk-color-inkMuted);margin:0}.gk-product-meta h3{font-size:.92rem;margin:5px 0}.gk-product-btn{margin:0 14px 14px;width:calc(100% - 28px);padding:10px;border:1px solid var(--gk-color-border);border-radius:6px;background:var(--gk-color-surface);color:var(--gk-color-ink);font:inherit}"
+}

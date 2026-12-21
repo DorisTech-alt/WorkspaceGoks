@@ -23,20 +23,28 @@ WORKSPACE_DEFAULT = (Path.home() / "Documents" / "Workbench") if FROZEN else (DA
 NOWIN = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW: stops console windows flashing from child processes
 
 
+def _copy_missing_tree(source: Path, destination: Path) -> None:
+    """Add newly shipped defaults recursively without overwriting user edits."""
+    if source.is_dir():
+        if destination.exists() and (not destination.is_dir() or destination.is_symlink()):
+            return
+        destination.mkdir(parents=True, exist_ok=True)
+        for child in source.iterdir():
+            _copy_missing_tree(child, destination / child.name)
+    elif not destination.exists() and not destination.is_symlink():
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+
+
 def seed() -> None:
-    """First run: copy starter skills and knowledge into the user's data folder. Never overwrites edits."""
+    """Seed defaults and additive library updates without overwriting user content."""
     DATA.mkdir(parents=True, exist_ok=True)
     if DATA == BUNDLE:
         return
     for name in ("skills", "knowledge", "libraries"):
         src = BUNDLE / name
-        if not src.is_dir():
-            continue
-        (DATA / name).mkdir(exist_ok=True)
-        for item in src.iterdir():
-            dst = DATA / name / item.name
-            if not dst.exists():
-                shutil.copytree(item, dst) if item.is_dir() else shutil.copy2(item, dst)
+        if src.is_dir():
+            _copy_missing_tree(src, DATA / name)
     if not (DATA / "mcp.json").exists():
         (DATA / "mcp.json").write_text('{"mcpServers": {}}', "utf-8")
 

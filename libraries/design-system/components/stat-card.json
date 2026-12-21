@@ -1,0 +1,24 @@
+{
+  "name": "stat-card",
+  "title": "Analytics stat card",
+  "category": "Software & SaaS",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Reusable KPI card with label, value, delta and optional helper text.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Metric label and comparison period are visible.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Always define units, period and data source for real KPI use."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<article class=\"gk-stat\"><span>Monthly recurring revenue</span><strong>$48,240</strong><small>\u2191 8.6% vs previous month</small></article>",
+  "css": ".gk-stat{display:grid;gap:8px;max-width:280px;padding:18px;border:1px solid var(--gk-color-line);background:var(--gk-color-surface);border-radius:10px;color:var(--gk-color-ink)}.gk-stat span{font-size:.77rem;color:var(--gk-color-inkMuted)}.gk-stat strong{font-size:1.8rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.gk-stat small{font-size:.72rem;color:var(--gk-color-success)}"
+}

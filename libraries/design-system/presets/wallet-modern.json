@@ -1,0 +1,50 @@
+{
+  "name": "wallet-modern",
+  "title": "Wallet Modern",
+  "description": "Trust-oriented digital wallet palette with calm teal, secure status cues and clear transaction hierarchy.",
+  "version": "1.0.0",
+  "industries": [
+    "wallet",
+    "fintech",
+    "payments",
+    "banking"
+  ],
+  "font": "Friendly modern sans with clear amounts",
+  "fontSans": "\"Inter\", \"Segoe UI\", system-ui, sans-serif",
+  "color": {
+    "light": {
+      "bg": "#F3F8F7",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#E7F1EF",
+      "ink": "#17312F",
+      "inkMuted": "#4E6864",
+      "line": "#CDDEDA",
+      "border": "#708984",
+      "accent": "#087B70",
+      "onAccent": "#FFFFFF",
+      "success": "#176B4B",
+      "warning": "#81550B",
+      "danger": "#A33333",
+      "onDanger": "#FFFFFF",
+      "focus": "#087B70",
+      "shadow": "rgba(13,47,43,.13)"
+    },
+    "dark": {
+      "bg": "#0E1B1A",
+      "surface": "#142624",
+      "surfaceAlt": "#1D3431",
+      "ink": "#E7F3F0",
+      "inkMuted": "#AEC4BE",
+      "line": "#2B4944",
+      "border": "#77948C",
+      "accent": "#65CDBD",
+      "onAccent": "#102522",
+      "success": "#78D5A7",
+      "warning": "#EEC46F",
+      "danger": "#F18A83",
+      "onDanger": "#281312",
+      "focus": "#65CDBD",
+      "shadow": "rgba(0,0,0,.44)"
+    }
+  }
+}

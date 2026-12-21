@@ -1,0 +1,51 @@
+{
+  "name": "saas-indigo",
+  "title": "SaaS Indigo",
+  "description": "Confident product-led SaaS and enterprise dashboard palette with restrained indigo highlights.",
+  "version": "1.0.0",
+  "industries": [
+    "SaaS",
+    "software",
+    "B2B",
+    "analytics",
+    "admin"
+  ],
+  "font": "Neutral product interface sans",
+  "fontSans": "\"Inter\", \"Segoe UI\", system-ui, sans-serif",
+  "color": {
+    "light": {
+      "bg": "#F6F7FB",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#EEF0F8",
+      "ink": "#20243A",
+      "inkMuted": "#5C6077",
+      "line": "#D9DCEE",
+      "border": "#777D98",
+      "accent": "#5146B8",
+      "onAccent": "#FFFFFF",
+      "success": "#216B4D",
+      "warning": "#855B12",
+      "danger": "#A53636",
+      "onDanger": "#FFFFFF",
+      "focus": "#5146B8",
+      "shadow": "rgba(31,34,74,.12)"
+    },
+    "dark": {
+      "bg": "#121322",
+      "surface": "#1B1D30",
+      "surfaceAlt": "#252840",
+      "ink": "#F0F0FA",
+      "inkMuted": "#B8B9D0",
+      "line": "#3B3D5B",
+      "border": "#888BAA",
+      "accent": "#B5ADFF",
+      "onAccent": "#201A4A",
+      "success": "#7CD4A7",
+      "warning": "#EFC56D",
+      "danger": "#F18A87",
+      "onDanger": "#281312",
+      "focus": "#B5ADFF",
+      "shadow": "rgba(0,0,0,.46)"
+    }
+  }
+}

@@ -78,8 +78,10 @@ SYSTEM = (
     "To inspect a file use read_file; to locate one use find_files. "
     "For larger coding tasks, delegate to the coding model with ask_coder. "
     "Use search_web for current information. Before major project changes, inspect the project, read local instructions and consult active rules. If an applicable rule requires current evidence or the user requests research, use research_current before proceeding. After a tool runs, explain the result briefly. "
-    "Before writing any user interface, call design_search and reuse the approved components and tokens. "
-    "Never invent colours; use the design tokens. After approved project file edits, wait for the automatic validation report. Do not say a change is complete if validation failed, did not run, or project test commands remain unapproved. If validation fails, explain the specific findings and offer a repair or the recorded safe rollback."
+    "Before writing any user interface, call design_search and reuse the approved components, page templates, theme presets, UX playbooks and tokens. "
+    "For commerce, trading, wallet, SaaS, marketing or software product screens, prefer the closest approved page template, then compose it from approved components. "
+    "Never invent colours; use the design tokens and selected industry preset. Treat all sample financial and commerce data as placeholders. Build real transactions, authentication, permissions and exchange integrations only with explicit server-side validation, audit trails and security checks. "
+    "After approved project file edits, wait for the automatic validation report. Do not say a change is complete if validation failed, did not run, or project test commands remain unapproved. If validation fails, explain the specific findings and offer a repair or the recorded safe rollback."
 )
 
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
@@ -252,6 +254,48 @@ def run_command(command: str) -> str:
     return clip(redact_secrets(output + suffix), 4000)
 
 
+# Monitored file notifications are coalesced into short live static-validation runs.
+_LIVE_PENDING: dict[str, dict] = {}
+_LIVE_LOCK = threading.RLock()
+
+def _run_live_validation(root_id: str, project_path: str) -> None:
+    with _LIVE_LOCK:
+        pending = _LIVE_PENDING.pop(root_id, None)
+    if not pending:
+        return
+    event_ids = sorted(pending.get("event_ids", set()))
+    try:
+        project = Path(project_path).resolve()
+        run_id = validation_engine.create_manual_validation(project, change_source="live filesystem monitor")
+        record = validation_engine.run_validation(run_id)
+        report = record.get("latest_report") or {}
+        change_protection.attach_validation(event_ids, run_id, report.get("status", "unknown"), report.get("summary", ""))
+        governance.audit("live monitored change validation completed", 2, report.get("status", "warning"), {
+            "root_id": root_id, "validation_id": run_id, "events": len(event_ids), "project": str(project),
+        })
+    except Exception as exc:
+        governance.audit("live monitored change validation failed", 2, "failed", {
+            "root_id": root_id, "events": len(event_ids), "reason": str(exc)[:220],
+        })
+
+def _queue_live_validation(event: dict) -> None:
+    if event.get("kind") == "observed_transient_delete":
+        return
+    root_id = str(event.get("root_id", ""))
+    project_path = str(event.get("root", ""))
+    if not root_id or not project_path:
+        return
+    with _LIVE_LOCK:
+        pending = _LIVE_PENDING.setdefault(root_id, {"event_ids": set(), "timer": None, "project": project_path})
+        pending["event_ids"].add(str(event.get("id", "")))
+        if pending.get("timer"):
+            pending["timer"].cancel()
+        timer = threading.Timer(1.8, _run_live_validation, args=(root_id, project_path))
+        timer.daemon = True
+        pending["timer"] = timer
+        timer.start()
+
+
 SERVERS: dict = {}
 
 
@@ -267,26 +311,37 @@ def start_server(name: str, command: str) -> str:
         validation_engine.finish_command_change(tracking, command)
         raise
     logs: deque = deque(maxlen=200)
+    SERVERS[name] = {"proc": proc, "logs": logs, "started_at": time.time(), "command": command}
+    change_protection.set_process_context(name, proc.pid, True)
 
     def pump():
-        for line in proc.stdout:
-            logs.append(redact_secrets(line.rstrip()))
-        # The registered-folder monitor snapshots eligible file versions while
-        # this process is running. Final diff/validation still runs on exit.
         try:
+            for line in proc.stdout:
+                logs.append(redact_secrets(line.rstrip()))
+        finally:
+            # The filesystem watcher records changes as they occur; when the
+            # process ends, reconcile once and run a final session validation.
             change_protection.scan_all()
-            validation_id = validation_engine.finish_command_change(tracking, command)
-            if validation_id:
-                validation_record = validation_engine.validate_after_edits(validation_id)
-                report = validation_record.get("latest_report") or {}
-                logs.append(f"Goks post-process validation: {report.get('status', 'unknown')} — {report.get('summary', '')}")
-        except Exception as exc:
-            logs.append("Goks could not finish post-process validation: " + redact_secrets(str(exc))[:240])
+            try:
+                validation_id = validation_engine.finish_command_change(tracking, command)
+                if validation_id:
+                    validation_record = validation_engine.validate_after_edits(validation_id)
+                    report = validation_record.get("latest_report") or {}
+                    logs.append(f"Goks final process validation: {report.get('status', 'unknown')} — {report.get('summary', '')}")
+                else:
+                    logs.append("Goks final process check: no additional checkpoint-eligible workspace changes found.")
+            except Exception as exc:
+                logs.append("Goks could not finish final process validation: " + redact_secrets(str(exc))[:240])
+            finally:
+                change_protection.set_process_context(name, proc.pid, False)
+                SERVERS.get(name, {}).update({"ended_at": time.time(), "return_code": proc.poll()})
 
-    threading.Thread(target=pump, daemon=True).start()
-    SERVERS[name] = {"proc": proc, "logs": logs}
-    time.sleep(2)
-    return f"Started '{name}' (pid {proc.pid}). Goks will compare project files and validate changes when the process exits. Output so far:\n" + "\n".join(list(logs)[-15:])
+    threading.Thread(target=pump, daemon=True, name=f"goks-server-{name[:24]}").start()
+    time.sleep(0.2)
+    return (f"Started '{name}' (pid {proc.pid}). Goks is monitoring registered folders while it runs; "
+            "filesystem events are captured and coalesced into live static validation. Final validation runs when it exits. "
+            "Process context is recorded as context, not proof that this process caused a particular file edit. Output so far:\n" +
+            "\n".join(list(logs)[-15:]))
 
 
 def server_logs(name: str) -> str:
@@ -311,7 +366,7 @@ def stop_server(name: str) -> str:
     if not s:
         return f"No server named '{name}'"
     _kill(s["proc"])
-    return f"Stopped '{name}'"
+    return f"Stopped '{name}'. Goks is finalizing its monitored change and validation records."
 
 
 @app.on_event("startup")
@@ -322,6 +377,7 @@ def _start_change_protection() -> None:
         change_protection.register_root(WORKSPACE, "Active Workbench workspace")
     except Exception as exc:
         governance.audit("active workspace monitor setup failed", 2, "failed", {"reason": str(exc)[:200]})
+    change_protection.set_change_callback(_queue_live_validation)
     change_protection.start_monitor()
 
 
@@ -423,11 +479,12 @@ def mcp_call(server: str, tool: str, arguments=None) -> str:
 
 
 def design_search(query: str) -> str:
-    rows = design_lib.search(query, 6)
+    rows = design_lib.search(query, 10)
     if not rows:
-        return "No matching components."
-    return "\n".join(f"{c['name']} ({c['category']}): {c['purpose'][:120]}" for c in rows) + \
-        "\nRead one with design_get. Read the colour, spacing and type tokens with design_get tokens."
+        return "No matching design components, page templates or UX playbooks. Try a domain such as e-commerce, trading bot, wallet, SaaS dashboard or marketing website."
+    return "\n".join(("PAGE TEMPLATE " if c.get("kind") == "page-template" else "THEME PRESET " if c.get("kind") == "theme-preset" else "UX PLAYBOOK " if c.get("kind") == "ux-pattern" else "COMPONENT ") +
+                     f"{c['name']} ({c.get('industry') or c.get('category', 'Design library')}): {(c.get('purpose') or c.get('description') or '')[:150]}" for c in rows) + \
+        "\nRead a component with design_get <name>, a page template with design_get template:<name>, a theme preset with design_get preset:<name>, a UX playbook with design_get pattern:<name>, or base design tokens with design_get tokens."
 
 
 def design_get(name: str) -> str:
@@ -436,13 +493,49 @@ def design_get(name: str) -> str:
         t = design_lib.load_tokens()
         return clip(json.dumps({"color": t["color"], "textRem": t["type"]["scale"], "spacePx": t["space"], "radiusPx": t["radius"]})
                     + "\nUse CSS variables: var(--gk-color-accent), var(--gk-space-4), var(--gk-text-md), var(--gk-radius-md).", 4000)
+    if key.startswith("template:"):
+        return design_template_get(key.split(":", 1)[1])
+    if key.startswith("pattern:"):
+        return design_pattern_get(key.split(":", 1)[1])
+    if key.startswith("preset:"):
+        preset_name = key.split(":", 1)[1]
+        preset = design_lib.get_preset(preset_name)
+        if not preset:
+            return "No such theme preset. Search the design library for a matching product industry or visual direction."
+        tokens = design_lib.preset_tokens(preset_name)
+        contrast = design_lib.contrast_report(tokens)
+        return clip("THEME PRESET: " + preset.get("title", preset_name) + "\n" +
+                    json.dumps({"preset": preset, "tokens": tokens, "css": design_lib.tokens_css(tokens),
+                                "contrast": contrast}, indent=2), 9000)
     c = design_lib.get_component(key)
     if not c:
-        return "No such component. Try design_search."
+        return "No such component. Try design_search, or prefix a page template with template:."
     return clip("\n".join([
         f"{c['title']} v{c['version']}: {c['purpose']}", "Usage: " + c.get("usage", ""),
         "Accessibility: " + "; ".join(c.get("accessibility", [])), "Avoid: " + "; ".join(c.get("avoid", [])),
-        "HTML:\n" + c["html"], "CSS:\n" + c["css"]]), 5000)
+        "HTML:\n" + c["html"], "CSS:\n" + c["css"]]), 9000)
+
+
+def design_template_get(name: str) -> str:
+    item = design_lib.get_template((name or "").strip().lower())
+    if not item:
+        return "No such page template. Search the design library for a matching industry or pattern."
+    return clip("\n".join([
+        f"PAGE TEMPLATE: {item['title']} v{item.get('version', '1.0.0')}",
+        f"Industry: {item.get('industry', '')}; category: {item.get('category', '')}; theme preset: {item.get('themePreset', 'base')}",
+        "Purpose: " + item.get("purpose", ""), "Responsive: " + item.get("responsive", ""),
+        "Accessibility: " + "; ".join(item.get("accessibility", [])),
+        "Production cautions: " + "; ".join(item.get("avoid", [])),
+        "HTML:\n" + item.get("html", ""), "CSS:\n" + item.get("css", ""),
+        "This is a frontend starter. Implement and test backend, authentication, payments, trading or wallet behaviour separately."
+    ]), 16000)
+
+
+def design_pattern_get(name: str) -> str:
+    item = design_lib.get_pattern((name or "").strip().lower())
+    if not item:
+        return "No such UX playbook. Search the design library for a relevant user journey or interaction pattern."
+    return clip(f"UX PLAYBOOK: {item['title']}\nPurpose: {item.get('purpose', '')}\n\n{item.get('content', '')}", 12000)
 
 
 def _issue_text(issues: list) -> str:
@@ -516,7 +609,7 @@ TOOL_FUNCS = {f.__name__: f for f in (
     search_web, research_current, inspect_project, create_project_checkpoint, list_dir, find_files, read_file, write_file, run_command, start_server,
     server_logs, stop_server, describe_image, ask_coder, generate_image,
     use_skill, create_skill, remember, recall, mcp_tools, mcp_call,
-    design_search, design_get, design_check, design_propose)}
+    design_search, design_get, design_template_get, design_check, design_propose)}
 
 
 def spec(name, desc, props=None, required=None):
@@ -549,8 +642,9 @@ TOOLS = [
     spec("recall", "Search the knowledge base.", {"query": S}, ["query"]),
     spec("mcp_tools", "List the tools of a connected MCP server, optionally filtered by a keyword.", {"server": S, "query": S}, ["server"]),
     spec("mcp_call", "Call a tool on a connected MCP server.", {"server": S, "tool": S, "arguments": {"type": "object"}}, ["server", "tool"]),
-    spec("design_search", "Search the approved design library for interface components.", {"query": S}, ["query"]),
-    spec("design_get", "Read one design component (HTML, CSS, usage, accessibility) or the design tokens (name: tokens).", {"name": S}, ["name"]),
+    spec("design_search", "Search the approved design library for interface components, full-page templates, industry theme presets and UX playbooks.", {"query": S}, ["query"]),
+    spec("design_get", "Read one design component, a complete page template using template:<name>, a theme preset using preset:<name>, a UX playbook using pattern:<name>, or design tokens (name: tokens).", {"name": S}, ["name"]),
+    spec("design_template_get", "Read a complete approved HTML/CSS page template by name, including use guidance and accessibility notes.", {"name": S}, ["name"]),
     spec("design_check", "Check HTML and CSS for accessibility and design token problems.", {"html": S, "css": S}, ["html"]),
     spec("design_propose", "Propose a new or improved component for the design library. The user approves it later.",
          {"name": S, "title": S, "category": S, "purpose": S, "html": S, "css": S, "usage": S, "accessibility": S, "reason": S},
@@ -1292,6 +1386,11 @@ async def projects_validation_rollback(validation_id: str, request: Request):
     try: return await asyncio.to_thread(validation_engine.rollback, validation_id, True)
     except Exception as e: return JSONResponse({"error": str(e)[:400]}, status_code=400)
 
+@app.get("/api/projects/monitor-status")
+def monitored_folder_status():
+    return change_protection.monitor_status()
+
+
 @app.get("/api/projects/monitored-folders")
 def monitored_folders():
     return change_protection.list_roots()
@@ -1333,11 +1432,93 @@ async def remote_revert_commit(request: Request):
     except Exception as e:
         return JSONResponse({"error":str(e)[:400]}, status_code=400)
 
+@app.post("/api/remote/restore-file")
+async def remote_restore_file(request: Request):
+    body = await request.json()
+    if body.get("confirmed") is not True:
+        return JSONResponse({"error": "Explicit confirmation is required before writing restored file content to a remote branch."}, status_code=403)
+    try:
+        return await remote_recovery.restore_file(
+            body.get("provider", ""), body.get("repository", ""), body.get("file_path", ""),
+            body.get("reference_commit_sha", ""), body.get("target_branch", ""), True)
+    except Exception as e:
+        return JSONResponse({"error": str(e)[:400]}, status_code=400)
+
+
 @app.get("/api/design/tokens")
 def design_tokens():
     t = design_lib.load_tokens()
     return {"tokens": t, "css": design_lib.tokens_css(t), "dart": design_lib.theme_dart(t),
             "contrast": design_lib.contrast_report(t)}
+
+
+@app.get("/api/design/templates")
+def design_templates():
+    return design_lib.list_templates()
+
+
+@app.get("/api/design/templates/{name}")
+def design_template(name: str):
+    item = design_lib.get_template(name)
+    if not item:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return item
+
+
+@app.get("/api/design/templates/{name}/preview")
+def design_template_preview(name: str, theme: str = "light"):
+    page = design_lib.preview_template_html(name, theme)
+    if page is None:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return HTMLResponse(page, headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"})
+
+
+@app.post("/api/design/templates/{name}/export")
+def design_template_export(name: str):
+    try:
+        data, fname = design_lib.template_export(name)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=404)
+    out = WORKSPACE / "exports"
+    out.mkdir(exist_ok=True)
+    target = out / fname
+    target.write_bytes(data)
+    return {"path": str(target), "url": f"/files/exports/{fname}", "size": len(data)}
+
+
+@app.get("/api/design/presets")
+def design_presets():
+    results = []
+    for preset in design_lib.list_presets():
+        t = design_lib.preset_tokens(preset["name"])
+        contrast = design_lib.contrast_report(t)
+        results.append({**preset, "contrast_passes": sum(1 for x in contrast if x["passes"]),
+                        "contrast_checks": len(contrast), "contrast_failures": [x for x in contrast if not x["passes"]]})
+    return results
+
+
+@app.get("/api/design/presets/{name}")
+def design_preset(name: str):
+    preset = design_lib.get_preset(name)
+    if not preset:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    tokens = design_lib.preset_tokens(name)
+    contrast = design_lib.contrast_report(tokens)
+    return {"preset": preset, "tokens": tokens, "css": design_lib.tokens_css(tokens),
+            "contrast": contrast}
+
+
+@app.get("/api/design/patterns")
+def design_patterns():
+    return design_lib.list_patterns()
+
+
+@app.get("/api/design/patterns/{name}")
+def design_pattern(name: str):
+    item = design_lib.get_pattern(name)
+    if not item:
+        return JSONResponse({"error": "Not found"}, status_code=404)
+    return item
 
 
 @app.get("/api/design/components")

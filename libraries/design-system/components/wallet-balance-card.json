@@ -1,0 +1,24 @@
+{
+  "name": "wallet-balance-card",
+  "title": "Wallet balance card",
+  "category": "Wallet & payments",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Prominent balance card with demo status, currency and secondary balance context.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Balance labelled clearly and sample account declared.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Never present sample balances as real funds."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<section class=\"gk-wallet-card\" aria-labelledby=\"wallet-balance-title\"><div class=\"gk-wallet-top\"><span id=\"wallet-balance-title\">Total balance</span><span class=\"gk-demo\">Demo account</span></div><strong class=\"gk-wallet-amount\">$18,420.75</strong><p>+2.4% this month <span>\u00b7 sample data</span></p><div class=\"gk-wallet-actions\"><a href=\"#send\">Send money</a><a href=\"#receive\">Receive</a></div></section>",
+  "css": ".gk-wallet-card{background:var(--gk-color-accent);color:var(--gk-color-onAccent);padding:24px;border-radius:14px;max-width:440px}.gk-wallet-top{display:flex;justify-content:space-between;font-size:.8rem}.gk-demo{border:1px solid currentColor;border-radius:99px;padding:4px 8px;font-size:.65rem}.gk-wallet-amount{display:block;font-size:2.8rem;letter-spacing:-.06em;margin:24px 0 4px;font-variant-numeric:tabular-nums}.gk-wallet-card p{font-size:.78rem}.gk-wallet-card p span{opacity:.7}.gk-wallet-actions{display:flex;gap:9px;margin-top:22px}.gk-wallet-actions a{border:1px solid currentColor;border-radius:6px;padding:8px 12px;color:inherit;text-decoration:none;font-size:.78rem}"
+}

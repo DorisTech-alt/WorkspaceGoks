@@ -1,0 +1,24 @@
+{
+  "name": "pricing-plan-card",
+  "title": "SaaS pricing plan card",
+  "category": "Software & SaaS",
+  "kind": "component",
+  "status": "approved",
+  "version": "1.0.0",
+  "purpose": "Plan card with pricing, feature list and distinct recommended state.",
+  "usage": "Copy the semantic HTML and CSS, then connect it to the target application\u2019s data and behaviour. Use design tokens for colour, type, spacing and focus states.",
+  "accessibility": [
+    "Plan terms and billing unit are shown.",
+    "Retain visible focus indication and test with keyboard and assistive technology."
+  ],
+  "avoid": [
+    "Do not hide renewal, tax or cancellation details."
+  ],
+  "related": [],
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 360,
+  "defaultSize": "desktop",
+  "html": "<article class=\"gk-plan\"><span class=\"gk-plan-label\">TEAM</span><h3>Growth</h3><p>For teams building momentum.</p><strong>$24 <small>/ member / month</small></strong><a href=\"#start\">Choose Growth</a><ul><li>Unlimited projects</li><li>Advanced reporting</li><li>Priority support</li></ul></article>",
+  "css": ".gk-plan{max-width:320px;padding:22px;border:1px solid var(--gk-color-line);border-radius:12px;background:var(--gk-color-surface);color:var(--gk-color-ink)}.gk-plan-label{font-size:.65rem;letter-spacing:.12em;color:var(--gk-color-accent);font-weight:800}.gk-plan h3{font-size:1.35rem;margin:12px 0 3px}.gk-plan p{font-size:.8rem;color:var(--gk-color-inkMuted)}.gk-plan>strong{display:block;font-size:1.8rem;margin:18px 0}.gk-plan>strong small{font-size:.7rem;color:var(--gk-color-inkMuted);font-weight:400}.gk-plan>a{display:block;text-align:center;padding:10px;border-radius:6px;background:var(--gk-color-accent);color:var(--gk-color-onAccent);text-decoration:none}.gk-plan ul{padding-left:18px;font-size:.8rem;line-height:2}"
+}

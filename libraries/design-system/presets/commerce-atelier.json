@@ -1,0 +1,50 @@
+{
+  "name": "commerce-atelier",
+  "title": "Commerce Atelier",
+  "description": "Warm premium retail palette for lifestyle, fashion, home and DTC storefronts.",
+  "version": "1.0.0",
+  "industries": [
+    "e-commerce",
+    "retail",
+    "fashion",
+    "marketplace"
+  ],
+  "font": "Editorial sans with understated premium character",
+  "fontSans": "\"Inter\", \"Segoe UI\", system-ui, sans-serif",
+  "color": {
+    "light": {
+      "bg": "#F7F5F0",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#EEEAE2",
+      "ink": "#242923",
+      "inkMuted": "#565F58",
+      "line": "#D8D5CC",
+      "border": "#777F75",
+      "accent": "#315B49",
+      "onAccent": "#FFFFFF",
+      "success": "#246B4B",
+      "warning": "#80540C",
+      "danger": "#A2342B",
+      "onDanger": "#FFFFFF",
+      "focus": "#315B49",
+      "shadow": "rgba(20,28,22,.14)"
+    },
+    "dark": {
+      "bg": "#111A16",
+      "surface": "#19251F",
+      "surfaceAlt": "#223129",
+      "ink": "#EDF3EE",
+      "inkMuted": "#B2C0B7",
+      "line": "#34463A",
+      "border": "#8FA296",
+      "accent": "#8FC5A6",
+      "onAccent": "#102018",
+      "success": "#80D5A7",
+      "warning": "#EBC36B",
+      "danger": "#F28E83",
+      "onDanger": "#271412",
+      "focus": "#8FC5A6",
+      "shadow": "rgba(0,0,0,.38)"
+    }
+  }
+}

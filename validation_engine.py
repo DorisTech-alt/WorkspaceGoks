@@ -446,7 +446,7 @@ def _test_suggestions(project: Path) -> list[dict]:
     return items
 
 
-def create_manual_validation(project: Path) -> str:
+def create_manual_validation(project: Path, change_source: str = "manual validation") -> str:
     project = project.expanduser().resolve()
     if not project.is_dir():
         raise ValueError("Project folder does not exist.")
@@ -454,7 +454,8 @@ def create_manual_validation(project: Path) -> str:
     record = {"id": rid, "project": str(project), "created": _now(), "updated": _now(), "updated_epoch": time.time(),
               "session_state": "closed", "status": "queued", "pre_change_checkpoint": None, "changes": {},
               "reports": [], "latest_report": None, "rollback_available": False,
-              "note": "Manual validation requested. No pre-edit snapshot exists, so this run cannot roll back earlier edits."}
+              "change_source": str(change_source or "manual validation")[:120],
+              "note": "Manual validation requested. Recovery, when available, is provided by the monitored-file snapshot system; this validation record itself has no pre-edit checkpoint."}
     _write_record(record)
     return rid
 
@@ -484,7 +485,7 @@ def run_validation(run_id: str) -> dict:
               "summary": _summary(status, checks, tests),
               "can_declare_validated": status == "passed_with_limits" and not record.get("external_operation"),
               "can_declare_fully_tested": False,
-              "change_source": "approved shell command" if record.get("external_command") else "Goks file edit" if record.get("changes") else "manual validation",
+              "change_source": record.get("change_source") or ("approved shell command" if record.get("external_command") else "Goks file edit" if record.get("changes") else "manual validation"),
               "limitations": ["Automatic checks are syntax, structure and high-confidence credential-pattern checks; they are not a full security audit.",
                               "Project-defined test commands are not run without explicit user approval.",
                               "No real browser, mobile-device, accessibility screen-reader or platform build test is implied unless separately recorded."]}

@@ -1,0 +1,50 @@
+{
+  "name": "fintech-terminal",
+  "title": "Fintech Terminal",
+  "description": "High-clarity trading and monitoring palette with distinct market states and disciplined contrast.",
+  "version": "1.0.0",
+  "industries": [
+    "trading",
+    "analytics",
+    "trading bots",
+    "market data"
+  ],
+  "font": "Compact interface sans with tabular numeric emphasis",
+  "fontSans": "\"IBM Plex Sans\", \"Segoe UI\", system-ui, sans-serif",
+  "color": {
+    "light": {
+      "bg": "#F3F6FA",
+      "surface": "#FFFFFF",
+      "surfaceAlt": "#EAF0F6",
+      "ink": "#152638",
+      "inkMuted": "#50667A",
+      "line": "#D0DCE7",
+      "border": "#71869A",
+      "accent": "#1857B8",
+      "onAccent": "#FFFFFF",
+      "success": "#176B46",
+      "warning": "#855600",
+      "danger": "#A72E2E",
+      "onDanger": "#FFFFFF",
+      "focus": "#1857B8",
+      "shadow": "rgba(15,34,54,.13)"
+    },
+    "dark": {
+      "bg": "#0C1420",
+      "surface": "#121E2D",
+      "surfaceAlt": "#1A2A3D",
+      "ink": "#E8F0F8",
+      "inkMuted": "#AABBCD",
+      "line": "#2D4055",
+      "border": "#8197AD",
+      "accent": "#8DB8FF",
+      "onAccent": "#10213B",
+      "success": "#71D6A5",
+      "warning": "#F0C56D",
+      "danger": "#FF8E88",
+      "onDanger": "#281312",
+      "focus": "#8DB8FF",
+      "shadow": "rgba(0,0,0,.48)"
+    }
+  }
+}
