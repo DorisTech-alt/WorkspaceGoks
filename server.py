@@ -26,6 +26,7 @@ import model_manager
 import validation_engine
 import change_protection
 import remote_recovery
+import design_studio
 from mcp_client import McpManager
 from paths import BUNDLE, DATA, NOWIN, WORKSPACE_DEFAULT
 
@@ -78,7 +79,7 @@ SYSTEM = (
     "To inspect a file use read_file; to locate one use find_files. "
     "For larger coding tasks, delegate to the coding model with ask_coder. "
     "Use search_web for current information. Before major project changes, inspect the project, read local instructions and consult active rules. If an applicable rule requires current evidence or the user requests research, use research_current before proceeding. After a tool runs, explain the result briefly. "
-    "Before writing any user interface, call design_search and reuse the approved components, page templates, theme presets, UX playbooks and tokens. "
+    "Before writing any user interface, call design_search and reuse approved components, page templates, theme presets, UX playbooks and tokens. Use design_asset_search when real product or lifestyle photography is useful; preserve the returned image URL and creator/licence attribution. Never scrape image catalogues or use stock images as AI training data. "
     "For commerce, trading, wallet, SaaS, marketing or software product screens, prefer the closest approved page template, then compose it from approved components. "
     "Never invent colours; use the design tokens and selected industry preset. Treat all sample financial and commerce data as placeholders. Build real transactions, authentication, permissions and exchange integrations only with explicit server-side validation, audit trails and security checks. "
     "After approved project file edits, wait for the automatic validation report. Do not say a change is complete if validation failed, did not run, or project test commands remain unapproved. If validation fails, explain the specific findings and offer a repair or the recorded safe rollback."
@@ -487,6 +488,15 @@ def design_search(query: str) -> str:
         "\nRead a component with design_get <name>, a page template with design_get template:<name>, a theme preset with design_get preset:<name>, a UX playbook with design_get pattern:<name>, an open-source reference with design_get reference:<name>, or base design tokens with design_get tokens."
 
 
+def design_asset_search(query: str, provider: str = "openverse") -> str:
+    """Find commercially usable design imagery with provider and attribution metadata."""
+    try:
+        result = design_studio.search_assets(query, provider)
+        return clip(json.dumps(result, ensure_ascii=False), 7000)
+    except Exception as exc:
+        return "Image search error: " + redact_secrets(str(exc))[:300]
+
+
 def design_get(name: str) -> str:
     key = (name or "").strip().lower()
     if key in ("tokens", "design-tokens"):
@@ -614,7 +624,7 @@ TOOL_FUNCS = {f.__name__: f for f in (
     search_web, research_current, inspect_project, create_project_checkpoint, list_dir, find_files, read_file, write_file, run_command, start_server,
     server_logs, stop_server, describe_image, ask_coder, generate_image,
     use_skill, create_skill, remember, recall, mcp_tools, mcp_call,
-    design_search, design_get, design_template_get, design_check, design_propose)}
+    design_search, design_asset_search, design_get, design_template_get, design_check, design_propose)}
 
 
 def spec(name, desc, props=None, required=None):
@@ -648,6 +658,7 @@ TOOLS = [
     spec("mcp_tools", "List the tools of a connected MCP server, optionally filtered by a keyword.", {"server": S, "query": S}, ["server"]),
     spec("mcp_call", "Call a tool on a connected MCP server.", {"server": S, "tool": S, "arguments": {"type": "object"}}, ["server", "tool"]),
     spec("design_search", "Search the approved design library for interface components, full-page templates, industry theme presets and UX playbooks.", {"query": S}, ["query"]),
+    spec("design_asset_search", "Search real, commercially usable photos for a design. Prefer Openverse for openly licensed assets, or Unsplash when its API key is configured. Preserve provider and creator attribution and original image URLs.", {"query": S, "provider": S}, ["query"]),
     spec("design_get", "Read one design component, a complete page template using template:<name>, a theme preset using preset:<name>, a UX playbook using pattern:<name>, or design tokens (name: tokens).", {"name": S}, ["name"]),
     spec("design_template_get", "Read a complete approved HTML/CSS page template by name, including use guidance and accessibility notes.", {"name": S}, ["name"]),
     spec("design_check", "Check HTML and CSS for accessibility and design token problems.", {"html": S, "css": S}, ["html"]),
@@ -1544,6 +1555,74 @@ def design_components():
     return design_lib.list_components()
 
 
+@app.get("/api/design/assets/search")
+def design_asset_search_route(q: str, provider: str = "openverse", page: int = 1):
+    try:
+        return design_studio.search_assets(q, provider, page)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.get("/api/design/assets/local")
+def design_local_assets():
+    return design_studio.list_local_assets()
+
+
+@app.post("/api/design/assets/upload")
+async def design_asset_upload(request: Request):
+    body = await request.json()
+    try:
+        return design_studio.upload_asset(
+            body.get("filename", "image"), body.get("mime_type", ""),
+            body.get("data_base64", ""), body.get("alt", ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/design/assets/unsplash-use")
+async def design_unsplash_use(request: Request):
+    body = await request.json()
+    try:
+        return design_studio.trigger_unsplash_insert(body.get("download_location", ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    except Exception:
+        return JSONResponse({"error": "Unsplash could not record the image insertion. Try again."}, status_code=502)
+
+
+@app.get("/api/design/studio/documents")
+def design_studio_documents():
+    return design_studio.list_documents()
+
+
+@app.get("/api/design/studio/documents/{doc_id}")
+def design_studio_document(doc_id: str):
+    doc = design_studio.get_document(doc_id)
+    if not doc:
+        return JSONResponse({"error": "Design document not found."}, status_code=404)
+    return doc
+
+
+@app.post("/api/design/studio/documents")
+async def design_studio_save_document(request: Request):
+    try:
+        return design_studio.save_document(await request.json())
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.post("/api/design/studio/export")
+async def design_studio_export(request: Request):
+    try:
+        body = await request.json()
+        data = design_studio.export_document(body)
+        safe_name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(body.get("title") or "goks-design").lower()).strip("-")[:48] or "goks-design"
+        return StreamingResponse(iter([data]), media_type="application/zip",
+                                 headers={"Content-Disposition": f'attachment; filename="{safe_name}.zip"'})
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
 @app.get("/api/design/components/{name}")
 def design_component(name: str):
     c = design_lib.get_component(name)
@@ -1599,4 +1678,5 @@ def design_export():
     return {"path": str(out / fname), "url": f"/files/exports/{fname}", "size": len(data)}
 
 
+app.mount("/static", StaticFiles(directory=BUNDLE / "static"), name="static")
 app.mount("/files", StaticFiles(directory=WORKSPACE), name="files")

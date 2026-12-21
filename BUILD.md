@@ -56,3 +56,9 @@ The Design Library now includes reusable HTML/CSS and guidance files under `libr
 Search and preview these from **Design library** in the app. The assistant can also search the library and read a page template or UX playbook before generating a design. Templates can be exported individually as an editable HTML/CSS ZIP; **Export for developers** now includes the page templates, theme presets and playbooks too. New bundled library files are copied additively into `%APPDATA%\Workbench\libraries` on app update, preserving files that users have already customised.
 
 These are front-end starter layouts and interaction guidance, not a working commerce, brokerage, wallet or payment backend. Product, account and market figures are sample content. Real authentication, authorization, payment processing, custody, trading execution, market data, server-side validation, regulatory and security requirements must be implemented and tested separately. The templates have passed Goks' basic static accessibility checks and all five presets pass its colour contrast checks; this is not a substitute for browser, keyboard, screen-reader or usability testing.
+
+## Visual Design Studio
+
+Goks now includes a Visual Design Studio beside the Design Library. It composes editable sections, headings, text, buttons, images and product cards; previews phone, tablet and desktop widths; saves design documents; and exports an HTML/CSS project ZIP for VS Code. Local image uploads are stored in the active workspace under `design-assets/` and included in project exports.
+
+Image search uses Openverse with commercial-use licence filtering. Unsplash search is optional and requires a server-side `UNSPLASH_ACCESS_KEY`. See [DESIGN_STUDIO.md](DESIGN_STUDIO.md) for configuration, attribution, licence details, API routes and VS Code handoff behaviour. The AI can search images through the `design_asset_search` tool and use the resulting source and attribution metadata when writing code.

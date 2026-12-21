@@ -259,6 +259,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   #lib-list{max-height:30vh;border-right:0;border-bottom:1px solid var(--line)}
 }
 </style>
+  <link rel="stylesheet" href="/static/design-studio.css">
 </head>
 <body>
 <a class="skip" href="#input">Skip to the message box</a>
@@ -267,6 +268,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <h1>Workbench</h1>
   <div><button class="new" id="new" type="button">New chat</button></div>
   <div><button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button></div>
+  <div><button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button></div>
   <div><button class="new" id="govBtn" type="button" aria-pressed="false">Rules & project safety</button></div>
   <div><button class="new" id="brainBtn" type="button">Skills, knowledge, settings</button></div>
   <div class="mem">
@@ -299,7 +301,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   </div>
 </aside>
 
-<main>
+<main id="main">
   <div id="log"><div class="col" id="thread" role="region" aria-label="Conversation">
     <div class="empty" id="empty">
       <h2>What are we working on?</h2>
@@ -330,6 +332,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       <button class="mini" id="lib-themes" type="button" aria-pressed="false">Theme presets</button>
       <button class="mini" id="lib-patterns" type="button" aria-pressed="false">UX playbooks</button>
       <button class="mini" id="lib-references" type="button" aria-pressed="false">Open-source</button>
+      <button class="mini" id="lib-images" type="button" aria-pressed="false">Images</button>
     </div>
     <input id="lib-search" type="search" placeholder="Search components" aria-label="Search the design library">
     <button class="mini" id="lib-new" type="button">New component</button>
@@ -342,6 +345,78 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
     <nav id="lib-list" aria-label="Components"></nav>
     <article id="lib-detail" tabindex="-1"></article>
   </div>
+</section>
+
+<section id="studio" hidden aria-label="Visual design studio">
+  <header class="studio-head">
+    <div class="studio-title"><strong>Visual design studio</strong><small>Compose, style, preview and export real code</small></div>
+    <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
+    <button class="mini" id="studio-new" type="button">New design</button>
+    <button class="mini" id="studio-save" type="button">Save</button>
+    <button class="mini" id="studio-export" type="button">Download for VS Code</button>
+    <button class="mini" id="studio-ai" type="button">Continue with AI</button>
+    <button class="mini" id="studio-exit" type="button">Back to chat</button>
+  </header>
+  <div class="studio-layout">
+    <aside class="studio-side" aria-label="Design elements and image library">
+      <h3>Add to your design</h3>
+      <p class="sub">Choose a block, then select it on the canvas to edit its text, colour and spacing.</p>
+      <div class="studio-tools">
+        <button id="studio-add-section" type="button">＋ Section</button>
+        <button id="studio-add-heading" type="button">＋ Heading</button>
+        <button id="studio-add-copy" type="button">＋ Text</button>
+        <button id="studio-add-button" type="button">＋ Button</button>
+        <button id="studio-add-image" type="button">＋ Image</button>
+        <button id="studio-add-product" type="button">＋ Product card</button>
+      </div>
+      <h3>Real image library</h3>
+      <p class="sub">Find product, fashion, food and lifestyle photos. Every result keeps its source and licence details.</p>
+      <div class="studio-media-search">
+        <input id="studio-media-search" type="search" value="e-commerce product photography" aria-label="Search real images">
+        <select id="studio-media-provider" aria-label="Image provider">
+          <option value="openverse">Openverse</option>
+          <option value="unsplash">Unsplash</option>
+        </select>
+      </div>
+      <div class="actions"><button class="mini" id="studio-search-images" type="button">Search images</button><button class="mini" id="studio-search-reset" type="button">E-commerce picks</button></div>
+      <p class="studio-muted-link">Openverse results are filtered for commercial-use licences. Unsplash requires an app API key and uses its official hotlinked image URLs and attribution rules.</p>
+      <div id="studio-media-results" class="studio-media-results" aria-live="polite"></div>
+      <h3>Upload your own</h3>
+      <label class="studio-action" for="studio-upload">Choose local image (15 MB max)</label>
+      <input id="studio-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
+      <p class="studio-muted-link">Uploads are copied into the active workspace's <code>design-assets/</code> folder.</p>
+      <h3>My workspace images</h3>
+      <div id="studio-local-assets" class="studio-local-list">No local images uploaded yet.</div>
+      <h3>Saved designs</h3>
+      <div class="studio-doc-row"><select id="studio-documents" aria-label="Open saved design"><option value="">Open saved design…</option></select></div>
+    </aside>
+    <main class="studio-workspace">
+      <div class="studio-toolbar" role="group" aria-label="Preview size">
+        <strong style="font-size:.78rem">Preview</strong>
+        <button type="button" data-studio-width="375" aria-pressed="false">Phone</button>
+        <button type="button" data-studio-width="768" aria-pressed="false">Tablet</button>
+        <button type="button" data-studio-width="1280" aria-pressed="true">Desktop</button>
+        <span class="spacer"></span>
+        <span class="studio-muted-link">Select an element to edit it</span>
+      </div>
+      <div id="studio-frame-wrap"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div>
+    </main>
+    <aside class="studio-side right" aria-label="Selected element properties">
+      <h3>Properties</h3>
+      <p class="sub">Change content and visual style for the selected canvas element.</p>
+      <div id="studio-properties"><div class="studio-props-empty">Select an element on the canvas.</div></div>
+    </aside>
+  </div>
+  <div class="studio-code">
+    <details>
+      <summary>Generated code — HTML and CSS ready for VS Code</summary>
+      <div class="studio-code-grid">
+        <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" readonly spellcheck="false"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
+        <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" readonly spellcheck="false"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+      </div>
+    </details>
+  </div>
+  <div id="studio-notice" class="studio-notice" role="status" aria-live="polite"></div>
 </section>
 
 <section id="gov" hidden aria-label="Rules, research and project safety">
@@ -950,15 +1025,16 @@ async function loadLib(){
 }
 function setLibMode(mode){
   libMode = mode;
-  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
+  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references'],['images','lib-images']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
   $('#lib-new').hidden = mode !== 'components';
-  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : 'Search open-source UI references and licences';
-  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':'Open-source references');
+  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : mode === 'images' ? 'Search real product, fashion, food or lifestyle photography' : 'Search open-source UI references and licences';
+  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':mode==='images'?'Image library':'Open-source references');
   renderLibList();
   if(mode==='components') showLib('tokens');
   else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
   else if(mode==='themes') showLib('preset:'+((libPresets[0]||{}).name||''));
   else if(mode==='patterns') showLib('pattern:'+((libPatterns[0]||{}).name||''));
+  else if(mode==='images') showLib('images');
   else showLib('reference:'+((libReferences[0]||{}).name||''));
 }
 $('#lib-components').onclick=()=>setLibMode('components');
@@ -966,6 +1042,7 @@ $('#lib-templates').onclick=()=>setLibMode('templates');
 $('#lib-themes').onclick=()=>setLibMode('themes');
 $('#lib-patterns').onclick=()=>setLibMode('patterns');
 $('#lib-references').onclick=()=>setLibMode('references');
+$('#lib-images').onclick=()=>setLibMode('images');
 function renderLibList(){
   const q = $('#lib-search').value.trim().toLowerCase(), box = $('#lib-list'); box.innerHTML = '';
   const add = (label, name, meta='') => { const b = el('button', '', label); b.type = 'button'; b.dataset.name = name; b.setAttribute('aria-current', String(name === libCur)); if(meta)b.title=meta; b.onclick = () => showLib(name); box.append(b); };
@@ -986,6 +1063,8 @@ function renderLibList(){
     libPresets.filter(c=>!q||(c.title+' '+c.description+' '+c.name+' '+(c.industries||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'preset:'+c.name,c.description));
   } else if(libMode==='patterns') {
     libPatterns.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'pattern:'+c.name,c.purpose));
+  } else if(libMode==='images') {
+    add('Search the image library','images','Openverse, optional Unsplash and workspace uploads');
   } else {
     libReferences.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+c.license+' '+c.ecosystem).toLowerCase().includes(q)).forEach(c=>add(c.title,'reference:'+c.name,c.license+' / '+c.ecosystem));
   }
@@ -1002,6 +1081,7 @@ function showLib(name){
   if (name === 'tokens') return renderTokens();
   if (name === 'proposals') return renderProposals();
   if (name === 'new') return renderNew();
+  if (name === 'images') return renderImageLibrary();
   if (name.startsWith('template:')) return renderTemplate(name.slice(9));
   if (name.startsWith('preset:')) return renderPreset(name.slice(7));
   if (name.startsWith('pattern:')) return renderPattern(name.slice(8));
@@ -1009,6 +1089,63 @@ function showLib(name){
   return renderComponent(name);
 }
 
+async function renderImageLibrary(){
+  const d=$('#lib-detail'); d.innerHTML='';
+  const head=el('div','lib-h');
+  head.append(el('h2','','Image library'),el('span','chip','Real photography'));
+  d.append(head);
+  d.append(el('p','muted','Search real product, fashion, food and lifestyle photographs. Openverse filters for commercial-use licences. Unsplash is available when the official API key is configured. Workspace uploads can be inserted too.'));
+  const controls=el('div','template-actions');
+  const provider=el('select');
+  provider.setAttribute('aria-label','Image provider');
+  [['openverse','Openverse · commercial-use licences'],['unsplash','Unsplash · API key required']].forEach(([value,label])=>{
+    const option=el('option'); option.value=value; option.textContent=label; provider.append(option);
+  });
+  const search=el('button','mini','Search images'); search.type='button';
+  const local=el('button','mini','Refresh workspace uploads'); local.type='button';
+  controls.append(provider,search,local); d.append(controls);
+  const message=el('p','muted','Enter a search phrase in the library search field above, then select Search images.');
+  d.append(message);
+  const grid=el('div'); grid.className='image-lib-grid'; d.append(grid);
+  const showAsset=(asset)=>{
+    if(!asset || !asset.src)return;
+    const card=el('article','image-lib-card');
+    const image=el('img'); image.loading='lazy'; image.src=asset.thumbnail||asset.src; image.alt=asset.title||asset.alt||'Image search result';
+    const info=el('div','image-lib-info');
+    info.append(el('strong','',asset.title||asset.name||'Untitled image'),
+      el('span','',(asset.creator||'Creator not identified')+' · '+(asset.provider||'local upload')),
+      el('span','',asset.license||'User-provided image'));
+    const links=el('div','image-lib-links');
+    [[asset.creator_url,'Photographer'],[asset.source_url,'Source'],[asset.license_url,'Licence']].forEach(([url,label])=>{
+      if(url){const a=el('a','',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
+    });
+    const use=el('button','mini','Use in Visual Studio'); use.type='button';
+    use.onclick=()=>document.dispatchEvent(new CustomEvent('goks-insert-image',{detail:asset}));
+    card.append(image,info,links,use); grid.append(card);
+  };
+  search.onclick=async()=>{
+    const query=$('#lib-search').value.trim();
+    if(!query){message.textContent='Enter a search phrase above first, for example "minimal skincare bottle" or "leather handbag studio photography".';return;}
+    grid.innerHTML=''; message.textContent='Searching '+provider.value+'…'; search.disabled=true;
+    try{
+      const result=await J('/api/design/assets/search?q='+encodeURIComponent(query)+'&provider='+encodeURIComponent(provider.value));
+      (result.results||[]).forEach(showAsset);
+      message.textContent=result.message||((result.total??(result.results||[]).length)+' results. Review creator, source and licence details before publication.');
+      if(!(result.results||[]).length)grid.append(el('p','muted','No images found. Try a different search or use a local upload.'));
+    }catch(error){message.textContent=error.message;}
+    finally{search.disabled=false;}
+  };
+  local.onclick=async()=>{
+    grid.innerHTML=''; message.textContent='Loading workspace uploads…';
+    try{
+      const assets=await J('/api/design/assets/local');
+      (assets||[]).forEach(asset=>showAsset({...asset,thumbnail:asset.src,creator:'Workspace upload',license:'User-provided',provider:'local upload'}));
+      message.textContent=assets.length?assets.length+' local image(s).':'No workspace images have been uploaded yet. Open Visual Studio to upload an image.';
+      if(!assets.length)grid.append(el('p','muted','No workspace images have been uploaded yet.'));
+    }catch(error){message.textContent=error.message;}
+  };
+}
+ 
 async function renderTemplate(name){
   if(!name){const d=$('#lib-detail');d.innerHTML='';d.append(el('p','muted','No templates are installed yet.'));return;}
   const c=await J('/api/design/templates/'+encodeURIComponent(name)),d=$('#lib-detail');d.innerHTML='';
@@ -1024,6 +1161,10 @@ async function renderTemplate(name){
   if(c.avoid?.length)guide.append(section('Production cautions',bullets(c.avoid)));
   const meta=el('dl','dl');[['Industry',c.industry],['Category',c.category],['Theme preset',c.themePreset],['Version',c.version],['License',c.license],['Source',c.source]].forEach(([k,v])=>meta.append(el('dt','',k),el('dd','',v||'—')));guide.append(section('Template details',meta));
   const actions=el('div','template-actions');const exp=el('button','mini','Export starter ZIP');exp.type='button';exp.onclick=async()=>{exp.disabled=true;try{const r=await post('/api/design/templates/'+encodeURIComponent(c.name)+'/export',{}),j=await r.json();if(!r.ok)throw Error(j.error||'Export failed');note('Template starter exported: '+j.path);const a=el('a','mini','Download ZIP');a.href=j.url;a.download='';a.target='_blank';actions.append(a);}catch(e){note(e.message);}finally{exp.disabled=false;}};actions.append(exp);
+  const ai=el('button','mini','Continue with AI');ai.type='button';ai.onclick=()=>{
+    $('#input').value='Use the approved Design Library page template "'+c.name+'" ('+c.title+') as the starting point for a production-ready UI. Read it with design_template_get using template:'+c.name+'. Keep its layout direction and design tokens, improve the responsive UX, and search the image library with design_asset_search for relevant real product/lifestyle photography. Preserve each image source, licence and attribution. Generate maintainable code for my active workspace.\n\nTemplate purpose: '+c.purpose;
+    lib.hidden=true;chatMain.hidden=false;$('#libBtn').setAttribute('aria-pressed','false');$('#input').focus();$('#input').dispatchEvent(new Event('input',{bubbles:true}));
+  };actions.append(ai);
   const useTheme=el('button','mini','Open theme preset');useTheme.type='button';useTheme.onclick=()=>{setLibMode('themes');showLib('preset:'+c.themePreset);};actions.append(useTheme);
   d.append(actions,mkTabs([{label:'Preview',node:wrap},{label:'HTML & CSS',node:code},{label:'Guidance',node:guide}], 'tpl'));
 }
@@ -1208,5 +1349,6 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller
 
 loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
+<script src="/static/design-studio.js"></script>
 </body>
 </html>

@@ -1,0 +1,355 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
+  const uid = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : "node" + Date.now() + Math.random().toString(16).slice(2));
+  const allowedStyles = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","maxWidth","objectFit","display","gap","gridTemplateColumns","minHeight","letterSpacing","lineHeight"];
+  let doc = {
+    id: uid(), title: "Commerce storefront concept", theme: "light",
+    nodes: [
+      {id:uid(),type:"section",text:"NEW COLLECTION  /  SPRING EDIT",styles:{backgroundColor:"#f0ede6",padding:"32px",borderRadius:"18px"}},
+      {id:uid(),type:"heading",text:"Everyday pieces. Better by design.",styles:{fontSize:"48px",fontWeight:"750",color:"#17232b",maxWidth:"760px",lineHeight:"1.04"}},
+      {id:uid(),type:"paragraph",text:"Build a considered storefront with thoughtful product photography, clear details and a simple path to purchase.",styles:{fontSize:"17px",color:"#64727a",maxWidth:"620px"}},
+      {id:uid(),type:"button",text:"Explore the collection",styles:{backgroundColor:"#17232b",color:"#ffffff",padding:"14px 22px",borderRadius:"999px"}},
+      {id:uid(),type:"product",text:"Product image",alt:"Everyday essential",src:"",styles:{borderRadius:"14px"}}
+    ]
+  };
+  let selectedId = doc.nodes[1].id;
+  let activeMode = "design";
+  let lastAssets = [];
+  let viewportWidth = 1280;
+
+  async function request(url, options={}) {
+    const response = await fetch(url, {headers:{"Content-Type":"application/json",...(options.headers||{})}, ...options});
+    const type = response.headers.get("content-type") || "";
+    const body = type.includes("application/json") ? await response.json() : await response.text();
+    if (!response.ok) throw new Error((body && body.error) || (body && body.message) || "The request could not be completed.");
+    return body;
+  }
+  function note(message, isError=false) {
+    const node = $("studio-notice");
+    if (!node) return;
+    node.textContent = message || "";
+    node.style.color = isError ? "#a33a2c" : "";
+  }
+  function currentNode() { return doc.nodes.find((n) => n.id === selectedId) || null; }
+  function styleText(styles={}) {
+    return Object.entries(styles).filter(([key,value]) => allowedStyles.includes(key) && !/[;{}]|url\s*\(|expression|javascript/i.test(String(value))).map(([key,value]) => key.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()) + ":" + String(value)).join(";");
+  }
+  function creditMarkup(node) {
+    if (node.provider === "unsplash" && node.creator_url && node.source_url) {
+      return '<figcaption>Photo by <a href="' + esc(node.creator_url) + '" target="_blank" rel="noopener noreferrer">' + esc(node.creator || "the photographer") + '</a> on <a href="' + esc(node.source_url) + '" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>';
+    }
+    if (node.attribution) {
+      const source = node.source_url ? ' <a href="' + esc(node.source_url) + '" target="_blank" rel="noopener noreferrer">View source</a>' : "";
+      const licence = node.license_url ? ' · <a href="' + esc(node.license_url) + '" target="_blank" rel="noopener noreferrer">' + esc(node.license || "Licence") + '</a>' : "";
+      return '<figcaption>' + esc(node.attribution) + source + licence + '</figcaption>';
+    }
+    return "";
+  }
+  function makeNodeHTML(node, preview=false) {
+    const style = styleText(node.styles || {});
+    const styleAttr = style ? ' style="' + esc(style) + '"' : "";
+    const idAttr = preview ? ' data-studio-id="' + esc(node.id) + '"' : "";
+    const selected = preview && node.id === selectedId ? " studio-selected" : "";
+    if (node.type === "heading") return '<h1 class="studio-heading studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text) + '</h1>';
+    if (node.type === "paragraph") return '<p class="studio-copy studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text) + '</p>';
+    if (node.type === "button") return '<a href="#" role="button" class="studio-button studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text || "Learn more") + '</a>';
+    if (node.type === "image" || node.type === "product") {
+      const image = node.src ? '<img src="' + esc(node.src) + '" alt="' + esc(node.alt || "") + '"' + styleAttr + '>' : '<div class="studio-image-empty">Choose a real product or lifestyle photo from the image library</div>';
+      const credit = creditMarkup(node);
+      if (node.type === "product") return '<article class="studio-product studio-node' + selected + '"' + idAttr + '><figure>' + image + credit + '</figure><h2>' + esc(node.alt || "Product name") + '</h2><p>Product details and price</p></article>';
+      return '<figure class="studio-image studio-node' + selected + '"' + idAttr + '>' + image + credit + '</figure>';
+    }
+    if (node.type === "section") return '<section class="studio-section studio-node' + selected + '"' + idAttr + styleAttr + '>' + esc(node.text || "Section content") + '</section>';
+    return "";
+  }
+  const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
+  function htmlCode() {
+    const nodes = doc.nodes.map((n) => makeNodeHTML(n, false)).join("\n");
+    return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <main class="studio-page">\n' + nodes + '\n  </main>\n</body>\n</html>';
+  }
+  function updateCode() {
+    $("studio-html-code").value = htmlCode();
+    $("studio-css-code").value = studioCSS;
+  }
+  function renderCanvas() {
+    const frame = $("studio-frame");
+    const markup = doc.nodes.map((node) => makeNodeHTML(node, true)).join("\n");
+    frame.style.width = viewportWidth + "px";
+    frame.style.maxWidth = "none";
+    frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + '</style></head><body><main class="studio-page">' + markup + '</main></body></html>';
+    frame.onload = () => {
+      try {
+        frame.contentDocument.addEventListener("click", (event) => {
+          const node = event.target.closest("[data-studio-id]");
+          if (node) {
+            event.preventDefault();
+            selectedId = node.dataset.studioId;
+            renderProperties();
+            renderCanvas();
+          }
+        });
+      } catch (_) {}
+    };
+    updateCode();
+  }
+  function label(text, input) {
+    const wrap = document.createElement("label");
+    wrap.className = "studio-field";
+    const span = document.createElement("span");
+    span.textContent = text;
+    wrap.append(span, input);
+    return wrap;
+  }
+  function input(type, value) {
+    const node = document.createElement("input");
+    node.type = type;
+    node.value = value ?? "";
+    return node;
+  }
+  function renderProperties() {
+    const box = $("studio-properties");
+    box.innerHTML = "";
+    const node = currentNode();
+    if (!node) {
+      box.append(Object.assign(document.createElement("div"), {className:"studio-props-empty",textContent:"Select an element on the canvas to edit its content and appearance."}));
+      return;
+    }
+    const title = document.createElement("h3");
+    title.textContent = "Selected " + node.type;
+    box.append(title);
+    const textInput = document.createElement(node.type === "paragraph" ? "textarea" : "input");
+    textInput.value = node.text || "";
+    textInput.addEventListener("input", () => { node.text = textInput.value; renderCanvas(); });
+    if (node.type === "heading" || node.type === "paragraph" || node.type === "button" || node.type === "section") box.append(label("Text / content", textInput));
+    if (node.type === "image" || node.type === "product") {
+      const alt = input("text", node.alt || "");
+      alt.placeholder = "Describe the image";
+      alt.addEventListener("input", () => { node.alt = alt.value; renderCanvas(); });
+      box.append(label("Image description (alt text)", alt));
+      const source = input("url", node.src || "");
+      source.placeholder = "https://…";
+      source.addEventListener("change", () => { node.src = source.value; renderCanvas(); });
+      box.append(label("Image URL", source));
+      if (node.attribution) {
+        const attribution = document.createElement("p");
+        attribution.className = "studio-muted-link";
+        attribution.textContent = node.attribution;
+        box.append(attribution);
+      }
+      const mediaButton = document.createElement("button");
+      mediaButton.type = "button"; mediaButton.className = "studio-action"; mediaButton.textContent = "Browse image library";
+      mediaButton.onclick = () => $("studio-media-search").focus();
+      box.append(mediaButton);
+    }
+    if (node.type !== "section") {
+      const size = input("text", node.styles?.fontSize || (node.type === "heading" ? "48px" : "16px"));
+      size.placeholder = "e.g. 24px";
+      size.addEventListener("change", () => { node.styles = {...(node.styles||{}),fontSize:size.value}; renderCanvas(); });
+      box.append(label("Font size", size));
+    }
+    const color = input("color", normalColor(node.styles?.color, "#17232b"));
+    color.addEventListener("input", () => { node.styles = {...(node.styles||{}),color:color.value}; renderCanvas(); });
+    box.append(label("Text colour", color));
+    const background = input("color", normalColor(node.styles?.backgroundColor, "#ffffff"));
+    background.addEventListener("input", () => { node.styles = {...(node.styles||{}),backgroundColor:background.value}; renderCanvas(); });
+    box.append(label("Background", background));
+    const align = document.createElement("select");
+    [["left","Left"],["center","Centre"],["right","Right"]].forEach(([v,t]) => { const o=document.createElement("option");o.value=v;o.textContent=t;align.append(o); });
+    align.value = node.styles?.textAlign || "left";
+    align.addEventListener("change", () => { node.styles = {...(node.styles||{}),textAlign:align.value};renderCanvas(); });
+    box.append(label("Text alignment", align));
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.className = "studio-action"; remove.textContent = "Delete selected element";
+    remove.onclick = () => { doc.nodes = doc.nodes.filter((x) => x.id !== node.id); selectedId = doc.nodes[0]?.id || null; render(); };
+    box.append(remove);
+  }
+  function normalColor(value, fallback) {
+    const v = String(value || fallback);
+    return /^#[0-9a-f]{6}$/i.test(v) ? v : fallback;
+  }
+  function render() {
+    $("studio-doc-title").value = doc.title;
+    $("studio-frame").title = doc.title + " preview";
+    renderProperties();
+    renderCanvas();
+  }
+  function addNode(type) {
+    const samples = {
+      section:{text:"Add a section headline or supporting copy",styles:{backgroundColor:"#f0ede6",padding:"30px",borderRadius:"16px"}},
+      heading:{text:"Your next headline",styles:{fontSize:"42px",fontWeight:"700",color:"#17232b"}},
+      paragraph:{text:"Add a short, useful description to help people understand this section.",styles:{fontSize:"16px",color:"#64727a"}},
+      button:{text:"Shop now",styles:{backgroundColor:"#17232b",color:"#ffffff",padding:"13px 20px",borderRadius:"999px"}},
+      image:{text:"",alt:"Describe this image",src:"",styles:{borderRadius:"14px",objectFit:"cover"}},
+      product:{text:"",alt:"Product name",src:"",styles:{borderRadius:"14px"}}
+    };
+    const node = {id:uid(),type,...samples[type]};
+    doc.nodes.push(node); selectedId=node.id; render();
+  }
+  function insertAsset(asset) {
+    const add = async () => {
+      if (asset.provider === "unsplash") {
+        await request("/api/design/assets/unsplash-use", {method:"POST",body:JSON.stringify({download_location:asset.download_location})});
+      }
+      const current=currentNode();
+      const imageData={src:asset.src,alt:asset.title||asset.alt||"Product or lifestyle image",
+        provider:asset.provider||"",attribution:asset.attribution||"",creator:asset.creator||"",
+        source_url:asset.source_url||"",creator_url:asset.creator_url||"",
+        license:asset.license||"",license_url:asset.license_url||""};
+      if(current && (current.type==="image" || current.type==="product")) {
+        Object.assign(current,imageData);
+      } else {
+        const node={id:uid(),type:"image",text:"",...imageData,
+          styles:{width:"100%",maxWidth:"100%",borderRadius:"14px",objectFit:"cover"}};
+        doc.nodes.push(node); selectedId=node.id;
+      }
+      render();
+      note("Image added to the selected element. Its source and creator credit are retained.");
+    };
+    add().catch((error)=>note(error.message,true));
+  }
+  function renderAssets(results) {
+    const box=$("studio-media-results");box.innerHTML="";
+    if(!results.length){box.textContent="No images matched. Try another search or use a local upload.";return;}
+    results.forEach((asset)=>{
+      const card=document.createElement("article");card.className="studio-media-card";
+      const img=document.createElement("img");img.loading="lazy";img.src=asset.thumbnail||asset.src;img.alt=asset.title||"Search result";
+      const meta=document.createElement("div");meta.className="meta";
+      const creator=document.createElement("strong");creator.textContent=asset.creator||asset.provider;
+      const licence=document.createElement("span");licence.textContent=(asset.provider==="unsplash"?"Unsplash":asset.license||"Licence details") + (asset.hotlink_required?" · hotlinked":"");
+      meta.append(creator,licence);
+      if(asset.creator_url){const a=document.createElement("a");a.href=asset.creator_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Photographer";meta.append(a);}
+      if(asset.source_url){const a=document.createElement("a");a.href=asset.source_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Source";meta.append(a);}
+      if(asset.license_url){const a=document.createElement("a");a.href=asset.license_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=asset.license||"Licence";meta.append(a);}
+      const button=document.createElement("button");button.type="button";button.textContent="Use in design";button.onclick=()=>insertAsset(asset);
+      card.append(img,meta,button);box.append(card);
+    });
+  }
+  async function searchImages() {
+    const q=$("studio-media-search").value.trim();
+    if(!q){note("Enter a search phrase, e.g. minimal skincare product photography.",true);return;}
+    const source=$("studio-media-provider").value;
+    $("studio-media-results").textContent="Searching licensed image sources…";
+    try {
+      const data=await request("/api/design/assets/search?q="+encodeURIComponent(q)+"&provider="+encodeURIComponent(source));
+      lastAssets=data.results||[];
+      renderAssets(lastAssets);
+      note(data.message||((data.total??lastAssets.length)+" image results from "+source+". Check licence and attribution before publication."),!!data.message);
+    } catch(error) { $("studio-media-results").textContent=error.message;note(error.message,true); }
+  }
+  async function loadLocalAssets() {
+    try {
+      const assets=await request("/api/design/assets/local");
+      const box=$("studio-local-assets");box.innerHTML="";
+      if(!assets.length){box.textContent="No local images uploaded yet.";return;}
+      assets.slice(0,20).forEach((asset)=>{
+        const b=document.createElement("button");b.type="button";b.textContent=asset.name||asset.filename;b.title=asset.filename;
+        b.onclick=()=>insertAsset(asset);box.append(b);
+      });
+    } catch(error) { note(error.message,true); }
+  }
+  async function uploadImage(file) {
+    if(!file)return;
+    if(file.size>15*1024*1024){note("Choose an image smaller than 15 MB.",true);return;}
+    if(!file.type.startsWith("image/")){note("Choose an image file.",true);return;}
+    const encoded=await new Promise((resolve,reject)=>{
+      const reader=new FileReader();reader.onerror=()=>reject(new Error("Image could not be read."));
+      reader.onload=()=>resolve(String(reader.result).split(",",2)[1]||"");reader.readAsDataURL(file);
+    });
+    const saved=await request("/api/design/assets/upload",{method:"POST",body:JSON.stringify({filename:file.name,mime_type:file.type,data_base64:encoded,alt:file.name.replace(/\.[^.]+$/,"")})});
+    const node={id:uid(),type:"image",text:"",src:saved.src,alt:saved.alt||file.name,provider:"local upload",attribution:"",source_url:"",creator_url:"",styles:{width:"100%",borderRadius:"14px",objectFit:"cover"}};
+    doc.nodes.push(node);selectedId=node.id;render();await loadLocalAssets();
+    note("Image copied into your active workspace: design-assets/"+saved.filename);
+  }
+  async function saveDoc() {
+    doc.title=$("studio-doc-title").value.trim()||"Untitled design";
+    try {
+      const saved=await request("/api/design/studio/documents",{method:"POST",body:JSON.stringify(doc)});
+      doc=saved;note("Design saved on this device. "+doc.nodes.length+" elements stored.");
+      await loadDocuments();
+    } catch(error){note(error.message,true);}
+  }
+  async function loadDocuments() {
+    try {
+      const docs=await request("/api/design/studio/documents");
+      const select=$("studio-documents");select.innerHTML="";
+      const first=document.createElement("option");first.value="";first.textContent="Open saved design…";select.append(first);
+      docs.forEach((item)=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.title+" · "+item.elements+" elements";select.append(option);});
+    } catch(error){note(error.message,true);}
+  }
+  async function openDocument(id) {
+    if(!id)return;
+    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));selectedId=doc.nodes[0]?.id||null;render();note("Opened "+doc.title+"."); }
+    catch(error){note(error.message,true);}
+  }
+  async function exportZip() {
+    doc.title=$("studio-doc-title").value.trim()||"Untitled design";
+    try {
+      const response=await fetch("/api/design/studio/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
+      if(!response.ok){const body=await response.json();throw new Error(body.error||"Export failed.");}
+      const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=url;a.download=(doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"")||"goks-design")+".zip";
+      document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
+      note("Code ZIP downloaded. Open the extracted folder in VS Code.");
+    } catch(error){note(error.message,true);}
+  }
+  function sendToAI() {
+    const summary={title:doc.title,theme:doc.theme,elements:doc.nodes.map((n)=>({type:n.type,text:n.text,alt:n.alt,src:n.src,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles}))};
+    const inputBox=$("input");
+    inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
+    $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
+    $("studioBtn").setAttribute("aria-pressed","false");
+    inputBox.focus();inputBox.dispatchEvent(new Event("input",{bubbles:true}));
+    note("Design brief placed in the chat composer. Review it and press Send when ready.");
+  }
+  function switchStudio() {
+    const studio=$("studio");studio.hidden=!studio.hidden;
+    if(!studio.hidden){
+      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;
+      $("studioBtn").setAttribute("aria-pressed","true");
+      render();loadLocalAssets();loadDocuments();
+      if(!lastAssets.length)searchImages();
+    } else {
+      $("main").hidden=false;$("studioBtn").setAttribute("aria-pressed","false");
+    }
+  }
+  document.addEventListener("goks-insert-image",(event)=>{
+    const asset=event.detail||{};
+    if(!asset.src)return;
+    if($("studio").hidden){
+      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;$("studio").hidden=false;
+      $("studioBtn").setAttribute("aria-pressed","true");
+      render();loadLocalAssets();loadDocuments();
+    }
+    insertAsset(asset);
+  });
+  document.addEventListener("DOMContentLoaded",()=>{
+    $("studioBtn")?.addEventListener("click",switchStudio);
+    $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
+    $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
+    $("studio-exit")?.addEventListener("click",switchStudio);
+    $("studio-new")?.addEventListener("click",()=>{doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();note("New blank design created.");});
+    $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
+    $("studio-add-heading")?.addEventListener("click",()=>addNode("heading"));
+    $("studio-add-copy")?.addEventListener("click",()=>addNode("paragraph"));
+    $("studio-add-button")?.addEventListener("click",()=>addNode("button"));
+    $("studio-add-image")?.addEventListener("click",()=>addNode("image"));
+    $("studio-add-product")?.addEventListener("click",()=>addNode("product"));
+    $("studio-search-images")?.addEventListener("click",searchImages);
+    $("studio-media-search")?.addEventListener("keydown",(event)=>{if(event.key==="Enter")searchImages();});
+    $("studio-upload")?.addEventListener("change",(event)=>uploadImage(event.target.files[0]).catch((error)=>note(error.message,true)));
+    $("studio-save")?.addEventListener("click",saveDoc);
+    $("studio-export")?.addEventListener("click",exportZip);
+    $("studio-ai")?.addEventListener("click",sendToAI);
+    $("studio-documents")?.addEventListener("change",(event)=>openDocument(event.target.value));
+    $("studio-doc-title")?.addEventListener("change",()=>{doc.title=$("studio-doc-title").value;updateCode();});
+    document.querySelectorAll("[data-studio-width]").forEach((button)=>button.addEventListener("click",()=>{
+      viewportWidth=Number(button.dataset.studioWidth);
+      document.querySelectorAll("[data-studio-width]").forEach((b)=>b.setAttribute("aria-pressed",String(b===button)));
+      renderCanvas();
+    }));
+    $("studio-search-reset")?.addEventListener("click",()=>{$("studio-media-search").value="e-commerce product photography";searchImages();});
+    $("studio-copy-html")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-html-code").value).then(()=>note("HTML copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
+    $("studio-copy-css")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-css-code").value).then(()=>note("CSS copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
+  });
+})();
