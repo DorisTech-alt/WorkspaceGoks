@@ -481,10 +481,10 @@ def mcp_call(server: str, tool: str, arguments=None) -> str:
 def design_search(query: str) -> str:
     rows = design_lib.search(query, 10)
     if not rows:
-        return "No matching design components, page templates or UX playbooks. Try a domain such as e-commerce, trading bot, wallet, SaaS dashboard or marketing website."
-    return "\n".join(("PAGE TEMPLATE " if c.get("kind") == "page-template" else "THEME PRESET " if c.get("kind") == "theme-preset" else "UX PLAYBOOK " if c.get("kind") == "ux-pattern" else "COMPONENT ") +
+        return "No matching design components, page templates UX playbooks or open-source UI references. Try a domain such as e-commerce, trading bot, wallet, SaaS dashboard or marketing website."
+    return "\n".join(("PAGE TEMPLATE " if c.get("kind") == "page-template" else "THEME PRESET " if c.get("kind") == "theme-preset" else "UX PLAYBOOK " if c.get("kind") == "ux-pattern" else "OPEN-SOURCE REFERENCE " if c.get("kind") == "open-source-reference" else "COMPONENT ") +
                      f"{c['name']} ({c.get('industry') or c.get('category', 'Design library')}): {(c.get('purpose') or c.get('description') or '')[:150]}" for c in rows) + \
-        "\nRead a component with design_get <name>, a page template with design_get template:<name>, a theme preset with design_get preset:<name>, a UX playbook with design_get pattern:<name>, or base design tokens with design_get tokens."
+        "\nRead a component with design_get <name>, a page template with design_get template:<name>, a theme preset with design_get preset:<name>, a UX playbook with design_get pattern:<name>, an open-source reference with design_get reference:<name>, or base design tokens with design_get tokens."
 
 
 def design_get(name: str) -> str:

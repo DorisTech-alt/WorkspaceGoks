@@ -16,6 +16,25 @@ import paths
 import remote_recovery
 
 
+class DesignReferenceTests(unittest.TestCase):
+    def test_open_source_reference_catalogue_is_license_aware(self):
+        records = design_lib.list_references()
+        self.assertGreaterEqual(len(records), 8)
+        self.assertTrue(all(x.get('license') in {'MIT', 'ISC'} for x in records))
+        self.assertTrue(all(x.get('source_url', '').startswith('https://') and x.get('license_url', '').startswith('https://') for x in records))
+
+    def test_reference_lookup_rejects_unknown_and_invalid_names(self):
+        self.assertIsNone(design_lib.get_reference('../tokens'))
+        self.assertIsNone(design_lib.get_reference('not-a-real-reference'))
+
+    def test_design_tokens_include_complete_foundation_scales(self):
+        tokens = design_lib.load_tokens()
+        self.assertIn('weight', tokens['type'])
+        self.assertIn('leading', tokens['type'])
+        self.assertIn('tracking', tokens['type'])
+        self.assertIn('shadow', tokens)
+        self.assertIn('breakpoints', tokens['layout'])
+
 class SeedUpdateTests(unittest.TestCase):
     def test_new_library_assets_are_added_without_overwriting_user_edits(self):
         with tempfile.TemporaryDirectory() as td:
