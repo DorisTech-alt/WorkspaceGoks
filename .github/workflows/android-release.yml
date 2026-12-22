@@ -112,8 +112,10 @@ jobs:
           set -euo pipefail
           apk="android-companion/app/build/outputs/apk/release/app-release.apk"
           test -s "$apk"
-          apksigner verify --verbose --print-certs "$apk"
-          aapt dump badging "$apk" | grep -F "package: name='com.gokstech.workspacegoks.companion' versionCode='$VERSION_CODE' versionName='$VERSION'"
+          build_tools="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          test -n "$build_tools"
+          "$ANDROID_HOME/build-tools/$build_tools/apksigner" verify --verbose --print-certs "$apk"
+          "$ANDROID_HOME/build-tools/$build_tools/aapt" dump badging "$apk" | grep -F "package: name='com.gokstech.workspacegoks.companion' versionCode='$VERSION_CODE' versionName='$VERSION'"
           mkdir -p dist
           name="WorkspaceGoks-Companion-$VERSION-$VERSION_CODE.apk"
           cp "$apk" "dist/$name"
