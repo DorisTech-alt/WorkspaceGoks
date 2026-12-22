@@ -233,9 +233,45 @@
     const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
     return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <' + wrapperTag + ' class="' + wrapperClass + '">\n' + nodes + '\n  </' + wrapperTag + '>\n</body>\n</html>';
   }
-  function updateCode() {
+  function formatCSS(source) {
+    let output="", line="", depth=0, quote="", escaped=false, comment=false, parens=0;
+    const flush=()=>{if(line.trim())output+="  ".repeat(Math.max(0,depth))+line.trim()+"\n";line="";};
+    for(let i=0;i<source.length;i++){
+      const ch=source[i],next=source[i+1];
+      if(comment){line+=ch;if(ch==="*"&&next==="/"){line+="/";i++;comment=false;}continue;}
+      if(quote){line+=ch;if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch===quote)quote="";continue;}
+      if(ch==="/"&&next==="*"){line+="/*";i++;comment=true;continue;}
+      if(ch==="'"||ch==='"'){quote=ch;line+=ch;continue;}
+      if(ch==="(")parens++;
+      if(ch===")")parens=Math.max(0,parens-1);
+      if(ch==="{"&&parens===0){line=line.trimEnd()+" {";flush();depth++;continue;}
+      if(ch==="}"&&parens===0){flush();depth=Math.max(0,depth-1);output+="  ".repeat(depth)+"}\n";continue;}
+      if(ch===";"&&parens===0){line+=";";flush();continue;}
+      line+=ch;
+    }
+    flush();
+    return output.trim()+"\n";
+  }
+  let sourceEdited = false;
+  function updateCode(force = false) {
+    if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
-    $("studio-css-code").value = studioCSS + "\n" + embeddedLibraryCSS();
+    $("studio-css-code").value = formatCSS(studioCSS + "\n" + embeddedLibraryCSS());
+  }
+  function applySource() {
+    const html=$("studio-html-code").value, css=$("studio-css-code").value;
+    if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html)) { note("The HTML source must contain a complete document with html and body elements.",true); return; }
+    const parsed=new DOMParser().parseFromString(html,"text/html");
+    parsed.querySelectorAll("script,iframe,object,embed,base").forEach(node=>node.remove());
+    parsed.querySelectorAll("*").forEach(node=>[...node.attributes].forEach(attr=>{if(/^on/i.test(attr.name)||/^(?:javascript|vbscript):/i.test(attr.value.trim()))node.removeAttribute(attr.name);}));
+    parsed.querySelectorAll("meta[http-equiv]").forEach(node=>{if((node.getAttribute("http-equiv")||"").toLowerCase()==="refresh")node.remove();});
+    const style=parsed.createElement("style");style.textContent=css;parsed.head.append(style);
+    $("studio-frame").srcdoc="<!doctype html>\\n"+parsed.documentElement.outerHTML;
+    sourceEdited=true; note("Edited source applied to the preview. Download the files to keep these source changes.");
+  }
+  function downloadSourceFile(name, content, type) {
+    const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function layoutPreview() {
     const wrap = $("studio-frame-wrap");
@@ -264,6 +300,7 @@
     stage.dataset.scale = String(scale);
   }
   function renderCanvas() {
+    sourceEdited = false;
     recordDocumentChange();
     const frame = $("studio-frame");
     const markup = makeDocumentHTML(true);
@@ -682,12 +719,14 @@
   async function exportZip() {
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
-      const response=await fetch("/api/design/studio/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
+      const endpoint=sourceEdited?"/api/design/studio/export/source":"/api/design/studio/export";
+      const payload=sourceEdited?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value}:doc;
+      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       if(!response.ok){const body=await response.json();throw new Error(body.error||"Export failed.");}
       const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
       a.href=url;a.download=(doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"")||"goks-design")+".zip";
       document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
-      note("Code ZIP downloaded. Open the extracted folder in VS Code.");
+      note(sourceEdited?"Edited source project ZIP downloaded. Open the extracted folder in VS Code.":"Code ZIP downloaded. Open the extracted folder in VS Code.");
     } catch(error){note(error.message,true);}
   }
   function sendToAI() {
@@ -790,5 +829,10 @@
     updateZoomUI();
     $("studio-copy-html")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-html-code").value).then(()=>note("HTML copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
     $("studio-copy-css")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-css-code").value).then(()=>note("CSS copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
+    $("studio-apply-source")?.addEventListener("click",applySource);
+    $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));
+    $("studio-download-css")?.addEventListener("click",()=>downloadSourceFile("styles.css",$("studio-css-code").value,"text/css;charset=utf-8"));
+    $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;updateCode(true);renderCanvas();note("Generated source restored from the visual design.");});
+    ["studio-html-code","studio-css-code"].forEach(id=>$(id)?.addEventListener("input",()=>{sourceEdited=true;}));
   });
 })();
