@@ -225,3 +225,5 @@
  .studio-code textarea{font-size:13px;min-height:220px}
 }
 @media(prefers-reduced-motion:reduce){.rail{transition:none}}
+
+.studio-code-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 4px}.studio-code-actions .mini{min-height:36px;border-radius:8px;padding:7px 11px}
