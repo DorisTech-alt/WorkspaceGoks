@@ -757,8 +757,11 @@ Has the contract been approved?"></textarea>
       <span class="subagent-limit" id="agents-limit">Up to 3 parallel calls</span>
     </div>
     <div class="subagent-boundary" id="agents-boundary">
-      Advisory only: specialists cannot access workspace files, run commands, call external tools or apply changes. Remove passwords, API keys and private keys from the task.
+      Specialists can inspect project files and use enabled read-only research/design tools. File changes, shell commands, deployments and external mutations remain in the parent agent's approval flow.
     </div>
+    <label class="f" for="agents-model"><span>Specialist model · local or online</span>
+      <select id="agents-model"><option value="">Use each specialist's configured local default</option></select>
+    </label>
     <label class="f" for="agents-task"><span>What should the specialists review?</span>
       <textarea id="agents-task" maxlength="6000" rows="5" placeholder="Example: Review the checkout flow architecture, improve the responsive product page, identify edge cases, and propose tests."></textarea>
     </label>
