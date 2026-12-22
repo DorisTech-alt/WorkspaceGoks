@@ -699,12 +699,14 @@
   async function exportZip() {
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
-      const response=await fetch("/api/design/studio/export",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
+      const endpoint=sourceEdited?"/api/design/studio/export/source":"/api/design/studio/export";
+      const payload=sourceEdited?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value}:doc;
+      const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       if(!response.ok){const body=await response.json();throw new Error(body.error||"Export failed.");}
       const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
       a.href=url;a.download=(doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"")||"goks-design")+".zip";
       document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
-      note("Code ZIP downloaded. Open the extracted folder in VS Code.");
+      note(sourceEdited?"Edited source project ZIP downloaded. Open the extracted folder in VS Code.":"Code ZIP downloaded. Open the extracted folder in VS Code.");
     } catch(error){note(error.message,true);}
   }
   function sendToAI() {
