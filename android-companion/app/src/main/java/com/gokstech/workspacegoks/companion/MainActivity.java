@@ -5,14 +5,17 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Typeface;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -70,6 +73,41 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF102B35);
         getWindow().setNavigationBarColor(0xFF102B35);
         showConnectScreen();
+    }
+
+
+    private void applySafeAreaInsets(View target) {
+        final int initialLeft = target.getPaddingLeft();
+        final int initialTop = target.getPaddingTop();
+        final int initialRight = target.getPaddingRight();
+        final int initialBottom = target.getPaddingBottom();
+        target.setOnApplyWindowInsetsListener((view, windowInsets) -> {
+            int left;
+            int top;
+            int right;
+            int bottom;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Insets bars = windowInsets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                Insets keyboard = windowInsets.getInsets(WindowInsets.Type.ime());
+                left = bars.left;
+                top = bars.top;
+                right = bars.right;
+                bottom = Math.max(bars.bottom, keyboard.bottom);
+            } else {
+                left = windowInsets.getSystemWindowInsetLeft();
+                top = windowInsets.getSystemWindowInsetTop();
+                right = windowInsets.getSystemWindowInsetRight();
+                bottom = windowInsets.getSystemWindowInsetBottom();
+            }
+            view.setPadding(
+                initialLeft + left,
+                initialTop + top,
+                initialRight + right,
+                initialBottom + bottom);
+            return windowInsets;
+        });
+        target.requestApplyInsets();
     }
 
     private int dp(float value) {
@@ -213,6 +251,7 @@ public final class MainActivity extends Activity {
         scroll.addView(page);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, -1));
         setContentView(root);
+        applySafeAreaInsets(root);
     }
 
     private void confirmLaptopAccess() {
@@ -403,6 +442,7 @@ public final class MainActivity extends Activity {
         });
         root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
+        applySafeAreaInsets(root);
         disconnect.setOnClickListener(v -> disconnectFromLaptop(ip, port, readToken()));
         webView.loadUrl(baseUrl + "/");
     }
