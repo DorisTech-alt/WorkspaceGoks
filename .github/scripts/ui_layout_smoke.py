@@ -450,6 +450,9 @@ def main():
             }
             page.route("**/api/subagents/run", lambda route: route.fulfill(
                 status=200, content_type="application/json", body=json.dumps(mock_agents)))
+            page.locator("#mobile-menu-toggle").click()
+            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
             page.locator("#brainBtn").click()
             page.locator("#tab-subagents").click()
             page.locator("#agents-task").fill("Review the responsive storefront editor and its QA coverage.")
@@ -631,6 +634,9 @@ def main():
 
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(260)
+            page.locator("#mobile-menu-toggle").click()
+            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
             page.locator("#govBtn").click()
             page.locator("#gov").wait_for(state="visible", timeout=10000)
             page.screenshot(path=str(ARTIFACTS / "project-safety-phone.png"), full_page=True)
@@ -641,6 +647,9 @@ def main():
             if geometry["documentWidth"] > geometry["width"] + 2:
                 raise AssertionError("Project safety page overflows on phone: " + json.dumps(geometry))
 
+            page.locator("#mobile-menu-toggle").click()
+            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
             page.locator("#brainBtn").click()
             page.locator("#pane-personality").wait_for(state="visible", timeout=10000)
             page.screenshot(path=str(ARTIFACTS / "settings-personality-phone.png"), full_page=True)
