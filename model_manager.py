@@ -25,7 +25,7 @@ def _safe_name(s): return re.sub(r'[^\w.() -]+', '_', s).strip(' .')[:150] or 'm
 
 def hardware():
     vm=psutil.virtual_memory(); du=psutil.disk_usage(str(STORE))
-    return {'ram_total':vm.total,'ram_available':vm.available,'ram_used':vm.used,'disk_total':du.total,'disk_free':du.free,
+    return {'ram_total':vm.total,'ram_available':vm.available,'ram_used':vm.used,'disk_total':du.total,'disk_used':du.used,'disk_free':du.free,
             'max_concurrent_downloads':MAX_CONCURRENT,'platform':os.name}
 
 CATEGORIES = {
@@ -164,6 +164,85 @@ def control(jid,action):
             del _jobs[jid]; _save()
         else: raise ValueError(f'Cannot {action} a {j["status"]} download.')
     return list_jobs()
+
+
+def downloaded_gguf_files():
+    """List downloaded source GGUFs without exposing arbitrary filesystem paths."""
+    rows = []
+    STORE.mkdir(parents=True, exist_ok=True)
+    for path in STORE.iterdir():
+        try:
+            if path.suffix.lower() == ".gguf" and path.is_file() and not path.is_symlink():
+                stat = path.stat()
+                rows.append({"name": path.name, "size": stat.st_size, "modified": stat.st_mtime})
+        except OSError:
+            continue
+    return sorted(rows, key=lambda row: row["modified"], reverse=True)
+
+
+def remove_downloaded_gguf(name):
+    """Remove one explicitly selected GGUF source file from the app-owned model store."""
+    if not isinstance(name, str) or Path(name).name != name or not name.lower().endswith(".gguf"):
+        raise ValueError("Choose a downloaded GGUF file from the list.")
+    candidate = STORE / name
+    if candidate.is_symlink():
+        raise ValueError("Symbolic links cannot be removed through the model store.")
+    target = candidate.resolve()
+    if target.parent != STORE.resolve() or not target.is_file():
+        raise FileNotFoundError("That downloaded model file is not present in the WorkspaceGoks model store.")
+    with _lock:
+        for job in _jobs.values():
+            if Path(job.get("destination", "")).resolve() == target and job.get("status") == "downloading":
+                raise ValueError("This model is still downloading. Pause or cancel it first.")
+        target.unlink()
+        for job in _jobs.values():
+            if Path(job.get("destination", "")).resolve() == target and job.get("status") == "complete":
+                job["status"] = "source_removed"
+                job["downloaded"] = 0
+        _save()
+    return {"removed": name}
+
+
+def temporary_cleanup_preview():
+    """Only identify orphaned partial-download files; paused/failed downloads are preserved."""
+    referenced = set()
+    with _lock:
+        for job in _jobs.values():
+            part = job.get("part")
+            if part:
+                try:
+                    referenced.add(Path(part).resolve())
+                except OSError:
+                    pass
+    candidates = []
+    for path in PARTS.glob("*.part"):
+        try:
+            if path.is_file() and not path.is_symlink() and path.resolve() not in referenced:
+                candidates.append(path)
+        except OSError:
+            continue
+    return {"files": len(candidates), "bytes": sum(path.stat().st_size for path in candidates),
+            "items": [path.name for path in candidates]}
+
+
+def cleanup_temporary_downloads():
+    """Delete only orphaned .part files in the app-owned partial-download directory."""
+    preview = temporary_cleanup_preview()
+    removed = 0
+    freed = 0
+    for name in preview["items"]:
+        path = PARTS / name
+        try:
+            if path.parent.resolve() != PARTS.resolve() or path.is_symlink():
+                continue
+            size = path.stat().st_size
+            path.unlink()
+            removed += 1
+            freed += size
+        except OSError:
+            continue
+    return {"removed_files": removed, "freed_bytes": freed,
+            "remaining": temporary_cleanup_preview()}
 
 # Resume queued records after a normal restart; interrupted downloads remain paused for explicit recovery.
 def recover_queued():

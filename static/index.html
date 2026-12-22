@@ -657,6 +657,18 @@ Has the contract been approved?"></textarea>
   <section class="pane" id="pane-models">
     <h3>Local model store</h3>
     <p class="sub">Find GGUF models on Hugging Face, download them with pause/resume, then install them into Ollama. Downloads are saved on this PC.</p>
+    <section class="model-advanced" aria-labelledby="resource-manager-title">
+      <h3 id="resource-manager-title">Storage & performance manager</h3>
+      <p class="sub">See what is using memory and disk space. Cleaning temporary downloads never removes your projects or installed AI models.</p>
+      <div class="item" id="resource-summary" aria-live="polite">Checking storage and memory…</div>
+      <label class="chk"><input type="checkbox" id="memory-saver"> Unload AI models after each task (uses less RAM; the next task may take longer)</label>
+      <div class="actions">
+        <button class="mini" id="resource-refresh" type="button">Refresh storage</button>
+        <button class="mini" id="resource-unload" type="button">Unload models from RAM</button>
+        <button class="mini" id="resource-clean" type="button">Clean safe temporary files</button>
+      </div>
+      <p class="sub" id="resource-status" role="status" aria-live="polite"></p>
+    </section>
     <div class="item" id="store-hardware"><div class="ds">Checking available RAM and disk…</div></div>
     <section class="model-recommendations" aria-labelledby="model-recommendations-title">
       <div class="model-recommendations-head">
@@ -681,6 +693,9 @@ Has the contract been approved?"></textarea>
     <h3 style="margin-top:22px">Download queue</h3>
     <p class="sub">Downloads run in a small concurrent queue. Interrupted downloads are recovered after restart; paused downloads retain partial data when the server supports byte ranges.</p>
     <div class="list" id="store-downloads"><div class="item"><div class="ds">No downloads yet.</div></div></div>
+    <h3 style="margin-top:22px">Downloaded GGUF source files</h3>
+    <p class="sub">These are original downloaded files, separate from models installed in Ollama. Removing one here does not remove its Ollama-installed copy.</p>
+    <div class="list" id="store-downloaded-models"><div class="item"><div class="ds">Loading downloaded model files…</div></div></div>
     <details class="model-advanced">
       <summary>Advanced: pull a model by its Ollama tag</summary>
       <p class="sub">Use this only when you already know the exact Ollama model tag. Most users should use the recommended model cards above.</p>
@@ -1149,9 +1164,64 @@ $('#remote-disable')?.addEventListener('click',async()=>{
 });
 
 
-// Hugging Face model catalogue and resumable download manager.
-async function loadModelStore(){ await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshHardware(),refreshRecommendations()]); }
-async function refreshHardware(){const box=$('#store-hardware');if(!box)return;try{const h=await J('/api/model-store/hardware');box.innerHTML='';box.append(el('div','nm','This PC · hardware availability'));box.append(el('div','ds',`RAM available ${fmtBytes(h.ram_available)} of ${fmtBytes(h.ram_total)} · Free disk ${fmtBytes(h.disk_free)} · Up to ${h.max_concurrent_downloads} simultaneous downloads`));}catch(e){box.textContent='Hardware information unavailable.';}}
+// Hugging Face model catalogue and storage/resource manager.
+let resourceState = null;
+async function loadModelStore(){
+  await refreshResourceOverview();
+  await Promise.all([refreshDownloads(),refreshInstalledModels(),refreshDownloadedModels(),refreshHardware(),refreshRecommendations()]);
+}
+async function refreshResourceOverview(){
+  const box=$('#resource-summary');if(!box)return;
+  try{
+    resourceState=await J('/api/resource/overview');
+    const h=resourceState.hardware||{};
+    box.innerHTML='';
+    box.append(el('div','nm','This PC · storage and memory'));
+    box.append(el('div','ds',`RAM: ${fmtBytes(h.ram_available)} free of ${fmtBytes(h.ram_total)} · Disk: ${fmtBytes(h.disk_free)} free of ${fmtBytes(h.disk_total)}`));
+    box.append(el('div','ds',`Installed in Ollama: ${resourceState.installed_models.length} models · Downloaded GGUF files: ${resourceState.downloaded_models.length} · Safe orphan cache: ${fmtBytes(resourceState.temporary_cleanup.bytes)}`));
+    $('#memory-saver').checked=!!resourceState.memory_saver;
+    $('#resource-status').textContent=resourceState.loaded_models.length
+      ? 'Currently loaded in RAM: '+resourceState.loaded_models.join(', ')
+      : 'No Ollama model is currently loaded in RAM.';
+  }catch(error){box.textContent='Storage information unavailable: '+error.message;}
+}
+async function refreshHardware(){
+  const box=$('#store-hardware');if(!box)return;
+  try{
+    const h=await J('/api/model-store/hardware');box.innerHTML='';
+    box.append(el('div','nm','This PC · hardware availability'));
+    box.append(el('div','ds',`RAM used ${fmtBytes(h.ram_used)} · Available ${fmtBytes(h.ram_available)} of ${fmtBytes(h.ram_total)} · Disk used ${fmtBytes(h.disk_used)} · Free ${fmtBytes(h.disk_free)} · Up to ${h.max_concurrent_downloads} simultaneous downloads`));
+  }catch(e){box.textContent='Hardware information unavailable.';}
+}
+$('#resource-refresh').onclick=async()=>{await refreshResourceOverview();await Promise.all([refreshInstalledModels(),refreshDownloadedModels(),refreshHardware()]);};
+$('#memory-saver').onchange=async e=>{
+  const enabled=e.target.checked;
+  try{await post('/api/settings',{memory_saver:enabled});$('#resource-status').textContent=enabled?'RAM saver enabled. Chat models unload after each reply.':'RAM saver disabled. Chat models may stay loaded briefly for faster replies.';}
+  catch(error){e.target.checked=!enabled;$('#resource-status').textContent='Could not update RAM saver: '+error.message;}
+};
+$('#resource-unload').onclick=async()=>{
+  const button=$('#resource-unload');button.disabled=true;
+  try{
+    const response=await post('/api/resource/unload',{}),result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Could not unload models.');
+    $('#resource-status').textContent=result.count?'Unloaded '+result.count+' model(s) from RAM. Your downloaded models are still saved.':'No models were loaded in RAM.';
+    await refreshResourceOverview();await pollStatus();
+  }catch(error){$('#resource-status').textContent=error.message;}
+  finally{button.disabled=false;}
+};
+$('#resource-clean').onclick=async()=>{
+  const preview=resourceState?.temporary_cleanup;
+  if(!preview||!preview.files){$('#resource-status').textContent='No safe orphaned temporary downloads need cleaning.';return;}
+  if(!confirm('Delete '+preview.files+' orphaned temporary download file(s) and free up to '+fmtBytes(preview.bytes)+'? Paused and failed downloads are protected.'))return;
+  const button=$('#resource-clean');button.disabled=true;
+  try{
+    const response=await post('/api/resource/cleanup',{}),result=await response.json();
+    if(!response.ok)throw new Error(result.error||'Cleanup failed.');
+    $('#resource-status').textContent='Removed '+result.removed_files+' orphaned temporary file(s); freed '+fmtBytes(result.freed_bytes)+'.';
+    await refreshResourceOverview();
+  }catch(error){$('#resource-status').textContent=error.message;}
+  finally{button.disabled=false;}
+};
 
 function chooseActiveModel(name){
   if(![...modelSel.options].some(option=>option.value===name))return;
@@ -1197,13 +1267,51 @@ async function refreshRecommendations(){
 }
 $('#store-refresh-recommended').onclick=refreshRecommendations;
 
-async function refreshInstalledModels(){const box=$('#store-installed');if(!box)return;const j=await J('/api/models');box.innerHTML='';if(!j.models?.length){box.append(el('div','item',j.error||'No Ollama models installed yet.'));return;}j.models.forEach(name=>{const row=el('div','item');row.append(el('div','nm',name));box.append(row);});}
+async function refreshInstalledModels(){
+  const box=$('#store-installed');if(!box)return;
+  if(!resourceState)await refreshResourceOverview();
+  box.innerHTML='';
+  const models=resourceState?.installed_models||[];
+  if(!models.length){box.append(el('div','item','No Ollama models installed yet, or Ollama is unavailable.'));return;}
+  models.forEach(model=>{
+    const row=el('div','item'),main=el('div','main');
+    main.append(el('div','nm',model.name));
+    main.append(el('div','ds',fmtBytes(model.size)+(resourceState.loaded_models.includes(model.name)?' · Currently using RAM':' · Stored on disk')));
+    row.append(main,mini('Delete installed model',async()=>{
+      if(!confirm('Permanently remove '+model.name+' from Ollama? This deletes the installed model and frees disk space. It does not delete your projects.'))return;
+      const response=await post('/api/resource/delete-model',{name:model.name}),result=await response.json();
+      if(!response.ok){alert(result.error||'Could not delete model.');return;}
+      $('#resource-status').textContent='Removed '+model.name+' from Ollama.';
+      await loadModels();await refreshResourceOverview();await refreshInstalledModels();await refreshRecommendations();
+    },'danger'));
+    box.append(row);
+  });
+}
+async function refreshDownloadedModels(){
+  const box=$('#store-downloaded-models');if(!box)return;
+  if(!resourceState)await refreshResourceOverview();
+  box.innerHTML='';
+  const files=resourceState?.downloaded_models||[];
+  if(!files.length){box.append(el('div','item','No downloaded GGUF source files found.'));return;}
+  files.forEach(file=>{
+    const row=el('div','item'),main=el('div','main');
+    main.append(el('div','nm',file.name),el('div','ds',fmtBytes(file.size)+' · Downloaded source file'));
+    row.append(main,mini('Delete source file',async()=>{
+      if(!confirm('Delete the downloaded GGUF source file '+file.name+'? If you already installed it in Ollama, that installed model will remain available.'))return;
+      const response=await post('/api/resource/delete-download',{name:file.name}),result=await response.json();
+      if(!response.ok){alert(result.error||'Could not remove source file.');return;}
+      $('#resource-status').textContent='Deleted downloaded source file '+file.name+'.';
+      await refreshResourceOverview();await refreshDownloadedModels();await refreshDownloads();
+    },'danger'));
+    box.append(row);
+  });
+}
 function fmtBytes(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Unknown';const u=['B','KB','MB','GB','TB'];let i=0,v=Number(n);while(v>=1024&&i<u.length-1){v/=1024;i++;}return v.toFixed(i?1:0)+' '+u[i];}
 function fmtTime(n){if(n===null||n===undefined||!Number.isFinite(Number(n)))return 'Estimating…';n=Math.max(0,Math.round(n));return n<60?`${n}s`:n<3600?`${Math.floor(n/60)}m ${n%60}s`:`${Math.floor(n/3600)}h ${Math.floor(n%3600/60)}m`;}
 async function searchStore(){const box=$('#store-results');box.innerHTML='<div class="item"><div class="ds">Searching Hugging Face…</div></div>';const q=$('#store-query').value.trim(),cat=$('#store-category').value;const r=await fetch('/api/model-store/search?q='+encodeURIComponent(q)+'&category='+encodeURIComponent(cat));const j=await r.json();box.innerHTML='';if(!r.ok){box.append(el('div','item error',j.error||'Search failed'));return;}if(!j.models.length){box.append(el('div','item','No GGUF repositories found. Try another search.'));return;}j.models.forEach(m=>{const row=el('div','item'),main=el('div','main');main.append(el('div','nm',m.id),el('div','ds',`${Number(m.downloads||0).toLocaleString()} downloads · ${Number(m.likes||0).toLocaleString()} likes`));row.append(main,mini('Details & files',()=>chooseModelFile(m.id)));box.append(row);});}
 $('#store-search').onclick=searchStore;$('#store-query').onkeydown=e=>{if(e.key==='Enter')searchStore();};$('#store-category').onchange=searchStore;
 async function chooseModelFile(repo){const box=$('#store-results');box.innerHTML='<div class="item"><div class="ds">Loading model details and GGUF files…</div></div>';const [dr,fr]=await Promise.all([fetch('/api/model-store/details?repo='+encodeURIComponent(repo)),fetch('/api/model-store/files?repo='+encodeURIComponent(repo))]);const d=await dr.json(),j=await fr.json();box.innerHTML='';if(!fr.ok){box.append(el('div','item error',j.error||'Could not list files'));return;}const info=el('div','item');info.append(el('div','nm',repo));info.append(el('div','ds',`Architecture: ${d.architecture||'Not declared'} · Context: ${d.context_length?Number(d.context_length).toLocaleString():'Not declared'} · License: ${d.license||'Check model card'}`));box.append(info);if(!j.files.length){box.append(el('div','item','No GGUF files found in this repository.'));return;}j.files.forEach(f=>{const row=el('div','item'),main=el('div','main');main.append(el('div','nm',f.path),el('div','ds',`${fmtBytes(f.size)} · Quantization ${f.quantization||'Unknown'}`));const assess=f.size?null:null;const detail=el('div','ds','Checking fit…');main.append(detail);fetch('/api/model-store/assess?size='+encodeURIComponent(f.size||0)).then(x=>x.json()).then(a=>{detail.textContent=`${a.recommendation} · Estimated RAM ${fmtBytes(a.estimated_ram)} · Estimated disk need ${fmtBytes(a.estimated_disk_needed)} · Free disk ${fmtBytes(a.disk_free)}`;});row.append(main,mini('Download',async()=>{const res=await post('/api/model-store/downloads',{repo,file:f.path,size:f.size,sha256:f.sha256});const out=await res.json();if(!res.ok){alert(out.error||'Could not start download');return;}refreshDownloads();}));box.append(row);});}
-async function refreshDownloads(){const box=$('#store-downloads');if(!box)return;const j=await J('/api/model-store/downloads');box.innerHTML='';if(!j.downloads.length){box.append(el('div','item','No downloads yet.'));return;}j.downloads.forEach(d=>{const row=el('div','item'),main=el('div','main');const title=el('div','nm',d.repo+' · '+d.file);const pct=d.expected_size?Math.min(100,Math.round(100*d.downloaded/d.expected_size)):0;const speed=d.speed_bps>0?`${fmtBytes(d.speed_bps)}/s · ETA ${fmtTime(d.eta_seconds)}`:'Speed/ETA available while downloading';const detail=el('div','ds',`${d.status} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.expected_size)} · ${speed}${d.error?' · '+d.error:''}`);main.append(title,detail);if(d.expected_size){const bar=el('div');bar.style.cssText='height:6px;background:#e3e9ea;margin-top:7px;border-radius:4px;overflow:hidden';const fill=el('i');fill.style.cssText=`display:block;height:100%;width:${pct}%;background:var(--accent)`;bar.append(fill);main.append(bar);}row.append(main);if(d.status==='downloading')row.append(mini('Pause',()=>downloadAction(d.id,'pause')));if(['paused','failed','queued'].includes(d.status))row.append(mini('Resume',()=>downloadAction(d.id,'resume')));if(d.status==='complete')row.append(mini('Install',()=>installDownloaded(d.id,d.name)));if(['queued','downloading','paused','failed'].includes(d.status))row.append(mini('Cancel',()=>downloadAction(d.id,'cancel'),'danger'));if(['complete','cancelled','failed'].includes(d.status))row.append(mini('Remove',()=>downloadAction(d.id,'delete')));box.append(row);});}
+async function refreshDownloads(){const box=$('#store-downloads');if(!box)return;const j=await J('/api/model-store/downloads');box.innerHTML='';if(!j.downloads.length){box.append(el('div','item','No downloads yet.'));return;}j.downloads.forEach(d=>{const row=el('div','item'),main=el('div','main');const title=el('div','nm',d.repo+' · '+d.file);const pct=d.expected_size?Math.min(100,Math.round(100*d.downloaded/d.expected_size)):0;const speed=d.speed_bps>0?`${fmtBytes(d.speed_bps)}/s · ETA ${fmtTime(d.eta_seconds)}`:'Speed/ETA available while downloading';const detail=el('div','ds',`${d.status} · ${fmtBytes(d.downloaded)} / ${fmtBytes(d.expected_size)} · ${speed}${d.error?' · '+d.error:''}`);main.append(title,detail);if(d.expected_size){const bar=el('div');bar.style.cssText='height:6px;background:#e3e9ea;margin-top:7px;border-radius:4px;overflow:hidden';const fill=el('i');fill.style.cssText=`display:block;height:100%;width:${pct}%;background:var(--accent)`;bar.append(fill);main.append(bar);}row.append(main);if(d.status==='downloading')row.append(mini('Pause',()=>downloadAction(d.id,'pause')));if(['paused','failed','queued'].includes(d.status))row.append(mini('Resume',()=>downloadAction(d.id,'resume')));if(d.status==='complete')row.append(mini('Install',()=>installDownloaded(d.id,d.name)));if(['queued','downloading','paused','failed'].includes(d.status))row.append(mini('Cancel',()=>downloadAction(d.id,'cancel'),'danger'));if(['complete','cancelled','failed'].includes(d.status))row.append(mini('Remove',()=>{if(d.status==='complete'&&!confirm('Delete the downloaded GGUF source file '+d.name+'? Any installed Ollama model will remain.'))return;downloadAction(d.id,'delete');},'danger'));box.append(row);});}
 async function downloadAction(id,action){const r=await fetch(`/api/model-store/downloads/${id}/${action}`,{method:'POST'}),j=await r.json();if(!r.ok)alert(j.error||'Action failed');refreshDownloads();}
 async function installDownloaded(id,file){const name=file.replace(/\.gguf$/i,'').replace(/[^\w.-]+/g,'-').slice(0,60);const r=await post('/api/model-store/install',{id,name}),j=await r.json();if(!r.ok){alert(j.error||'Install failed');return;}alert('Installed '+j.name+' in Ollama.');loadModels();refreshInstalledModels();refreshRecommendations();}
 setInterval(()=>{if(dlg?.open&&$('#pane-models')?.classList.contains('on')){refreshDownloads();refreshHardware();}},1500);
