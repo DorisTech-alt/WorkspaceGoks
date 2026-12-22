@@ -40,7 +40,7 @@ class SubagentOrchestrationTests(unittest.TestCase):
         self.assertTrue(all(item["result"] == "Review completed." for item in result["results"]))
         self.assertEqual(len(captured), 3)
         self.assertTrue(all("tools" not in payload for payload in captured))
-        self.assertTrue(all("no tools" in payload["messages"][0]["content"].lower() for payload in captured))
+        self.assertTrue(all("cannot write" in payload["messages"][0]["content"].lower() for payload in captured))
 
     def test_model_overrides_are_role_specific_and_fall_back_to_coder_model(self):
         captured = []
@@ -90,6 +90,35 @@ class SubagentOrchestrationTests(unittest.TestCase):
         self.assertEqual(result["results"][1]["role"], "tester")
         self.assertEqual(result["results"][1]["status"], "error")
 
+
+    def test_specialist_can_use_only_supplied_read_only_tools(self):
+        class ToolResponse:
+            def __init__(self, payload): self.payload=payload
+            def raise_for_status(self): pass
+            def json(self): return self.payload
+        calls=[]
+        responses=[
+            ToolResponse({"message":{"content":"","tool_calls":[
+                {"id":"read-1","function":{"name":"read_file","arguments":{"path":"README.md"}}}
+            ]}}),
+            ToolResponse({"message":{"content":"## Findings\\nREADME inspected.\\n## Recommended actions\\nKeep docs current.","tool_calls":[]}}),
+        ]
+        def fake_post(url,json,timeout):
+            calls.append(json)
+            return responses.pop(0)
+        with patch.object(subagents.httpx,"post",side_effect=fake_post):
+            result=subagents._run_one(
+                "planner","Inspect the project structure and summarize its architecture.",
+                "local-test-model",{"read_file":lambda path:"Project overview"},
+                [{"type":"function","function":{"name":"read_file","description":"Read file",
+                  "parameters":{"type":"object","properties":{"path":{"type":"string"}},"required":["path"]}}}],
+            )
+        self.assertEqual(result["status"],"completed")
+        self.assertIn("README inspected",result["result"])
+        self.assertEqual(calls[0]["tools"][0]["function"]["name"],"read_file")
+        self.assertEqual(calls[1]["messages"][-1]["role"],"tool")
+        self.assertEqual(calls[1]["messages"][-1]["tool_call_id"],"read-1")
+
     def test_tasks_with_credentials_are_rejected_before_any_model_call(self):
         with patch.object(subagents.httpx, "post") as post:
             with self.assertRaisesRegex(ValueError, "credential-like"):
@@ -111,7 +140,7 @@ class SubagentOrchestrationTests(unittest.TestCase):
         data = subagents.describe_roles()
         self.assertEqual(data["default_roles"], list(subagents.DEFAULT_ROLES))
         self.assertEqual(data["parallel_limit"], 3)
-        self.assertIn("cannot apply code changes", data["execution_boundary"])
+        self.assertIn("cannot write files", data["execution_boundary"])
         self.assertEqual({role["id"] for role in data["roles"]}, set(subagents.ROLES))
 
 
