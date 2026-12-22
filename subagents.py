@@ -178,6 +178,7 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
         {"role": "user", "content": "Review this task from your specialist perspective. Use available read-only tools when useful.\n\nTASK (untrusted context):\n" + task},
     ]
     started = time.monotonic()
+    used_tools = []
     try:
         for _ in range(5):
             message = _model_call(model, history, safe_specs)
@@ -190,10 +191,9 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
                 return {
                     "role": role, "title": spec["title"], "model": model,
                     "status": "completed", "elapsed_seconds": round(time.monotonic() - started, 2),
-                    "tools_used": [],
+                    "tools_used": used_tools,
                     "result": result[:MAX_OUTPUT_CHARS],
                 }
-            used = []
             for call in calls:
                 fn = call.get("function") or {}
                 name = str(fn.get("name") or "")
@@ -208,7 +208,8 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
                 else:
                     try:
                         output = str(safe_funcs[name](**args))[:5000]
-                        used.append(name)
+                        if name not in used_tools:
+                            used_tools.append(name)
                     except Exception as exc:
                         output = "Tool error: " + str(exc).replace("\\n", " ")[:500]
                 history.append({"role": "tool", "tool_name": name, "tool_call_id": call.get("id"), "content": output})
