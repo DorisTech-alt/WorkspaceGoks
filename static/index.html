@@ -639,9 +639,10 @@ Has the contract been approved?"></textarea>
     <div class="actions"><button class="mini" id="mcp-save" type="button">Save connections</button><button class="mini" id="mcp-ex" type="button">Insert examples</button><span class="saved" id="mcp-ok"></span></div>
     <section class="remote-access-panel" style="margin-top:18px" aria-labelledby="online-api-title">
       <h3 id="online-api-title">Online AI providers</h3>
-      <p class="sub">Connect DeepSeek, Z.ai GLM, OpenRouter or any OpenAI-compatible API. API keys are stored in this PC's local app-data folder (not encrypted by Workbench), are not synced to a cloud service and are never returned to the browser. Protect your Windows account and device. Online requests use the provider's own billing and require internet access.</p>
+      <p class="sub">Connect DeepSeek, Z.ai GLM, OpenRouter, Xingchi or any compatible API. Chat Completions and Responses protocols are supported. API keys are stored in this PC's local app-data folder (not encrypted by Workbench), are not synced to a cloud service and are never returned to the browser. Protect your Windows account and device. Online requests use the provider's own billing and require internet access.</p>
       <div class="list" id="online-provider-list"><div class="item"><div class="ds">Loading providers…</div></div></div>
-      <label class="f"><span>Provider preset</span><select id="online-preset"><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="openrouter">OpenRouter</option><option value="custom">Custom OpenAI-compatible</option></select></label>
+      <label class="f"><span>Provider preset</span><select id="online-preset"><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="openrouter">OpenRouter</option><option value="xingchi">Xingchi</option><option value="custom">Custom API</option></select></label>
+      <label class="f"><span>API protocol</span><select id="online-api-mode"><option value="chat_completions">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option></select></label>
       <div class="split">
         <label class="f"><span>Provider ID</span><input id="online-id" value="deepseek" maxlength="40"></label>
         <label class="f"><span>Display name</span><input id="online-name" value="DeepSeek" maxlength="60"></label>
@@ -650,7 +651,8 @@ Has the contract been approved?"></textarea>
       <label class="f"><span>API key</span><input id="online-key" type="password" autocomplete="new-password" placeholder="Paste provider API key (leave blank to keep saved key)"></label>
       <label class="f"><span>Model IDs · one per line</span><textarea id="online-models" style="min-height:76px" spellcheck="false">deepseek-flash</textarea></label>
       <div class="actions"><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
-      <p class="sub">Choose an online model in the Chat model selector after saving. Online mode currently provides chat responses without local file, shell or MCP tool execution; local Ollama mode remains unchanged.</p>
+      <p class="sub">Choose an online model in the Chat model selector after saving. Online models receive the same active Workbench tools as local models, including run_subagents. File writes, shell commands, server starts, deployments and external mutations still require the existing approval and permission checks. Specialist sub-agents return reviewable findings; the parent model carries out approved changes.</p>
+      <p class="sub"><strong>Xingchi note:</strong> use the Responses protocol and the base URL above. The provider may enforce a client allowlist; a valid API key alone does not guarantee a custom Workbench connection. Workbench will report provider restrictions and will not impersonate another client.</p>
     </section>
     <section class="remote-access-panel" aria-labelledby="remote-access-title">
       <div class="remote-access-head">
@@ -1148,14 +1150,16 @@ $('#mcp-save').onclick = async () => {
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
 
 const ONLINE_PRESETS = {
-  deepseek: {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com',models:'deepseek-flash'},
-  zai: {id:'zai-glm',name:'Z.ai · GLM',base:'https://api.z.ai/api/paas/v4',models:'glm-5.4\nglm-5.3-flash'},
-  openrouter: {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',models:'deepseek/deepseek-chat\nz-ai/glm-4.5'},
-  custom: {id:'custom-api',name:'Custom API',base:'https://api.example.com/v1',models:'your-model-id'}
+  deepseek: {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com',mode:'chat_completions',models:'deepseek-flash'},
+  zai: {id:'zai-glm',name:'Z.ai · GLM',base:'https://api.z.ai/api/paas/v4',mode:'chat_completions',models:'glm-5.4\nglm-5.3-flash'},
+  openrouter: {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',mode:'chat_completions',models:'deepseek/deepseek-chat\nz-ai/glm-4.5'},
+  xingchi: {id:'xingchi',name:'Xingchi',base:'https://api.xingchiapi.com/v1',mode:'responses',models:'gpt-6.1-sol'},
+  custom: {id:'custom-api',name:'Custom API',base:'https://api.example.com/v1',mode:'chat_completions',models:'your-model-id'}
 };
 function fillOnlinePreset(){
   const p=ONLINE_PRESETS[$('#online-preset').value]||ONLINE_PRESETS.custom;
-  $('#online-id').value=p.id;$('#online-name').value=p.name;$('#online-base').value=p.base;$('#online-models').value=p.models;$('#online-key').value='';
+  $('#online-id').value=p.id;$('#online-name').value=p.name;$('#online-base').value=p.base;
+  $('#online-models').value=p.models;$('#online-api-mode').value=p.mode;$('#online-key').value='';
 }
 $('#online-preset').onchange=fillOnlinePreset;
 let onlineProviderRows=[];
@@ -1166,11 +1170,13 @@ async function loadOnlineProviders(){
     if(!onlineProviderRows.length)box.append(el('div','item','No online providers configured yet.'));
     onlineProviderRows.forEach(p=>{
       const row=el('div','item'),main=el('div','main');
+      const modeLabel=p.api_mode==='responses'?'Responses API':'Chat Completions';
       main.append(el('div','nm',p.name+(p.has_api_key?' · API key saved':' · API key missing')),
-        el('div','ds',p.base_url+' · '+p.models.join(', ')));
+        el('div','ds',p.base_url+' · '+modeLabel+' · '+p.models.join(', ')));
       row.append(main,mini('Edit',()=>{
         $('#online-id').value=p.id;$('#online-name').value=p.name;$('#online-base').value=p.base_url;
-        $('#online-models').value=p.models.join('\n');$('#online-key').value='';$('#online-preset').value='custom';
+        $('#online-models').value=p.models.join('\n');$('#online-api-mode').value=p.api_mode||'chat_completions';
+        $('#online-key').value='';$('#online-preset').value='custom';
       }));
       box.append(row);
     });
@@ -1180,7 +1186,8 @@ $('#online-save').onclick=async()=>{
   const b=$('#online-save');b.disabled=true;
   try{
     const r=await post('/api/online/providers',{id:$('#online-id').value,name:$('#online-name').value,
-      base_url:$('#online-base').value,api_key:$('#online-key').value,models:$('#online-models').value});
+      base_url:$('#online-base').value,api_key:$('#online-key').value,models:$('#online-models').value,
+      api_mode:$('#online-api-mode').value});
     const j=await r.json();if(!r.ok)throw Error(j.error||'Could not save provider.');
     $('#online-key').value='';$('#online-status').textContent='Provider saved. Refreshing model list…';
     await Promise.all([loadOnlineProviders(),loadModels()]);
@@ -1192,15 +1199,13 @@ $('#online-test').onclick=async()=>{
   const b=$('#online-test');b.disabled=true;$('#online-status').textContent='Testing API…';
   try{
     const id=$('#online-id').value.trim();
-    if($('#online-key').value){
-      const save=await post('/api/online/providers',{id,name:$('#online-name').value,base_url:$('#online-base').value,
-        api_key:$('#online-key').value,models:$('#online-models').value});
-      const sj=await save.json();if(!save.ok)throw Error(sj.error||'Save provider before testing.');
-      $('#online-key').value='';
-    }
+    const save=await post('/api/online/providers',{id,name:$('#online-name').value,base_url:$('#online-base').value,
+      api_key:$('#online-key').value,models:$('#online-models').value,api_mode:$('#online-api-mode').value});
+    const sj=await save.json();if(!save.ok)throw Error(sj.error||'Save provider before testing.');
+    $('#online-key').value='';
     const r=await post('/api/online/providers/test',{id}),j=await r.json();
     if(!r.ok)throw Error(j.error||'Provider test failed.');
-    $('#online-status').textContent='Connected · '+j.provider+' / '+j.model+' · '+(j.message||'API responded');
+    $('#online-status').textContent='Connected · '+j.provider+' / '+j.model+' · '+(j.api_mode==='responses'?'Responses API':'Chat Completions')+' · '+(j.message||'API responded');
     await Promise.all([loadOnlineProviders(),loadModels()]);
   }catch(error){$('#online-status').textContent=error.message;}
   finally{b.disabled=false;}
