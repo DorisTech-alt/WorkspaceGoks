@@ -198,10 +198,10 @@ def _responses_input(messages):
                 instructions.append(content)
         elif role == "user":
             if isinstance(content, str) and content.strip():
-                items.append({"role": "user", "content": [{"type": "input_text", "text": content}]})
+                items.append({"role": "user", "content": content})
         elif role == "assistant":
             if isinstance(content, str) and content.strip():
-                items.append({"role": "assistant", "content": [{"type": "output_text", "text": content}]})
+                items.append({"role": "assistant", "content": content})
             for call in message.get("tool_calls") or []:
                 call_id, fn = _tool_call_id(call)
                 name = str(fn.get("name") or "")
@@ -281,9 +281,10 @@ def _chat_response_message(data):
 
 def _responses_response_message(data):
     content = _content_text(data.get("output_text"))
+    has_top_level_text = bool(content)
     calls = []
     for item in data.get("output") or []:
-        if item.get("type") == "message":
+        if item.get("type") == "message" and not has_top_level_text:
             content += _content_text(item.get("content"))
         elif item.get("type") == "function_call" and item.get("name"):
             calls.append({
