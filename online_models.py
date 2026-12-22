@@ -1,7 +1,8 @@
-"""Secure local configuration and OpenAI-compatible online model providers."""
+"""Secure local configuration and tool-capable online model providers."""
 import json
 import os
 import re
+import uuid
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -10,6 +11,7 @@ from paths import DATA
 
 FILE = DATA / "online_providers.json"
 _ID = re.compile(r"^[a-z0-9][a-z0-9_-]{1,39}$")
+API_MODES = {"chat_completions", "responses"}
 
 
 def _read():
@@ -43,6 +45,8 @@ def _base_url(value):
         raise ValueError("Use an HTTPS API URL. HTTP is allowed only for localhost endpoints.")
     if not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("Enter a valid API base URL without credentials, query strings or fragments.")
+    if parsed.path.endswith(("/chat/completions", "/responses")):
+        raise ValueError("Enter the API base URL, not the full endpoint path.")
     return value
 
 
@@ -52,13 +56,14 @@ def list_providers():
         out.append({
             "id": key, "name": item.get("name", key),
             "base_url": item.get("base_url", ""),
+            "api_mode": item.get("api_mode", "chat_completions"),
             "models": item.get("models", []),
             "has_api_key": bool(item.get("api_key")),
         })
     return out
 
 
-def save_provider(provider_id, name, base_url, api_key, models):
+def save_provider(provider_id, name, base_url, api_key, models, api_mode="chat_completions"):
     provider_id = str(provider_id or "").strip().lower()
     if not _ID.fullmatch(provider_id):
         raise ValueError("Provider ID must be 2–40 letters, numbers, underscores or hyphens.")
@@ -66,6 +71,9 @@ def save_provider(provider_id, name, base_url, api_key, models):
     if not name:
         raise ValueError("Enter a provider name.")
     base_url = _base_url(base_url)
+    api_mode = str(api_mode or "chat_completions").strip().lower()
+    if api_mode not in API_MODES:
+        raise ValueError("Choose Chat Completions or Responses API.")
     model_list = []
     for model in str(models or "").replace(",", "\n").splitlines():
         model = model.strip()
@@ -82,7 +90,10 @@ def save_provider(provider_id, name, base_url, api_key, models):
         raise ValueError("Enter an API key for this provider.")
     if len(key) > 1000 or "\n" in key or "\r" in key:
         raise ValueError("The API key format is invalid.")
-    data[provider_id] = {"name": name, "base_url": base_url, "api_key": key, "models": model_list}
+    data[provider_id] = {
+        "name": name, "base_url": base_url, "api_key": key,
+        "api_mode": api_mode, "models": model_list,
+    }
     _write(data)
     return next(x for x in list_providers() if x["id"] == provider_id)
 
@@ -104,6 +115,10 @@ def resolve_model(model_ref):
     item = _read().get(provider_id)
     if not item or model_id not in item.get("models", []):
         raise ValueError("The selected online provider or model is no longer configured.")
+    item = dict(item)
+    item.setdefault("api_mode", "chat_completions")
+    if item["api_mode"] not in API_MODES:
+        raise ValueError("The provider API protocol is not supported.")
     return item, model_id
 
 
@@ -114,57 +129,250 @@ def model_options():
     ]
 
 
-async def stream_chat(model_ref, messages):
-    provider, model = resolve_model(model_ref)
-    url = provider["base_url"].rstrip("/") + "/chat/completions"
-    headers = {"Authorization": "Bearer " + provider["api_key"], "Content-Type": "application/json"}
-    safe_messages = []
+def _args_object(value):
+    if isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+            return parsed if isinstance(parsed, dict) else {}
+        except ValueError:
+            return {}
+    return {}
+
+
+def _tool_call_id(call):
+    fn = call.get("function") or {}
+    return str(call.get("id") or call.get("call_id") or ("call_" + uuid.uuid4().hex)), fn
+
+
+def _normalise_chat_messages(messages):
+    """Convert Workbench history to Chat Completions messages with linked tool outputs."""
+    result = []
+    pending = {}
     for message in messages:
         role = message.get("role")
         content = message.get("content")
-        if role in {"system", "user", "assistant"} and isinstance(content, str) and content.strip():
-            safe_messages.append({"role": role, "content": content})
-    if not safe_messages:
+        if role in {"system", "user"}:
+            if isinstance(content, str) and content.strip():
+                result.append({"role": role, "content": content})
+        elif role == "assistant":
+            item = {"role": "assistant", "content": content if isinstance(content, str) else ""}
+            calls = []
+            for call in message.get("tool_calls") or []:
+                call_id, fn = _tool_call_id(call)
+                name = str(fn.get("name") or "")
+                if not name:
+                    continue
+                pending.setdefault(name, []).append(call_id)
+                calls.append({
+                    "id": call_id, "type": "function",
+                    "function": {"name": name, "arguments": json.dumps(_args_object(fn.get("arguments")), ensure_ascii=False)},
+                })
+            if calls:
+                item["tool_calls"] = calls
+            if item["content"] or calls:
+                result.append(item)
+        elif role == "tool":
+            name = str(message.get("tool_name") or "")
+            call_id = message.get("tool_call_id")
+            if not call_id and pending.get(name):
+                call_id = pending[name].pop(0)
+            if call_id:
+                result.append({"role": "tool", "tool_call_id": str(call_id), "content": str(content or "")})
+    if not result:
         raise ValueError("There is no text conversation to send to the online model.")
-    payload = {"model": model, "messages": safe_messages, "stream": True}
-    async with httpx.AsyncClient(timeout=httpx.Timeout(connect=20, read=180, write=30, pool=30)) as client:
-        async with client.stream("POST", url, headers=headers, json=payload) as response:
-            if response.status_code != 200:
-                detail = (await response.aread()).decode("utf-8", errors="replace")[:1200]
-                raise RuntimeError(f"Online provider returned HTTP {response.status_code}: {detail}")
-            async for line in response.aiter_lines():
-                if not line.startswith("data:"):
+    return result
+
+
+def _responses_input(messages):
+    """Convert Workbench history to Responses API input items and instructions."""
+    instructions = []
+    items = []
+    pending = {}
+    for message in messages:
+        role = message.get("role")
+        content = message.get("content")
+        if role == "system":
+            if isinstance(content, str) and content.strip():
+                instructions.append(content)
+        elif role == "user":
+            if isinstance(content, str) and content.strip():
+                items.append({"role": "user", "content": [{"type": "input_text", "text": content}]})
+        elif role == "assistant":
+            if isinstance(content, str) and content.strip():
+                items.append({"role": "assistant", "content": [{"type": "output_text", "text": content}]})
+            for call in message.get("tool_calls") or []:
+                call_id, fn = _tool_call_id(call)
+                name = str(fn.get("name") or "")
+                if not name:
                     continue
-                raw = line[5:].strip()
-                if not raw or raw == "[DONE]":
-                    continue
-                try:
-                    event = json.loads(raw)
-                except ValueError:
-                    continue
-                choices = event.get("choices") or []
-                if not choices:
-                    continue
-                delta = choices[0].get("delta") or {}
-                content = delta.get("content")
-                if isinstance(content, str) and content:
-                    yield {"message": {"content": content}}
+                pending.setdefault(name, []).append(call_id)
+                items.append({
+                    "type": "function_call", "call_id": call_id, "name": name,
+                    "arguments": json.dumps(_args_object(fn.get("arguments")), ensure_ascii=False),
+                })
+        elif role == "tool":
+            name = str(message.get("tool_name") or "")
+            call_id = message.get("tool_call_id")
+            if not call_id and pending.get(name):
+                call_id = pending[name].pop(0)
+            if call_id:
+                items.append({
+                    "type": "function_call_output", "call_id": str(call_id),
+                    "output": str(content or ""),
+                })
+    if not items:
+        raise ValueError("There is no user message to send to the online model.")
+    return "\n\n".join(instructions), items
+
+
+def _responses_tools(tools):
+    result = []
+    for item in tools or []:
+        if item.get("type") != "function":
+            continue
+        fn = item.get("function") or {}
+        if not fn.get("name"):
+            continue
+        result.append({
+            "type": "function", "name": fn["name"],
+            "description": fn.get("description", ""),
+            "parameters": fn.get("parameters") or {"type": "object", "properties": {}},
+            "strict": False,
+        })
+    return result
+
+
+def _content_text(value):
+    if isinstance(value, str):
+        return value
+    if isinstance(value, list):
+        return "".join(
+            str(part.get("text") or "")
+            for part in value if isinstance(part, dict) and part.get("type") in {"text", "output_text", "refusal"}
+        )
+    return ""
+
+
+def _chat_response_message(data):
+    choices = data.get("choices") or []
+    if not choices:
+        raise RuntimeError("The provider returned no response choices.")
+    message = choices[0].get("message") or {}
+    calls = []
+    for call in message.get("tool_calls") or []:
+        fn = call.get("function") or {}
+        if not fn.get("name"):
+            continue
+        calls.append({
+            "id": str(call.get("id") or ("call_" + uuid.uuid4().hex)),
+            "type": "function",
+            "function": {"name": fn["name"], "arguments": _args_object(fn.get("arguments"))},
+        })
+    legacy = message.get("function_call")
+    if legacy and legacy.get("name"):
+        calls.append({
+            "id": "call_" + uuid.uuid4().hex, "type": "function",
+            "function": {"name": legacy["name"], "arguments": _args_object(legacy.get("arguments"))},
+        })
+    return {"content": _content_text(message.get("content")), "tool_calls": calls}
+
+
+def _responses_response_message(data):
+    content = _content_text(data.get("output_text"))
+    calls = []
+    for item in data.get("output") or []:
+        if item.get("type") == "message":
+            content += _content_text(item.get("content"))
+        elif item.get("type") == "function_call" and item.get("name"):
+            calls.append({
+                "id": str(item.get("call_id") or item.get("id") or ("call_" + uuid.uuid4().hex)),
+                "type": "function",
+                "function": {
+                    "name": item["name"],
+                    "arguments": _args_object(item.get("arguments")),
+                },
+            })
+    return {"content": content, "tool_calls": calls}
+
+
+async def _post_provider(provider, endpoint, payload):
+    url = provider["base_url"].rstrip("/") + endpoint
+    headers = {"Authorization": "Bearer " + provider["api_key"], "Content-Type": "application/json"}
+    async with httpx.AsyncClient(timeout=httpx.Timeout(connect=20, read=240, write=60, pool=30)) as client:
+        response = await client.post(url, headers=headers, json=payload)
+    if response.status_code != 200:
+        detail = response.text[:1600]
+        if response.status_code == 403 and "client_not_allowed" in detail:
+            raise RuntimeError(
+                "The provider rejected this application with client_not_allowed. "
+                "A valid API key may not be sufficient; the provider must explicitly allow Workbench as a client. "
+                "Workbench will not impersonate another client to bypass that restriction. " + detail
+            )
+        raise RuntimeError(f"Online provider returned HTTP {response.status_code}: {detail}")
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise RuntimeError("The online provider returned an invalid JSON response.") from exc
+
+
+async def stream_chat(model_ref, messages, tools=None):
+    """Call the selected protocol and emit one Ollama-shaped content/tool-call result."""
+    provider, model = resolve_model(model_ref)
+    tools = tools or []
+    if provider["api_mode"] == "responses":
+        instructions, input_items = _responses_input(messages)
+        payload = {"model": model, "input": input_items}
+        if instructions:
+            payload["instructions"] = instructions
+        api_tools = _responses_tools(tools)
+        if api_tools:
+            payload["tools"] = api_tools
+            payload["tool_choice"] = "auto"
+        data = await _post_provider(provider, "/responses", payload)
+        message = _responses_response_message(data)
+    else:
+        payload = {
+            "model": model, "messages": _normalise_chat_messages(messages),
+            "stream": False,
+        }
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+            payload["parallel_tool_calls"] = True
+        data = await _post_provider(provider, "/chat/completions", payload)
+        message = _chat_response_message(data)
+    yield {"message": message}
 
 
 async def test_provider(provider_id):
     item = _read().get(str(provider_id or ""))
     if not item:
         raise ValueError("Save the provider before testing it.")
+    item = dict(item)
+    item.setdefault("api_mode", "chat_completions")
     model = (item.get("models") or [None])[0]
     if not model:
         raise ValueError("Add at least one model ID.")
-    url = item["base_url"].rstrip("/") + "/chat/completions"
-    headers = {"Authorization": "Bearer " + item["api_key"], "Content-Type": "application/json"}
-    payload = {"model": model, "messages": [{"role": "user", "content": "Reply with the single word: connected"}], "max_tokens": 12}
-    async with httpx.AsyncClient(timeout=httpx.Timeout(connect=20, read=60, write=20, pool=20)) as client:
-        response = await client.post(url, headers=headers, json=payload)
-    if response.status_code != 200:
-        raise RuntimeError(f"Provider test returned HTTP {response.status_code}: {response.text[:800]}")
-    data = response.json()
-    answer = (((data.get("choices") or [{}])[0].get("message") or {}).get("content") or "")
-    return {"ok": True, "provider": item.get("name", provider_id), "model": model, "message": str(answer)[:300]}
+    if item["api_mode"] == "responses":
+        payload = {
+            "model": model,
+            "input": [{"role": "user", "content": [{"type": "input_text", "text": "Reply with the single word: connected"}]}],
+            "max_output_tokens": 12,
+        }
+        data = await _post_provider(item, "/responses", payload)
+        message = _responses_response_message(data)
+        answer = message["content"]
+    else:
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": "Reply with the single word: connected"}],
+            "max_tokens": 12,
+        }
+        data = await _post_provider(item, "/chat/completions", payload)
+        answer = _chat_response_message(data)["content"]
+    return {
+        "ok": True, "provider": item.get("name", provider_id),
+        "model": model, "api_mode": item["api_mode"], "message": str(answer)[:300],
+    }
