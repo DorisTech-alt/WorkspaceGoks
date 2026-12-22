@@ -689,6 +689,8 @@ def main():
                     raise AssertionError("Model store control missing: " + selector)
             page.locator("#resource-manager-details").evaluate("(node) => { node.open = true; }")
             page.screenshot(path=str(ARTIFACTS / "model-store-desktop.png"), full_page=True)
+            page.locator("#store-downloaded-models").scroll_into_view_if_needed()
+            page.screenshot(path=str(ARTIFACTS / "model-store-downloads-desktop.png"), full_page=True)
 
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(180)
@@ -699,6 +701,8 @@ def main():
             if model_geometry["documentWidth"] > model_geometry["width"] + 2:
                 raise AssertionError("Model store overflows on phone: " + json.dumps(model_geometry))
             page.screenshot(path=str(ARTIFACTS / "model-store-phone.png"), full_page=True)
+            page.locator("#store-downloaded-models").scroll_into_view_if_needed()
+            page.screenshot(path=str(ARTIFACTS / "model-store-downloads-phone.png"), full_page=True)
 
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#tab-connections").click()
