@@ -118,7 +118,15 @@ async def stream_chat(model_ref, messages):
     provider, model = resolve_model(model_ref)
     url = provider["base_url"].rstrip("/") + "/chat/completions"
     headers = {"Authorization": "Bearer " + provider["api_key"], "Content-Type": "application/json"}
-    payload = {"model": model, "messages": messages, "stream": True}
+    safe_messages = []
+    for message in messages:
+        role = message.get("role")
+        content = message.get("content")
+        if role in {"system", "user", "assistant"} and isinstance(content, str) and content.strip():
+            safe_messages.append({"role": role, "content": content})
+    if not safe_messages:
+        raise ValueError("There is no text conversation to send to the online model.")
+    payload = {"model": model, "messages": safe_messages, "stream": True}
     async with httpx.AsyncClient(timeout=httpx.Timeout(connect=20, read=180, write=30, pool=30)) as client:
         async with client.stream("POST", url, headers=headers, json=payload) as response:
             if response.status_code != 200:
