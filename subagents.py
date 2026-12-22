@@ -274,13 +274,48 @@ def run_subagents(task: str, roles=None, model_ref: str = "", tool_funcs=None, t
         ),
     }
 
-def test_subagent_models(roles=None) -> dict:
+def test_subagent_models(roles=None, model_ref: str = "") -> dict:
     """Perform real, low-token Ollama connectivity and generation checks for selected specialists.
 
     One model probe is run sequentially per unique configured model to avoid loading
     multiple large local models into memory at once on low-RAM workstations.
     """
     selected = _roles(roles)
+    model_ref = str(model_ref or "").strip()
+    if model_ref:
+        started = time.monotonic()
+        model = model_ref
+        try:
+            if model.startswith("online::"):
+                import online_models
+                online_models.resolve_model(model)
+            else:
+                response = httpx.get(f"{OLLAMA_URL}/api/tags", timeout=10)
+                response.raise_for_status()
+                available = {str(item.get("name") or item.get("model") or "").strip()
+                             for item in (response.json().get("models") or []) if isinstance(item, dict)}
+                if model not in available:
+                    raise ValueError("Selected local model is not installed in the connected Ollama instance.")
+            probe = _model_call(model, [
+                {"role": "system", "content": "This is a WorkspaceGoks specialist model connection test. Reply with the single word READY."},
+                {"role": "user", "content": "Reply READY."},
+            ], [])
+            answer = str(probe.get("content") or "").strip()
+            if not answer:
+                raise ValueError("The selected model returned an empty response.")
+            results = [{"role": role, "title": ROLES[role]["title"], "model": model,
+                        "status": "ready", "response": answer[:120]} for role in selected]
+            return {"status": "ready", "roles_requested": selected, "models_checked": 1,
+                    "ready": len(results), "failed": 0,
+                    "elapsed_seconds": round(time.monotonic() - started, 2), "results": results,
+                    "message": "Selected model returned a live response. Specialist tool access is restricted to enabled read-only tools."}
+        except Exception as exc:
+            results = [{"role": role, "title": ROLES[role]["title"], "model": model,
+                        "status": "error", "error": str(exc).replace("\\n", " ")[:300]} for role in selected]
+            return {"status": "failed", "roles_requested": selected, "models_checked": 1,
+                    "ready": 0, "failed": len(results),
+                    "elapsed_seconds": round(time.monotonic() - started, 2), "results": results,
+                    "message": "Selected model connection test failed."}
     grouped = {}
     for role in selected:
         grouped.setdefault(model_for(role), []).append(role)
