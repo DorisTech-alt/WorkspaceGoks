@@ -233,9 +233,21 @@
     const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
     return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <' + wrapperTag + ' class="' + wrapperClass + '">\n' + nodes + '\n  </' + wrapperTag + '>\n</body>\n</html>';
   }
-  function updateCode() {
+  let sourceEdited = false;
+  function updateCode(force = false) {
+    if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
     $("studio-css-code").value = studioCSS + "\n" + embeddedLibraryCSS();
+  }
+  function applySource() {
+    const html=$("studio-html-code").value, css=$("studio-css-code").value;
+    if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html)) { note("The HTML source must contain a complete document with html and body elements.",true); return; }
+    $("studio-frame").srcdoc=html.replace(/<head([^>]*)>/i,match=>match+"<style>"+css.replace(/<\\/style/gi,"<\\\\/style")+"</style>");
+    sourceEdited=true; note("Edited source applied to the preview. Download the files to keep these source changes.");
+  }
+  function downloadSourceFile(name, content, type) {
+    const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
+    a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function layoutPreview() {
     const wrap = $("studio-frame-wrap");
@@ -790,5 +802,10 @@
     updateZoomUI();
     $("studio-copy-html")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-html-code").value).then(()=>note("HTML copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
     $("studio-copy-css")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-css-code").value).then(()=>note("CSS copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
+    $("studio-apply-source")?.addEventListener("click",applySource);
+    $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));
+    $("studio-download-css")?.addEventListener("click",()=>downloadSourceFile("styles.css",$("studio-css-code").value,"text/css;charset=utf-8"));
+    $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;updateCode(true);renderCanvas();note("Generated source restored from the visual design.");});
+    ["studio-html-code","studio-css-code"].forEach(id=>$(id)?.addEventListener("input",()=>{sourceEdited=true;}));
   });
 })();
