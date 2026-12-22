@@ -47,7 +47,18 @@ android {
             minifyEnabled false
             if (releaseSigningConfigured) {
                 signingConfig signingConfigs.release
-            } else {
+            }
+        }
+    }
+}
+
+
+// Keep debug builds usable without production credentials, but never allow an
+// unsigned release APK to be mistaken for a distributable production build.
+tasks.configureEach {
+    if (name == "packageRelease") {
+        doFirst {
+            if (!releaseSigningConfigured) {
                 throw new GradleException("Release signing is not configured. Set ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.")
             }
         }
