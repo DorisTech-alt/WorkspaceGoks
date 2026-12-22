@@ -133,7 +133,7 @@ jobs:
           script: |
             set -euo pipefail
             adb install -r ./apk/app-debug.apk
-            adb shell am start -W -n com.gokstech.workspacegoks.companion.debug/.MainActivity
+            adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1
             for attempt in $(seq 1 15); do
               if adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null 2>&1; then
                 break
