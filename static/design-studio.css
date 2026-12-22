@@ -227,3 +227,32 @@
 @media(prefers-reduced-motion:reduce){.rail{transition:none}}
 
 .studio-code-actions{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 4px}.studio-code-actions .mini{min-height:36px;border-radius:8px;padding:7px 11px}
+
+
+/* Compact, expandable resource dashboard: summary first, full diagnostics on demand. */
+.resource-manager{margin:0 0 18px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(22,35,42,.045);overflow:hidden}
+.resource-manager details{margin:0}
+.resource-manager-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:68px;padding:13px 16px;cursor:pointer;list-style:none;background:linear-gradient(110deg,#f7fafb,#edf3f5)}
+.resource-manager-summary::-webkit-details-marker{display:none}
+.resource-manager-heading{display:flex;flex-direction:column;gap:3px;min-width:0}
+.resource-manager-heading strong{font-size:.94rem;letter-spacing:-.01em;color:var(--ink)}
+.resource-manager-heading small{font-size:.75rem;line-height:1.4;color:var(--muted)}
+.resource-manager-chevron{display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;border:1px solid var(--line);border-radius:50%;background:#fff;color:var(--accent);font-size:1.1rem;transition:transform .16s ease}
+.resource-manager details[open] .resource-manager-chevron{transform:rotate(180deg)}
+.resource-manager-content{padding:15px;border-top:1px solid var(--line)}
+.resource-manager-content h3{margin:0 0 5px;font-size:.94rem}
+.resource-manager-content>.sub{font-size:.78rem;line-height:1.5;margin-bottom:12px}
+.resource-manager-content #resource-summary{display:block;margin-bottom:9px;border:1px solid var(--line);border-radius:9px;background:#f8fafb}
+.resource-manager-content #store-hardware{display:block;margin-bottom:12px;border:1px solid var(--line);border-radius:9px;background:#fff}
+.resource-manager-content .chk{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;margin:10px 0;border:1px solid var(--line);border-radius:9px;background:#f7fafb;font-size:.8rem;line-height:1.45}
+.resource-manager-content .actions{gap:7px}
+.resource-manager-content .actions .mini{min-height:38px;border-radius:8px}
+.resource-manager-content #resource-status{margin:10px 0 0;overflow-wrap:anywhere}
+@media(max-width:620px){
+ .resource-manager-summary{min-height:64px;padding:11px 12px}
+ .resource-manager-heading small{max-width:29ch}
+ .resource-manager-content{padding:11px}
+ .resource-manager-content .actions{display:grid;grid-template-columns:1fr}
+ .resource-manager-content .actions .mini{width:100%;min-height:42px}
+}
+@media(prefers-reduced-motion:reduce){.resource-manager-chevron{transition:none}}
