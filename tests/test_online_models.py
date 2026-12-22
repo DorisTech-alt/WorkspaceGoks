@@ -68,6 +68,21 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertEqual(online_models.delete_provider("deepseek"), {"ok": True})
         self.assertEqual(online_models.list_providers(), [])
 
+
+    def test_fetch_provider_models_uses_saved_key_and_returns_model_ids(self):
+        online_models.save_provider("groq", "Groq", "https://api.groq.com/openai/v1",
+                                    "test-secret-key", "openai/gpt-oss-120b")
+        class Response:
+            def raise_for_status(self): pass
+            def json(self): return {"data":[{"id":"openai/gpt-oss-120b"},{"id":"qwen/qwen3.8-27b"}]}
+        client=__import__("unittest").mock.MagicMock()
+        client.__enter__.return_value.get.return_value=Response()
+        with patch.object(online_models.httpx,"Client",return_value=client):
+            models=online_models.fetch_provider_models("groq")
+        self.assertEqual(models,["openai/gpt-oss-120b","qwen/qwen3.8-27b"])
+        client.__enter__.return_value.get.assert_called_once()
+        self.assertNotIn("test-secret-key",str(models))
+
     def test_chat_completion_tool_calls_are_normalised(self):
         result = online_models._chat_response_message({
             "choices": [{
