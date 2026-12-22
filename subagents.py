@@ -213,8 +213,6 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
                     except Exception as exc:
                         output = "Tool error: " + str(exc).replace("\\n", " ")[:500]
                 history.append({"role": "tool", "tool_name": name, "tool_call_id": call.get("id"), "content": output})
-            if used:
-                history[-1]["content"] = history[-1]["content"][:5000]
         raise RuntimeError("Specialist reached its tool-call limit without a final answer.")
     except (httpx.HTTPError, RuntimeError, ValueError, KeyError, TypeError) as exc:
         return {
