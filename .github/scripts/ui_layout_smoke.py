@@ -232,8 +232,10 @@ def check_studio_geometry(page, label):
       const outside = panels.filter(item => item.box.left < -1 || item.box.right > width + 1);
       const collisions = [];
       const left=rect('.studio-side:not(.right)'), work=rect('.studio-workspace'), right=rect('.studio-side.right');
+      const toolbar=rect('.studio-toolbar');
       const overlap=(a,b)=>a && b && Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
       if (overlap(left,work) || overlap(left,right) || overlap(work,right)) collisions.push('Studio panels overlap.');
+      if (width <= 820 && overlap(left,toolbar)) collisions.push('Mobile Visual Studio toolbar overlaps the design tools panel.');
       const wrap=document.querySelector('#studio-frame-wrap');
       const stage=document.querySelector('#studio-frame-stage');
       const frame=document.querySelector('#studio-frame');
