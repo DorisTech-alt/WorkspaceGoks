@@ -28,9 +28,11 @@ jobs:
           python -m pip install -r requirements.txt
 
       - name: Compile backend and run regression tests
+        shell: bash
         run: |
-          python -m compileall -q .
-          python -m unittest discover -s tests -v
+          set -o pipefail
+          python -m compileall -q . 2>&1 | tee "$RUNNER_TEMP/compile.log"
+          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -48,7 +50,10 @@ jobs:
 
       - name: Build companion APK
         working-directory: android-companion
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/android-gradle.log"
 
       - name: Verify APK and calculate checksum
         shell: bash
@@ -65,3 +70,14 @@ jobs:
             android-companion/app/build/outputs/apk/debug/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload Android diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbench-android-companion-diagnostics
+          path: |
+            ${{ runner.temp }}/compile.log
+            ${{ runner.temp }}/unittest.log
+            ${{ runner.temp }}/android-gradle.log
+          if-no-files-found: ignore
