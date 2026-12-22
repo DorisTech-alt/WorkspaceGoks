@@ -291,7 +291,30 @@ def main():
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             page_errors = []
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+
             page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
+            page.screenshot(path=str(ARTIFACTS / "main-chat-desktop.png"), full_page=True)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(ARTIFACTS / "main-chat-phone.png"), full_page=True)
+            menu = page.locator("#mobile-menu-toggle")
+            menu.wait_for(state="visible", timeout=10000)
+            menu.click()
+            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
+            if menu.get_attribute("aria-expanded") != "true":
+                raise AssertionError("Mobile navigation did not announce its expanded state.")
+            page.screenshot(path=str(ARTIFACTS / "mobile-navigation-open.png"), full_page=True)
+            page.keyboard.press("Escape")
+            page.wait_for_function("() => !document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
+            if menu.get_attribute("aria-expanded") != "false":
+                raise AssertionError("Escape did not close the mobile navigation accessibly.")
+            menu.click()
+            page.locator("#new").click()
+            page.wait_for_function("() => !document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
+            page.set_viewport_size({"width": 1440, "height": 1000})
 
             endpoints = {
                 "components": ("/api/design/components", 47),
@@ -595,6 +618,69 @@ def main():
             page.locator("#studio-focus").click()
             page.wait_for_timeout(180)
             check_studio_geometry(page, "Visual studio panels restored")
+
+
+            page.set_viewport_size({"width": 375, "height": 844})
+            page.wait_for_timeout(180)
+            check_studio_geometry(page, "Visual studio phone")
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-phone.png"), full_page=True)
+            page.set_viewport_size({"width": 768, "height": 900})
+            page.wait_for_timeout(180)
+            check_studio_geometry(page, "Visual studio tablet")
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-tablet.png"), full_page=True)
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.wait_for_timeout(180)
+            page.locator("#govBtn").click()
+            page.locator("#gov").wait_for(state="visible", timeout=10000)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(ARTIFACTS / "project-safety-phone.png"), full_page=True)
+            geometry = page.evaluate("""() => ({
+              width: document.documentElement.clientWidth,
+              documentWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+            })""")
+            if geometry["documentWidth"] > geometry["width"] + 2:
+                raise AssertionError("Project safety page overflows on phone: " + json.dumps(geometry))
+
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.wait_for_timeout(180)
+            page.locator("#brainBtn").click()
+            page.locator("#pane-personality").wait_for(state="visible", timeout=10000)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
+            page.screenshot(path=str(ARTIFACTS / "settings-personality-phone.png"), full_page=True)
+            for tab in ("skills", "knowledge", "connections", "models", "tools", "subagents"):
+                page.locator("#tab-" + tab).click()
+                pane = page.locator("#pane-" + tab)
+                pane.wait_for(state="visible", timeout=10000)
+                geometry = page.evaluate("""() => ({
+                  width: document.documentElement.clientWidth,
+                  documentWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+                  visiblePanes: [...document.querySelectorAll('.pane')].filter(node => getComputedStyle(node).display !== 'none').length
+                })""")
+                if geometry["documentWidth"] > geometry["width"] + 2:
+                    raise AssertionError("Settings " + tab + " page overflows on phone: " + json.dumps(geometry))
+                if geometry["visiblePanes"] != 1:
+                    raise AssertionError("Settings tab " + tab + " did not isolate a single visible pane: " + json.dumps(geometry))
+                page.screenshot(path=str(ARTIFACTS / ("settings-" + tab + "-phone.png")), full_page=True)
+                if tab == "models":
+                    details = page.locator("#resource-manager-details")
+                    details.locator("summary").click()
+                    if details.get_attribute("open") is None:
+                        raise AssertionError("Resource manager did not expand from its summary row.")
+                    page.screenshot(path=str(ARTIFACTS / "settings-models-resource-manager-expanded.png"), full_page=True)
+
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator("#tab-models").click()
+            page.screenshot(path=str(ARTIFACTS / "settings-models-desktop.png"), full_page=True)
+            page.locator("#tab-connections").click()
+            page.screenshot(path=str(ARTIFACTS / "settings-connections-desktop.png"), full_page=True)
+            page.locator("#dclose").click()
+            page.locator("#new").click()
+            page.screenshot(path=str(ARTIFACTS / "main-chat-desktop-final.png"), full_page=True)
 
             browser.close()
             if page_errors:
