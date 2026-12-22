@@ -901,7 +901,10 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 yield ev("error", text=str(e))
                 return
             except httpx.HTTPError as e:
-                yield ev("error", text=f"Can't reach Ollama at {OLLAMA}. Is it running? ({e})")
+                if model.startswith("online::"):
+                    yield ev("error", text=f"Online provider request failed: {e}")
+                else:
+                    yield ev("error", text=f"Can't reach Ollama at {OLLAMA}. Is it running? ({e})")
                 return
 
             assistant = {"role": "assistant", "content": content}
