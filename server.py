@@ -60,7 +60,7 @@ MAX_ROUNDS = 6        # max tool-calling rounds per message
 KEEP_MESSAGES = 20    # messages sent to the model (the full chat is still saved)
 NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image"}
 SETTINGS_FILE = ROOT / "settings.json"
-SETTINGS = {"scope": "workspace", "keep_vision": False, "disabled_tools": []}   # scope always starts at workspace
+SETTINGS = {"scope": "workspace", "keep_vision": False, "memory_saver": False, "disabled_tools": []}   # scope always starts at workspace
 try:
     SETTINGS.update({k: v for k, v in json.loads(SETTINGS_FILE.read_text("utf-8")).items() if k != "scope"})
 except (OSError, ValueError):
@@ -69,7 +69,7 @@ MCP = McpManager(ROOT / "mcp.json")
 
 
 def save_settings() -> None:
-    SETTINGS_FILE.write_text(json.dumps({k: SETTINGS[k] for k in ("keep_vision", "disabled_tools")}), "utf-8")
+    SETTINGS_FILE.write_text(json.dumps({k: SETTINGS[k] for k in ("keep_vision", "memory_saver", "disabled_tools")}), "utf-8")
 
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -437,7 +437,7 @@ def describe_image(path: str, question: str = "Describe this image in detail.") 
 
 def ask_coder(task: str) -> str:
     """Second model: hand a coding task to the coder model."""
-    payload = {"model": CODER_MODEL, "stream": False, "keep_alive": "2m", "options": {"num_ctx": NUM_CTX},
+    payload = {"model": CODER_MODEL, "stream": False, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m", "options": {"num_ctx": NUM_CTX},
                "messages": [{"role": "system", "content": "You are an expert programmer. Reply with working code and brief notes."},
                             {"role": "user", "content": task}]}
     r = httpx.post(f"{OLLAMA}/api/chat", json=payload, timeout=900)
@@ -849,7 +849,7 @@ def validation_guarded_reply(content: str, projects=None) -> str:
 
 
 async def ollama_stream(model: str, messages: list, tools):
-    payload = {"model": model, "messages": messages, "stream": True, "keep_alive": "2m",
+    payload = {"model": model, "messages": messages, "stream": True, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m",
                "options": {"num_ctx": NUM_CTX}}
     if tools:
         payload["tools"] = tools
@@ -1004,6 +1004,102 @@ def index():
     return FileResponse(BUNDLE / "static" / "index.html")
 
 
+@app.get("/api/resource/overview")
+async def resource_overview():
+    hardware = model_manager.hardware()
+    installed = []
+    loaded = []
+    try:
+        async with httpx.AsyncClient(timeout=5) as client:
+            tags_response = await client.get(f"{OLLAMA}/api/tags")
+            tags_response.raise_for_status()
+            installed = [
+                {"name": item.get("name", ""), "size": int(item.get("size") or 0)}
+                for item in tags_response.json().get("models", [])
+                if item.get("name")
+            ]
+            ps_response = await client.get(f"{OLLAMA}/api/ps")
+            ps_response.raise_for_status()
+            loaded = [item.get("name") for item in ps_response.json().get("models", []) if item.get("name")]
+    except Exception:
+        pass
+    return {
+        "hardware": hardware,
+        "installed_models": installed,
+        "loaded_models": loaded,
+        "downloaded_models": model_manager.downloaded_gguf_files(),
+        "temporary_cleanup": model_manager.temporary_cleanup_preview(),
+        "memory_saver": bool(SETTINGS.get("memory_saver")),
+        "ollama_available": bool(installed or loaded),
+    }
+
+
+@app.post("/api/resource/cleanup")
+def resource_cleanup():
+    return model_manager.cleanup_temporary_downloads()
+
+
+@app.post("/api/resource/unload")
+async def resource_unload():
+    try:
+        async with httpx.AsyncClient(timeout=120) as client:
+            response = await client.get(f"{OLLAMA}/api/ps")
+            response.raise_for_status()
+            names = [item.get("name") for item in response.json().get("models", []) if item.get("name")]
+            unloaded = []
+            for name in names:
+                result = await client.post(
+                    f"{OLLAMA}/api/generate",
+                    json={"model": name, "prompt": "", "stream": False, "keep_alive": 0},
+                )
+                result.raise_for_status()
+                unloaded.append(name)
+        return {"unloaded": unloaded, "count": len(unloaded)}
+    except httpx.HTTPError as exc:
+        return JSONResponse({"error": f"Could not unload every model: {exc}"}, status_code=502)
+
+
+@app.post("/api/resource/delete-model")
+async def resource_delete_model(request: Request):
+    body = await request.json()
+    name = body.get("name")
+    if not isinstance(name, str) or not name.strip() or len(name) > 180:
+        return JSONResponse({"error": "Choose an installed model from the list."}, status_code=400)
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            tags_response = await client.get(f"{OLLAMA}/api/tags")
+            tags_response.raise_for_status()
+            installed = {item.get("name") for item in tags_response.json().get("models", [])}
+            if name not in installed:
+                return JSONResponse({"error": "That exact model is not installed in Ollama."}, status_code=404)
+            ps_response = await client.get(f"{OLLAMA}/api/ps")
+            ps_response.raise_for_status()
+            if name in {item.get("name") for item in ps_response.json().get("models", [])}:
+                unload = await client.post(
+                    f"{OLLAMA}/api/generate",
+                    json={"model": name, "prompt": "", "stream": False, "keep_alive": 0},
+                )
+                unload.raise_for_status()
+        result = await asyncio.to_thread(
+            subprocess.run, ["ollama", "rm", name], capture_output=True, text=True,
+            timeout=300, creationflags=NOWIN,
+        )
+        if result.returncode:
+            return JSONResponse({"error": clip(result.stdout + result.stderr, 2000)}, status_code=500)
+        return {"ok": True, "name": name, "output": clip(result.stdout + result.stderr, 1000)}
+    except (OSError, subprocess.TimeoutExpired, httpx.HTTPError) as exc:
+        return JSONResponse({"error": f"Could not remove model: {exc}"}, status_code=502)
+
+
+@app.post("/api/resource/delete-download")
+async def resource_delete_download(request: Request):
+    body = await request.json()
+    try:
+        return model_manager.remove_downloaded_gguf(body.get("name"))
+    except (ValueError, FileNotFoundError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
 @app.get("/api/models")
 async def models():
     try:
@@ -1070,6 +1166,8 @@ async def settings(request: Request):
         SETTINGS["scope"] = b["scope"]
     if "keep_vision" in b:
         SETTINGS["keep_vision"] = bool(b["keep_vision"])
+    if "memory_saver" in b:
+        SETTINGS["memory_saver"] = bool(b["memory_saver"])
     if isinstance(b.get("disabled_tools"), list):
         SETTINGS["disabled_tools"] = [str(x) for x in b["disabled_tools"]]
     save_settings()
