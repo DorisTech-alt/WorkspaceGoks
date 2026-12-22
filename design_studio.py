@@ -712,6 +712,7 @@ export default defineConfig({ plugins: [react()] });
 def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
     page, css = render_document(doc)
+    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
     page = page.replace('src="/files/design-assets/', 'src="assets/')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -761,7 +762,7 @@ def export_source_project(data: dict) -> bytes:
             "Open index.html in a browser or open this folder in VS Code or another editor. "
             "The stylesheet is styles.css; local media is stored in assets/.\n"
         ))
-        for name in sorted(set(re.findall(r'src=["\\\']/files/design-assets/([^"\\\']+)', page))):
+        for name in local_asset_names:
             if Path(name).name != name:
                 continue
             local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
