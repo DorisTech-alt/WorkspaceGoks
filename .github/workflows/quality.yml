@@ -110,6 +110,8 @@ jobs:
     name: Install and launch on Android ${{ matrix.api-level }}
     needs: android-debug-apk
     runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
     timeout-minutes: 35
     strategy:
       fail-fast: false
