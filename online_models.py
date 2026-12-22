@@ -81,8 +81,8 @@ def save_provider(provider_id, name, base_url, api_key, models, api_mode="chat_c
             if len(model) > 160 or any(ord(ch) < 32 for ch in model):
                 raise ValueError("Model IDs must be plain text and at most 160 characters.")
             model_list.append(model)
-    if not model_list or len(model_list) > 30:
-        raise ValueError("Add between 1 and 30 model IDs, one per line.")
+    if not model_list or len(model_list) > 500:
+        raise ValueError("Add between 1 and 500 model IDs, one per line.")
     data = _read()
     prior = data.get(provider_id, {})
     key = str(api_key or "").strip() or prior.get("api_key", "")
