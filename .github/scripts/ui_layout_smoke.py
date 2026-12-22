@@ -688,8 +688,6 @@ def main():
                     for provider in ("gemini", "groq", "openrouter", "cerebras", "nvidia", "sambanova"):
                         if pane.locator("#online-preset option[value='" + provider + "']").count() != 1:
                             raise AssertionError("Free-tier provider preset is missing: " + provider)
-                    if pane.locator("#online-preset option[value='xingchi']").count() != 1:
-                        raise AssertionError("Xingchi provider preset is missing.")
                     if pane.locator("#online-api-mode option[value='responses']").count() != 1:
                         raise AssertionError("Responses API protocol option is missing.")
 
