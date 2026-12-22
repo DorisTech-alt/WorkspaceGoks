@@ -137,12 +137,7 @@ jobs:
             set -euo pipefail
             adb install -r ./apk/app-debug.apk
             adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1
-            for attempt in $(seq 1 15); do
-              if adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null 2>&1; then
-                break
-              fi
-              sleep 1
-            done
+            sleep 3
             adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null
             if adb logcat -d -t 1500 AndroidRuntime:E '*:S' | grep -q "FATAL EXCEPTION"; then
               echo "Android runtime crash detected."
