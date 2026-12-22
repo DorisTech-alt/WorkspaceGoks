@@ -146,8 +146,8 @@ jobs:
             adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null
             crash_log="$(adb logcat -d -t 1500 AndroidRuntime:E '*:S' | grep -m 1 'FATAL EXCEPTION' || true)"
             test -z "$crash_log" || { echo "Android runtime crash detected."; exit 1; }
-            adb shell screencap -p /sdcard/workspacegoks-companion.png
-            adb pull /sdcard/workspacegoks-companion.png ./workspacegoks-android-api${{ matrix.api-level }}.png
+            adb exec-out screencap -p > ./workspacegoks-android-api${{ matrix.api-level }}.png
+            test -s ./workspacegoks-android-api${{ matrix.api-level }}.png
 
       - name: Upload emulator screenshot
         uses: actions/upload-artifact@v4
