@@ -295,21 +295,25 @@ def main():
             page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
             page.screenshot(path=str(ARTIFACTS / "main-chat-desktop.png"), full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
             page.screenshot(path=str(ARTIFACTS / "main-chat-phone.png"), full_page=True)
             menu = page.locator("#mobile-menu-toggle")
             menu.wait_for(state="visible", timeout=10000)
             menu.click()
             page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
             if menu.get_attribute("aria-expanded") != "true":
                 raise AssertionError("Mobile navigation did not announce its expanded state.")
             page.screenshot(path=str(ARTIFACTS / "mobile-navigation-open.png"), full_page=True)
             page.keyboard.press("Escape")
             page.wait_for_function("() => !document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
             if menu.get_attribute("aria-expanded") != "false":
                 raise AssertionError("Escape did not close the mobile navigation accessibly.")
             menu.click()
             page.locator("#new").click()
             page.wait_for_function("() => !document.querySelector('#app-rail')?.classList.contains('mobile-open')")
+            page.wait_for_timeout(260)
             page.set_viewport_size({"width": 1440, "height": 1000})
 
             endpoints = {
@@ -626,6 +630,7 @@ def main():
             page.screenshot(path=str(ARTIFACTS / "visual-studio-tablet.png"), full_page=True)
 
             page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
             page.locator("#govBtn").click()
             page.locator("#gov").wait_for(state="visible", timeout=10000)
             page.screenshot(path=str(ARTIFACTS / "project-safety-phone.png"), full_page=True)
