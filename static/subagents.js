@@ -19,7 +19,17 @@
       if(!response.ok)throw new Error(data.error||"Sub-agent information is unavailable.");
       byId("agents-limit").textContent="Up to "+data.parallel_limit+" parallel calls";
       byId("agents-boundary").textContent=data.execution_boundary+
-        " Configure GOKS_AGENT_<ROLE>_MODEL environment variables to use different Ollama models; otherwise the existing coder model is reused.";
+        " Specialists can research and inspect, while the parent agent handles approved edits and deployments.";
+      const modelSelect=byId("agents-model");
+      if(modelSelect){
+        const modelsResponse=await fetch("/api/models");
+        const modelsData=await modelsResponse.json();
+        const options=[...modelsData.models||[]].map(item=>typeof item==="string"
+          ? {id:item,label:"Local · "+item}
+          : {id:item.id,label:"Online · "+item.label});
+        modelSelect.replaceChildren(new Option("Use each specialist's configured local default",""));
+        options.forEach(item=>modelSelect.add(new Option(item.label,item.id)));
+      }
     } catch(error) {
       statusText(error.message,true);
     }
@@ -78,7 +88,7 @@
       card.append(head,meta,body);root.append(card);
     });
     const note=document.createElement("p");note.className="subagent-footnote";
-    note.textContent=report.message||"A successful test verifies the local Ollama connection and a real model response. It does not grant specialists file or tool access.";
+    note.textContent=report.message||"A successful test verifies model response generation. Tool access remains limited to enabled read-only tools.";
     root.append(note);
     byId("agents-send").hidden=!(lastReport && (lastReport.report.results||[]).some(item=>item.status==="completed"));
   }
@@ -87,13 +97,13 @@
     const roles=[...document.querySelectorAll('#pane-subagents input[type="checkbox"]:checked')].map(x=>x.value);
     if(!roles.length){statusText("Select at least one specialist role to test.",true);return;}
     const button=byId("agents-test-models");
-    button.disabled=true;button.textContent="Testing local models…";
-    statusText("Checking Ollama and sending a small live prompt to each unique specialist model…");
+    button.disabled=true;button.textContent="Testing selected models…";
+    statusText("Checking configured specialist model connections…");
     byId("agents-results").innerHTML="";
     try{
       const response=await fetch("/api/subagents/test",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({roles})
+        body:JSON.stringify({roles,model_ref:byId("agents-model")?.value||""})
       });
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"Live model test failed.");
@@ -119,7 +129,7 @@
     try{
       const response=await fetch("/api/subagents/run",{
         method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({task,roles:roles.join(",")})
+        body:JSON.stringify({task,roles:roles.join(","),model_ref:byId("agents-model")?.value||""})
       });
       const data=await response.json();
       if(!response.ok)throw new Error(data.error||"Specialist run failed.");
