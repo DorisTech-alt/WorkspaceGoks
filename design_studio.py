@@ -752,6 +752,7 @@ def export_source_project(data: dict) -> bytes:
         raise ValueError("HTML and CSS source files must each be smaller than 2 MB.")
     if not re.search(r"<html(?:\s|>)", page, re.I) or not re.search(r"<body(?:\s|>)", page, re.I):
         raise ValueError("HTML must contain a complete html and body document.")
+    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
     page = page.replace('src="/files/design-assets/', 'src="assets/')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
