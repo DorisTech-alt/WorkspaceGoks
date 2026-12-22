@@ -233,11 +233,30 @@
     const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
     return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <' + wrapperTag + ' class="' + wrapperClass + '">\n' + nodes + '\n  </' + wrapperTag + '>\n</body>\n</html>';
   }
+  function formatCSS(source) {
+    let output="", line="", depth=0, quote="", escaped=false, comment=false, parens=0;
+    const flush=()=>{if(line.trim())output+="  ".repeat(Math.max(0,depth))+line.trim()+"\n";line="";};
+    for(let i=0;i<source.length;i++){
+      const ch=source[i],next=source[i+1];
+      if(comment){line+=ch;if(ch==="*"&&next==="/"){line+="/";i++;comment=false;}continue;}
+      if(quote){line+=ch;if(escaped)escaped=false;else if(ch==="\\")escaped=true;else if(ch===quote)quote="";continue;}
+      if(ch==="/"&&next==="*"){line+="/*";i++;comment=true;continue;}
+      if(ch==="'"||ch==='"'){quote=ch;line+=ch;continue;}
+      if(ch==="(")parens++;
+      if(ch===")")parens=Math.max(0,parens-1);
+      if(ch==="{"&&parens===0){line=line.trimEnd()+" {";flush();depth++;continue;}
+      if(ch==="}"&&parens===0){flush();depth=Math.max(0,depth-1);output+="  ".repeat(depth)+"}\n";continue;}
+      if(ch===";"&&parens===0){line+=";";flush();continue;}
+      line+=ch;
+    }
+    flush();
+    return output.trim()+"\n";
+  }
   let sourceEdited = false;
   function updateCode(force = false) {
     if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
-    $("studio-css-code").value = studioCSS + "\n" + embeddedLibraryCSS();
+    $("studio-css-code").value = formatCSS(studioCSS + "\n" + embeddedLibraryCSS());
   }
   function applySource() {
     const html=$("studio-html-code").value, css=$("studio-css-code").value;
