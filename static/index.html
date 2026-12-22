@@ -641,7 +641,7 @@ Has the contract been approved?"></textarea>
       <h3 id="online-api-title">Online AI providers</h3>
       <p class="sub">Connect DeepSeek, Z.ai GLM, OpenRouter, Xingchi or any compatible API. Chat Completions and Responses protocols are supported. API keys are stored in this PC's local app-data folder (not encrypted by Workbench), are not synced to a cloud service and are never returned to the browser. Protect your Windows account and device. Online requests use the provider's own billing and require internet access.</p>
       <div class="list" id="online-provider-list"><div class="item"><div class="ds">Loading providers…</div></div></div>
-      <label class="f"><span>Provider preset</span><select id="online-preset"><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="openrouter">OpenRouter</option><option value="xingchi">Xingchi</option><option value="custom">Custom API</option></select></label>
+      <label class="f"><span>Provider preset</span><select id="online-preset"><option value="gemini">Google AI Studio · Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cerebras">Cerebras</option><option value="nvidia">NVIDIA NIM</option><option value="sambanova">SambaNova</option><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="xingchi">Xingchi</option><option value="custom">Custom API</option></select></label>
       <label class="f"><span>API protocol</span><select id="online-api-mode"><option value="chat_completions">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option></select></label>
       <div class="split">
         <label class="f"><span>Provider ID</span><input id="online-id" value="deepseek" maxlength="40"></label>
@@ -650,7 +650,7 @@ Has the contract been approved?"></textarea>
       <label class="f"><span>API base URL</span><input id="online-base" type="url" value="https://api.deepseek.com" placeholder="https://api.example.com/v1"></label>
       <label class="f"><span>API key</span><input id="online-key" type="password" autocomplete="new-password" placeholder="Paste provider API key (leave blank to keep saved key)"></label>
       <label class="f"><span>Model IDs · one per line</span><textarea id="online-models" style="min-height:76px" spellcheck="false">deepseek-flash</textarea></label>
-      <div class="actions"><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
+      <div class="actions"><button class="mini" id="online-fetch-models" type="button">Fetch available models</button><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
       <p class="sub">Choose an online model in the Chat model selector after saving. Online models receive the same active Workbench tools as local models, including run_subagents. File writes, shell commands, server starts, deployments and external mutations still require the existing approval and permission checks. Specialist sub-agents return reviewable findings; the parent model carries out approved changes.</p>
       <p class="sub"><strong>Xingchi note:</strong> use the Responses protocol and the base URL above. The provider may enforce a client allowlist; a valid API key alone does not guarantee a custom Workbench connection. Workbench will report provider restrictions and will not impersonate another client.</p>
     </section>
@@ -1153,12 +1153,17 @@ $('#mcp-save').onclick = async () => {
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
 
 const ONLINE_PRESETS = {
-  deepseek: {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com',mode:'chat_completions',models:'deepseek-flash'},
-  zai: {id:'zai-glm',name:'Z.ai · GLM',base:'https://api.z.ai/api/paas/v4',mode:'chat_completions',models:'glm-5.4\nglm-5.3-flash'},
-  openrouter: {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',mode:'chat_completions',models:'deepseek/deepseek-chat\nz-ai/glm-4.5'},
+  gemini: {id:'gemini',name:'Google AI Studio · Gemini',base:'https://generativelanguage.googleapis.com/v1beta/openai/',mode:'chat_completions',models:'gemini-3-flash-preview'},
+  groq: {id:'groq',name:'Groq',base:'https://api.groq.com/openai/v1',mode:'chat_completions',models:'openai/gpt-oss-120b'},
+  openrouter: {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',mode:'chat_completions',models:'openrouter/free'},
+  cerebras: {id:'cerebras',name:'Cerebras',base:'https://api.cerebras.ai/v1',mode:'chat_completions',models:'gpt-oss-120b'},
+  nvidia: {id:'nvidia-nim',name:'NVIDIA NIM',base:'https://integrate.api.nvidia.com/v1',mode:'chat_completions',models:'meta/llama-3.3-70b-instruct'},
+  sambanova: {id:'sambanova',name:'SambaNova',base:'https://api.sambanova.ai/v1',mode:'chat_completions',models:'DeepSeek-R1'},
+  deepseek: {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com',mode:'chat_completions',models:'deepseek-chat'},
+  zai: {id:'zai-glm',name:'Z.ai · GLM',base:'https://api.z.ai/api/paas/v4',mode:'chat_completions',models:'glm-5.4'},
   xingchi: {id:'xingchi',name:'Xingchi',base:'https://api.xingchiapi.com/v1',mode:'responses',models:'gpt-6.1-sol'},
   custom: {id:'custom-api',name:'Custom API',base:'https://api.example.com/v1',mode:'chat_completions',models:'your-model-id'}
-};
+}
 function fillOnlinePreset(){
   const p=ONLINE_PRESETS[$('#online-preset').value]||ONLINE_PRESETS.custom;
   $('#online-id').value=p.id;$('#online-name').value=p.name;$('#online-base').value=p.base;
@@ -1195,6 +1200,22 @@ $('#online-save').onclick=async()=>{
     $('#online-key').value='';$('#online-status').textContent='Provider saved. Refreshing model list…';
     await Promise.all([loadOnlineProviders(),loadModels()]);
     $('#online-status').textContent='Saved. Choose its model from the Chat model selector.';
+  }catch(error){$('#online-status').textContent=error.message;}
+  finally{b.disabled=false;}
+};
+
+$('#online-fetch-models').onclick=async()=>{
+  const b=$('#online-fetch-models');b.disabled=true;$('#online-status').textContent='Saving provider and fetching its model catalogue…';
+  try{
+    const id=$('#online-id').value.trim();
+    const save=await post('/api/online/providers',{id,name:$('#online-name').value,base_url:$('#online-base').value,
+      api_key:$('#online-key').value,models:$('#online-models').value,api_mode:$('#online-api-mode').value});
+    const sj=await save.json();if(!save.ok)throw Error(sj.error||'Save provider before fetching models.');
+    $('#online-key').value='';
+    const r=await post('/api/online/providers/models',{id}),j=await r.json();
+    if(!r.ok)throw Error(j.error||'Model discovery failed.');
+    $('#online-models').value=j.models.join('\\n');
+    $('#online-status').textContent='Found '+j.models.length+' model IDs. Save provider to use the refreshed list.';
   }catch(error){$('#online-status').textContent=error.message;}
   finally{b.disabled=false;}
 };
