@@ -132,6 +132,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
           script: |
             set -euo pipefail
             adb install -r ./apk/app-debug.apk
