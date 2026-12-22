@@ -113,7 +113,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       ANDROID_I_WANT_MY_TCG: "yes"
-    timeout-minutes: 35
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -132,18 +132,20 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
           script: |
-            set -euo pipefail
+            set -eu
             adb install -r ./apk/app-debug.apk
             adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1
             sleep 3
             adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null
-            if adb logcat -d -t 1500 AndroidRuntime:E '*:S' | grep -q "FATAL EXCEPTION"; then
-              echo "Android runtime crash detected."
-              exit 1
-            fi
+            crash_log="$(adb logcat -d -t 1500 AndroidRuntime:E '*:S' | grep -m 1 'FATAL EXCEPTION' || true)"
+            test -z "$crash_log" || { echo "Android runtime crash detected."; exit 1; }
             adb shell screencap -p /sdcard/workspacegoks-companion.png
             adb pull /sdcard/workspacegoks-companion.png ./workspacegoks-android-api${{ matrix.api-level }}.png
 
