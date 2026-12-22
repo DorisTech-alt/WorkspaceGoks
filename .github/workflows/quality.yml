@@ -132,22 +132,32 @@ jobs:
           target: ${{ matrix.api-level == 35 && 'google_atd' || 'google_apis' }}
           arch: x86_64
           profile: pixel_2
-          cores: 2
-          ram-size: 2048M
-          heap-size: 512M
+          cores: 4
+          ram-size: 3072M
+          heap-size: 768M
           emulator-boot-timeout: 1200
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
           script: |
             set -eu
+            adb wait-for-device
+            booted=""
+            for attempt in $(seq 1 60); do
+              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              [ "$booted" = "1" ] && break
+              sleep 2
+            done
+            [ "$booted" = "1" ] || { echo "Android emulator did not finish booting."; exit 1; }
             adb install -r ./apk/app-debug.apk
             adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1
-            sleep 3
-            adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null
-            crash_log="$(adb logcat -d -t 1500 AndroidRuntime:E '*:S' | grep -m 1 'FATAL EXCEPTION' || true)"
-            test -z "$crash_log" || { echo "Android runtime crash detected."; exit 1; }
+            sleep 5
+            app_pid="$(adb shell pidof com.gokstech.workspacegoks.companion.debug | tr -d '\r' || true)"
+            [ -n "$app_pid" ] || { echo "WorkspaceGoks companion did not remain running after launch."; adb logcat -d -t 2500 AndroidRuntime:E '*:S'; exit 1; }
+            crash_log="$(adb logcat -d -t 2500 AndroidRuntime:E '*:S' | grep -m 1 'FATAL EXCEPTION' || true)"
+            test -z "$crash_log" || { echo "Android runtime crash detected: $crash_log"; exit 1; }
             adb exec-out screencap -p > ./workspacegoks-android-api${{ matrix.api-level }}.png
             test -s ./workspacegoks-android-api${{ matrix.api-level }}.png
+            file ./workspacegoks-android-api${{ matrix.api-level }}.png
 
       - name: Upload emulator screenshot
         uses: actions/upload-artifact@v4
