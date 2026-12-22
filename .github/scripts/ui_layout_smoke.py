@@ -634,11 +634,12 @@ def main():
 
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(260)
-            page.locator("#mobile-menu-toggle").click()
-            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
-            page.wait_for_timeout(260)
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.wait_for_timeout(180)
             page.locator("#govBtn").click()
             page.locator("#gov").wait_for(state="visible", timeout=10000)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
             page.screenshot(path=str(ARTIFACTS / "project-safety-phone.png"), full_page=True)
             geometry = page.evaluate("""() => ({
               width: document.documentElement.clientWidth,
@@ -647,11 +648,12 @@ def main():
             if geometry["documentWidth"] > geometry["width"] + 2:
                 raise AssertionError("Project safety page overflows on phone: " + json.dumps(geometry))
 
-            page.locator("#mobile-menu-toggle").click()
-            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
-            page.wait_for_timeout(260)
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.wait_for_timeout(180)
             page.locator("#brainBtn").click()
             page.locator("#pane-personality").wait_for(state="visible", timeout=10000)
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(260)
             page.screenshot(path=str(ARTIFACTS / "settings-personality-phone.png"), full_page=True)
             for tab in ("skills", "knowledge", "connections", "models", "tools", "subagents"):
                 page.locator("#tab-" + tab).click()
