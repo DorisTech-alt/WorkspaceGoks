@@ -57,6 +57,24 @@ class SubagentOrchestrationTests(unittest.TestCase):
         self.assertEqual(by_role["planner"], "shared-coder")
         self.assertCountEqual(captured, ["qa-model", "shared-coder"])
 
+
+    def test_run_can_select_a_configured_online_model_for_all_roles(self):
+        import online_models
+        seen=[]
+        def fake_agent(role,task,model,tool_funcs=None,tool_specs=None):
+            seen.append((role,model))
+            return {"role":role,"title":subagents.ROLES[role]["title"],"model":model,
+                    "status":"completed","result":"Review completed."}
+        with patch.object(online_models,"resolve_model",return_value=({}, "free-model")), \
+             patch.object(subagents,"_run_one",side_effect=fake_agent):
+            result=subagents.run_subagents(
+                "Review the app architecture and identify test gaps.",
+                "planner,tester","online::groq::openai/gpt-oss-120b",
+            )
+        self.assertEqual(result["status"],"completed")
+        self.assertEqual({model for _,model in seen},{"online::groq::openai/gpt-oss-120b"})
+        self.assertEqual(result["model_selection"],"online::groq::openai/gpt-oss-120b")
+
     def test_parallelism_is_bounded_for_low_memory_workstations(self):
         lock = threading.Lock()
         active = 0
