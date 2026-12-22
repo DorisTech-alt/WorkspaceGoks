@@ -617,9 +617,11 @@ def main():
 
 
             page.set_viewport_size({"width": 375, "height": 844})
+            page.wait_for_timeout(180)
             check_studio_geometry(page, "Visual studio phone")
             page.screenshot(path=str(ARTIFACTS / "visual-studio-phone.png"), full_page=True)
             page.set_viewport_size({"width": 768, "height": 900})
+            page.wait_for_timeout(180)
             check_studio_geometry(page, "Visual studio tablet")
             page.screenshot(path=str(ARTIFACTS / "visual-studio-tablet.png"), full_page=True)
 
