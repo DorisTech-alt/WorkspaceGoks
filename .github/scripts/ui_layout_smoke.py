@@ -650,7 +650,7 @@ def main():
                     raise AssertionError("Settings " + tab + " page overflows on phone: " + json.dumps(geometry))
                 if geometry["visiblePanes"] != 1:
                     raise AssertionError("Settings tab " + tab + " did not isolate a single visible pane: " + json.dumps(geometry))
-                page.screenshot(path=str(ARTIFACTS / ("settings-" + tab + "-phone.png"), full_page=True)
+                page.screenshot(path=str(ARTIFACTS / ("settings-" + tab + "-phone.png")), full_page=True)
                 if tab == "models":
                     details = page.locator("#resource-manager-details")
                     details.locator("summary").click()
