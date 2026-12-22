@@ -300,6 +300,7 @@
     stage.dataset.scale = String(scale);
   }
   function renderCanvas() {
+    sourceEdited = false;
     recordDocumentChange();
     const frame = $("studio-frame");
     const markup = makeDocumentHTML(true);
