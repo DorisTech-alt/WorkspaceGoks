@@ -851,7 +851,7 @@ def validation_guarded_reply(content: str, projects=None) -> str:
 
 async def ollama_stream(model: str, messages: list, tools):
     if model.startswith("online::"):
-        async for chunk in online_models.stream_chat(model, messages):
+        async for chunk in online_models.stream_chat(model, messages, tools):
             yield chunk
         return
     payload = {"model": model, "messages": messages, "stream": True, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m",
@@ -881,10 +881,10 @@ async def run_chat(sid: str, text: str, model: str, images: list):
             text += f"\n\n[Attached image {i + 1}, described by the vision model: {desc}]"
         history.append({"role": "user", "content": text})
 
-        use_tools = not model.startswith("online::")
+        use_tools = True
         validation_projects = {str(WORKSPACE.resolve())}
         if model.startswith("online::"):
-            yield ev("notice", text="Online mode is active. This request is sent to your selected provider; local file, shell and MCP tools are disabled for this reply.")
+            yield ev("notice", text="Online mode is active. The selected provider receives the same active Workbench tools as local models, including specialist sub-agents. File writes, shell commands, deployments and other protected actions still follow Workbench approval and permission checks.")
         for _ in range(MAX_ROUNDS):
             content, calls = "", []
             try:
@@ -894,7 +894,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                         content += msg["content"]
                     calls += msg.get("tool_calls") or []
             except RuntimeError as e:
-                if use_tools and "tool" in str(e).lower():
+                if use_tools and not model.startswith("online::") and "tool" in str(e).lower():
                     use_tools = False
                     yield ev("notice", text=f"{model} does not support tools, so it will answer without them.")
                     continue
@@ -917,6 +917,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
 
             batch_validation_ids = set()
             for call in calls:
+                call.setdefault("id", "call_" + uuid.uuid4().hex)
                 fn = call.get("function", {})
                 name, args = fn.get("name", ""), fn.get("arguments") or {}
                 if isinstance(args, str):
@@ -982,7 +983,8 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                     m = re.search(r"Saved (images/[\w.\-]+)", result)
                     if m:
                         yield ev("image", url="/files/" + m.group(1))
-                history.append({"role": "tool", "tool_name": name, "content": clip(result, 9000 if name == "run_subagents" else 4000)})
+                history.append({"role": "tool", "tool_name": name, "tool_call_id": call.get("id"),
+                                "content": clip(result, 9000 if name == "run_subagents" else 4000)})
             for validation_id in sorted(batch_validation_ids):
                 yield ev("status", text="Running automatic project checks…")
                 try:
