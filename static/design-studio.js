@@ -242,7 +242,12 @@
   function applySource() {
     const html=$("studio-html-code").value, css=$("studio-css-code").value;
     if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html)) { note("The HTML source must contain a complete document with html and body elements.",true); return; }
-    $("studio-frame").srcdoc=html.replace(/<head([^>]*)>/i,match=>match+"<style>"+css.replace(/<\/style/gi,"<\\/style")+"</style>");
+    const parsed=new DOMParser().parseFromString(html,"text/html");
+    parsed.querySelectorAll("script,iframe,object,embed,base").forEach(node=>node.remove());
+    parsed.querySelectorAll("*").forEach(node=>[...node.attributes].forEach(attr=>{if(/^on/i.test(attr.name)||/^(?:javascript|vbscript):/i.test(attr.value.trim()))node.removeAttribute(attr.name);}));
+    parsed.querySelectorAll("meta[http-equiv]").forEach(node=>{if((node.getAttribute("http-equiv")||"").toLowerCase()==="refresh")node.remove();});
+    const style=parsed.createElement("style");style.textContent=css;parsed.head.append(style);
+    $("studio-frame").srcdoc="<!doctype html>\\n"+parsed.documentElement.outerHTML;
     sourceEdited=true; note("Edited source applied to the preview. Download the files to keep these source changes.");
   }
   function downloadSourceFile(name, content, type) {
