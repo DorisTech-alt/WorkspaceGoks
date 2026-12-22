@@ -713,7 +713,6 @@ def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
     page, css = render_document(doc)
     local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
-    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
     page = page.replace('src="/files/design-assets/', 'src="assets/')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
