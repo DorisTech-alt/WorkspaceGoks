@@ -105,3 +105,51 @@ jobs:
           path: android-companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  android-emulator-smoke:
+    name: Install and launch on Android ${{ matrix.api-level }}
+    needs: android-debug-apk
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 35]
+    steps:
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: WorkspaceGoks-Companion-debug
+          path: ./apk
+
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
+          script: |
+            set -euo pipefail
+            adb install -r ./apk/app-debug.apk
+            adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1
+            sleep 3
+            adb shell pidof com.gokstech.workspacegoks.companion.debug >/dev/null
+            if adb logcat -d -t 1500 AndroidRuntime:E '*:S' | grep -q "FATAL EXCEPTION"; then
+              echo "Android runtime crash detected."
+              exit 1
+            fi
+            adb shell screencap -p /sdcard/workspacegoks-companion.png
+            adb pull /sdcard/workspacegoks-companion.png ./workspacegoks-android-api${{ matrix.api-level }}.png
+
+      - name: Upload emulator screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorkspaceGoks-Android-API-${{ matrix.api-level }}-smoke
+          path: ./workspacegoks-android-api${{ matrix.api-level }}.png
+          if-no-files-found: error
+          retention-days: 14
