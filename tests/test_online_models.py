@@ -22,8 +22,18 @@ class OnlineProviderTests(unittest.TestCase):
             "deepseek-flash\ndeepseek-v4-pro",
         )
         self.assertTrue(saved["has_api_key"])
+        self.assertEqual(saved["api_mode"], "chat_completions")
         self.assertNotIn("api_key", saved)
         self.assertNotIn("test-secret-key", str(online_models.list_providers()))
+
+    def test_xingchi_uses_responses_protocol(self):
+        saved = online_models.save_provider(
+            "xingchi", "Xingchi", "https://api.xingchiapi.com/v1",
+            "test-secret-key", "gpt-6.1-sol", api_mode="responses",
+        )
+        self.assertEqual(saved["base_url"], "https://api.xingchiapi.com/v1")
+        self.assertEqual(saved["api_mode"], "responses")
+        self.assertEqual(online_models.resolve_model("online::xingchi::gpt-6.1-sol")[0]["api_mode"], "responses")
 
     def test_model_reference_resolves_only_configured_models(self):
         online_models.save_provider("zai-glm", "Z.ai GLM", "https://api.z.ai/api/paas/v4",
@@ -34,9 +44,12 @@ class OnlineProviderTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             online_models.resolve_model("online::zai-glm::not-configured")
 
-    def test_rejects_insecure_remote_urls(self):
+    def test_rejects_insecure_remote_urls_and_full_endpoint_urls(self):
         with self.assertRaises(ValueError):
             online_models.save_provider("bad-api", "Bad API", "http://example.com/v1",
+                                        "test-secret-key", "model")
+        with self.assertRaises(ValueError):
+            online_models.save_provider("bad-api", "Bad API", "https://example.com/v1/responses",
                                         "test-secret-key", "model")
 
     def test_allows_loopback_openai_compatible_endpoint(self):
@@ -44,11 +57,88 @@ class OnlineProviderTests(unittest.TestCase):
                                              "local-test-key", "local-model")
         self.assertEqual(saved["base_url"], "http://127.0.0.1:1234/v1")
 
+    def test_rejects_unknown_protocol(self):
+        with self.assertRaisesRegex(ValueError, "Chat Completions or Responses"):
+            online_models.save_provider("bad-api", "Bad API", "https://example.com/v1",
+                                        "test-secret-key", "model", api_mode="private-protocol")
+
     def test_delete_removes_provider(self):
         online_models.save_provider("deepseek", "DeepSeek", "https://api.deepseek.com",
                                     "test-secret-key", "deepseek-flash")
         self.assertEqual(online_models.delete_provider("deepseek"), {"ok": True})
         self.assertEqual(online_models.list_providers(), [])
+
+    def test_chat_completion_tool_calls_are_normalised(self):
+        result = online_models._chat_response_message({
+            "choices": [{
+                "message": {
+                    "content": "",
+                    "tool_calls": [{
+                        "id": "call_123",
+                        "type": "function",
+                        "function": {"name": "run_subagents", "arguments": '{"task":"Review this design safely."}'},
+                    }],
+                },
+            }],
+        })
+        self.assertEqual(result["tool_calls"][0]["id"], "call_123")
+        self.assertEqual(result["tool_calls"][0]["function"]["name"], "run_subagents")
+        self.assertEqual(result["tool_calls"][0]["function"]["arguments"]["task"], "Review this design safely.")
+
+    def test_responses_function_call_is_normalised_for_workbench_tool_loop(self):
+        result = online_models._responses_response_message({
+            "output": [{
+                "type": "function_call",
+                "call_id": "call_response_1",
+                "name": "run_subagents",
+                "arguments": '{"task":"Review API risks with the specialist team."}',
+            }],
+        })
+        self.assertEqual(result["tool_calls"][0]["id"], "call_response_1")
+        self.assertEqual(result["tool_calls"][0]["function"]["name"], "run_subagents")
+
+    def test_responses_history_preserves_function_call_and_tool_output_pair(self):
+        messages = [
+            {"role": "system", "content": "Follow the approval policy."},
+            {"role": "user", "content": "Review the application."},
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "id": "call_456", "type": "function",
+                "function": {"name": "run_subagents", "arguments": {"task": "Review the application."}},
+            }]},
+            {"role": "tool", "tool_name": "run_subagents", "tool_call_id": "call_456", "content": "Specialist findings."},
+        ]
+        instructions, items = online_models._responses_input(messages)
+        self.assertEqual(instructions, "Follow the approval policy.")
+        self.assertEqual(items[-2]["type"], "function_call")
+        self.assertEqual(items[-2]["call_id"], "call_456")
+        self.assertEqual(items[-1]["type"], "function_call_output")
+        self.assertEqual(items[-1]["call_id"], "call_456")
+
+    def test_chat_history_links_tool_result_to_function_call(self):
+        messages = [
+            {"role": "user", "content": "Run the specialist team."},
+            {"role": "assistant", "content": "", "tool_calls": [{
+                "id": "call_chat_1", "type": "function",
+                "function": {"name": "run_subagents", "arguments": {"task": "Review this."}},
+            }]},
+            {"role": "tool", "tool_name": "run_subagents", "tool_call_id": "call_chat_1", "content": "Findings."},
+        ]
+        result = online_models._normalise_chat_messages(messages)
+        self.assertEqual(result[-1]["role"], "tool")
+        self.assertEqual(result[-1]["tool_call_id"], "call_chat_1")
+
+    def test_responses_tool_schema_uses_native_function_format(self):
+        tools = online_models._responses_tools([{
+            "type": "function",
+            "function": {
+                "name": "run_subagents",
+                "description": "Delegate a review.",
+                "parameters": {"type": "object", "properties": {"task": {"type": "string"}}},
+            },
+        }])
+        self.assertEqual(tools[0]["name"], "run_subagents")
+        self.assertNotIn("function", tools[0])
+        self.assertFalse(tools[0]["strict"])
 
 
 if __name__ == "__main__":
