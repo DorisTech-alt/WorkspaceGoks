@@ -312,7 +312,8 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 <body>
 <a class="skip" href="#input">Skip to the message box</a>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>
-<aside class="rail">
+<button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰ <span>Menu</span></button>
+<aside class="rail" id="app-rail">
   <h1>Workbench</h1>
   <div><button class="new" id="new" type="button">New chat</button></div>
   <div><button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button></div>
@@ -513,9 +514,9 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <div class="studio-code">
     <details>
       <summary>Generated code — HTML and CSS ready for VS Code</summary>
-      <div class="studio-code-grid">
-        <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" readonly spellcheck="false"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
-        <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" readonly spellcheck="false"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+      <p class="studio-muted-link">Edit the generated source, then apply it to the preview. Download the edited HTML and CSS files to continue in VS Code or another editor.</p><div class="studio-code-actions"><button id="studio-apply-source" class="mini" type="button">Apply source to preview</button><button id="studio-download-html" class="mini" type="button">Download HTML</button><button id="studio-download-css" class="mini" type="button">Download CSS</button><button id="studio-reset-source" class="mini" type="button">Reset generated source</button></div><div class="studio-code-grid">
+        <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" spellcheck="false" aria-label="Editable HTML source"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
+        <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" spellcheck="false" aria-label="Editable CSS source"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
       </div>
     </details>
   </div>
@@ -1627,6 +1628,9 @@ $('#project-validate').onclick=async()=>{const path=$('#project-path').value.tri
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller && !dlg.open) controller.abort(); });
 
 loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
+</script>
+<script>
+(()=>{const b=document.getElementById("mobile-menu-toggle"),r=document.getElementById("app-rail");if(!b||!r)return;const close=()=>{r.classList.remove("mobile-open");b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Open navigation");};b.addEventListener("click",()=>{const open=r.classList.toggle("mobile-open");b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",open?"Close navigation":"Open navigation");});r.addEventListener("click",e=>{if(e.target.closest("button")&&e.target.id!=="mobile-menu-toggle")close();});document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();
 </script>
 <script src="/static/subagents.js"></script>
 <script src="/static/design-studio.js"></script>
