@@ -1136,7 +1136,7 @@ async def online_provider_save(request: Request):
     body = await request.json()
     try:
         saved = online_models.save_provider(body.get("id"), body.get("name"), body.get("base_url"),
-                                            body.get("api_key"), body.get("models"))
+                                            body.get("api_key"), body.get("models"), body.get("api_mode", "chat_completions"))
         return {"provider": saved}
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
@@ -1305,7 +1305,7 @@ def subagents_roles():
 async def subagents_test(request: Request):
     body = await request.json()
     try:
-        result = await asyncio.to_thread(subagents.test_subagent_models, body.get("roles"))
+        result = await asyncio.to_thread(subagents.test_subagent_models, body.get("roles"), body.get("model_ref", ""))
         for item in result.get("results", []):
             if item.get("error"):
                 item["error"] = redact_secrets(item["error"])
