@@ -53,6 +53,7 @@
       head.append(title,state);
       const meta=document.createElement("small");meta.className="subagent-meta";
       meta.textContent=(item.model||"model unknown")+
+        (item.tools_used?.length?" · tools: "+item.tools_used.join(", "):"")+
         (item.elapsed_seconds!=null?" · "+Number(item.elapsed_seconds).toFixed(1)+"s":"");
       const body=document.createElement("pre");body.className="subagent-output";
       body.textContent=item.result||item.error||"No response was returned.";
