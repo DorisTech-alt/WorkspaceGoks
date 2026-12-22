@@ -170,9 +170,9 @@ def downloaded_gguf_files():
     """List downloaded source GGUFs without exposing arbitrary filesystem paths."""
     rows = []
     STORE.mkdir(parents=True, exist_ok=True)
-    for path in STORE.glob("*.gguf"):
+    for path in STORE.iterdir():
         try:
-            if path.is_file() and not path.is_symlink():
+            if path.suffix.lower() == ".gguf" and path.is_file() and not path.is_symlink():
                 stat = path.stat()
                 rows.append({"name": path.name, "size": stat.st_size, "modified": stat.st_mtime})
         except OSError:
