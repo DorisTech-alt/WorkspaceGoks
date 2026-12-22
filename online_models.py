@@ -442,6 +442,9 @@ def fetch_provider_models(provider_id):
     models = []
     for row in rows:
         if isinstance(row, dict):
+            capabilities = row.get("capabilities") or {}
+            if isinstance(capabilities, dict) and capabilities.get("completion_chat") is False:
+                continue
             model_id = str(row.get("id") or row.get("name") or "").strip()
             if model_id and model_id not in models:
                 models.append(model_id)
