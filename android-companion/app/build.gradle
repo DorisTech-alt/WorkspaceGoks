@@ -2,6 +2,14 @@ plugins {
     id "com.android.application"
 }
 
+def releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+def releaseStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+def releaseKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+def releaseKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+def releaseSigningConfigured = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword].every { it != null && !it.trim().isEmpty() }
+def companionVersionCode = (System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger()
+def companionVersionName = System.getenv("ANDROID_VERSION_NAME") ?: "1.1.0"
+
 android {
     namespace "com.gokstech.workspacegoks.companion"
     compileSdk 35
@@ -10,13 +18,24 @@ android {
         applicationId "com.gokstech.workspacegoks.companion"
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName "1.1.0"
+        versionCode companionVersionCode
+        versionName companionVersionName
     }
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+
+    signingConfigs {
+        release {
+            if (releaseSigningConfigured) {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -26,6 +45,11 @@ android {
         }
         release {
             minifyEnabled false
+            if (releaseSigningConfigured) {
+                signingConfig signingConfigs.release
+            } else {
+                throw new GradleException("Release signing is not configured. Set ANDROID_KEYSTORE_PATH, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.")
+            }
         }
     }
 }
