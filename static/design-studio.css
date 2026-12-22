@@ -221,7 +221,7 @@
  .studio-layout{min-height:0}
  .studio-side{max-height:none}
  .studio-workspace{min-height:430px}
- .studio-toolbar{position:sticky;top:0;z-index:5}
+ .studio-toolbar{position:relative;top:auto;z-index:auto}
  .studio-code textarea{font-size:13px;min-height:220px}
 }
 @media(prefers-reduced-motion:reduce){.rail{transition:none}}
