@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import online_models
 
@@ -75,7 +75,7 @@ class OnlineProviderTests(unittest.TestCase):
         class Response:
             def raise_for_status(self): pass
             def json(self): return {"data":[{"id":"openai/gpt-oss-120b"},{"id":"qwen/qwen3.8-27b"}]}
-        client=__import__("unittest").mock.MagicMock()
+        client=MagicMock()
         client.__enter__.return_value.get.return_value=Response()
         with patch.object(online_models.httpx,"Client",return_value=client):
             models=online_models.fetch_provider_models("groq")
