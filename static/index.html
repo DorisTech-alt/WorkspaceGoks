@@ -1214,7 +1214,7 @@ $('#online-fetch-models').onclick=async()=>{
     $('#online-key').value='';
     const r=await post('/api/online/providers/models',{id}),j=await r.json();
     if(!r.ok)throw Error(j.error||'Model discovery failed.');
-    $('#online-models').value=j.models.join('\\n');
+    $('#online-models').value=j.models.join('\n');
     $('#online-status').textContent='Found '+j.models.length+' model IDs. Save provider to use the refreshed list.';
   }catch(error){$('#online-status').textContent=error.message;}
   finally{b.disabled=false;}
