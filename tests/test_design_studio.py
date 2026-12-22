@@ -145,6 +145,25 @@ class DesignStudioStorageTests(unittest.TestCase):
         self.assertIn("hotlinked as required by the Unsplash API", credits)
 
 
+    def test_edited_source_export_packages_local_assets_and_handles_no_assets(self):
+        asset_dir = self.workspace / "design-assets"
+        asset_dir.mkdir()
+        (asset_dir / "hero.png").write_bytes(PIXEL_PNG)
+        html = '<!doctype html><html><head></head><body><img src="/files/design-assets/hero.png"></body></html>'
+        archive = design_studio.export_source_project({"title": "Edited shop", "html": html, "css": "body { color: #222; }"})
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            self.assertIn("index.html", zipped.namelist())
+            self.assertIn("styles.css", zipped.namelist())
+            self.assertIn("assets/hero.png", zipped.namelist())
+            self.assertIn('src="assets/hero.png"', zipped.read("index.html").decode())
+            self.assertEqual(zipped.read("assets/hero.png"), PIXEL_PNG)
+        empty_archive = design_studio.export_source_project({
+            "title": "No assets", "html": "<html><body>Text only</body></html>", "css": ""
+        })
+        with zipfile.ZipFile(io.BytesIO(empty_archive)) as zipped:
+            self.assertNotIn("assets/", zipped.namelist())
+
+
 class DesignStudioProviderTests(unittest.TestCase):
     def test_openverse_search_requests_commercial_licences_and_filters_results(self):
         class Response:
@@ -408,23 +427,6 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertEqual(safe["nodes"], [])
 
 
-    def test_edited_source_export_packages_local_assets_and_handles_no_assets(self):
-        asset_dir = self.workspace / "design-assets"
-        asset_dir.mkdir()
-        (asset_dir / "hero.png").write_bytes(PIXEL_PNG)
-        html = '<!doctype html><html><head></head><body><img src="/files/design-assets/hero.png"></body></html>'
-        archive = design_studio.export_source_project({"title": "Edited shop", "html": html, "css": "body { color: #222; }"})
-        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
-            self.assertIn("index.html", zipped.namelist())
-            self.assertIn("styles.css", zipped.namelist())
-            self.assertIn("assets/hero.png", zipped.namelist())
-            self.assertIn('src="assets/hero.png"', zipped.read("index.html").decode())
-            self.assertEqual(zipped.read("assets/hero.png"), PIXEL_PNG)
-        empty_archive = design_studio.export_source_project({
-            "title": "No assets", "html": "<html><body>Text only</body></html>", "css": ""
-        })
-        with zipfile.ZipFile(io.BytesIO(empty_archive)) as zipped:
-            self.assertNotIn("assets/", zipped.namelist())
 
 
 if __name__ == "__main__":
