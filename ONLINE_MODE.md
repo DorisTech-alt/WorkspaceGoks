@@ -28,7 +28,7 @@ Xingchi is configured for the Responses API because recent upstream reports say 
 
 For other gateways, choose the protocol they document. Custom providers can use either Chat Completions or Responses. Save a provider, then use **Fetch available models** to retrieve IDs from its OpenAI-compatible GET /models catalogue; providers that do not expose that endpoint require manual model IDs. The preset model value is only a starting suggestion.
 
-Free access is provider/account/model dependent and quota limited. Google AI Studio, Groq and OpenRouter advertise free tiers; OpenRouter's :free model IDs have rate limits and the free catalogue changes. Cerebras and NVIDIA access may be trial/prototyping or account-tier limited; SambaNova availability and limits are account-specific. A provider preset does not guarantee free usage or function-calling support. Check each provider's current dashboard before relying on it.
+Free access is provider/account/model dependent and quota limited. Google AI Studio, Groq and OpenRouter advertise free tiers; OpenRouter's :free model IDs have rate limits and the free catalogue changes. Cerebras and NVIDIA access may be trial/prototyping or account-tier limited; SambaNova availability and limits are account-specific. A provider preset does not guarantee free usage or function-calling support. Google evaluates free-tier eligibility per account/project, so some projects may be ineligible. Mistral's current Free mode includes no API inference usage, so it is not listed as a free API preset (a paid Mistral API key can still be added as a custom provider). Check each provider's current dashboard before relying on it.
 
 ## Online tool execution
 
