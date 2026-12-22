@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - qa/ui-layout-quality
+      - qa/*
   pull_request:
     branches:
       - main
