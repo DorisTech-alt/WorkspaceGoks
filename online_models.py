@@ -377,3 +377,44 @@ async def test_provider(provider_id):
         "ok": True, "provider": item.get("name", provider_id),
         "model": model, "api_mode": item["api_mode"], "message": str(answer)[:300],
     }
+
+
+def sync_chat(model_ref, messages, tools=None):
+    """Synchronous one-turn adapter used by specialist workers for either provider protocol."""
+    provider, model = resolve_model(model_ref)
+    tools = tools or []
+    if provider["api_mode"] == "responses":
+        instructions, input_items = _responses_input(messages)
+        payload = {"model": model, "input": input_items}
+        if instructions:
+            payload["instructions"] = instructions
+        api_tools = _responses_tools(tools)
+        if api_tools:
+            payload["tools"] = api_tools
+            payload["tool_choice"] = "auto"
+        endpoint = "/responses"
+        convert = _responses_response_message
+    else:
+        payload = {"model": model, "messages": _normalise_chat_messages(messages), "stream": False}
+        if tools:
+            payload["tools"] = tools
+            payload["tool_choice"] = "auto"
+            payload["parallel_tool_calls"] = True
+        endpoint = "/chat/completions"
+        convert = _chat_response_message
+    url = provider["base_url"].rstrip("/") + endpoint
+    headers = {"Authorization": "Bearer " + provider["api_key"], "Content-Type": "application/json"}
+    try:
+        with httpx.Client(timeout=httpx.Timeout(connect=20, read=240, write=60, pool=30)) as client:
+            response = client.post(url, headers=headers, json=payload)
+    except httpx.HTTPError:
+        raise
+    if response.status_code != 200:
+        detail = response.text[:1600]
+        if response.status_code == 403 and "client_not_allowed" in detail:
+            raise RuntimeError("Provider client allowlist rejected Workbench. Ask the provider to allow this application. " + detail)
+        raise RuntimeError(f"Online provider returned HTTP {response.status_code}: {detail}")
+    try:
+        return convert(response.json())
+    except ValueError as exc:
+        raise RuntimeError("The online provider returned invalid JSON.") from exc
