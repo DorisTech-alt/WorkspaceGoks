@@ -735,3 +735,36 @@ def export_document(data: dict) -> bytes:
                 archive.write(local, "assets/" + name)
         archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html and styles.css in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md.\n")
     return buf.getvalue()
+
+
+def export_source_project(data: dict) -> bytes:
+    """Package user-edited HTML/CSS as an ordinary, editable frontend project."""
+    if not isinstance(data, dict):
+        raise ValueError("Source export must be an object.")
+    title = str(data.get("title") or "WorkspaceGoks project").strip()[:120]
+    page = data.get("html")
+    css = data.get("css")
+    if not isinstance(page, str) or not isinstance(css, str):
+        raise ValueError("Both HTML and CSS source are required.")
+    if len(page.encode("utf-8")) > 2_000_000 or len(css.encode("utf-8")) > 2_000_000:
+        raise ValueError("HTML and CSS source files must each be smaller than 2 MB.")
+    if not re.search(r"<html(?:\s|>)", page, re.I) or not re.search(r"<body(?:\s|>)", page, re.I):
+        raise ValueError("HTML must contain a complete html and body document.")
+    page = page.replace('src="/files/design-assets/', 'src="assets/')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("index.html", page)
+        archive.writestr("styles.css", css)
+        archive.writestr("README.md", (
+            f"# {title}\n\n"
+            "This is an editable HTML/CSS project exported from WorkspaceGoks.\n\n"
+            "Open index.html in a browser or open this folder in VS Code or another editor. "
+            "The stylesheet is styles.css; local media is stored in assets/.\n"
+        ))
+        for name in sorted(set(re.findall(r'src=["\\\']/files/design-assets/([^"\\\']+)', page))):
+            if Path(name).name != name:
+                continue
+            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+            if local.is_file():
+                archive.write(local, "assets/" + name)
+    return buf.getvalue()
