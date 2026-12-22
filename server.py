@@ -423,7 +423,7 @@ def _cleanup() -> None:
 
 def vision(b64: str, question: str) -> str:
     payload = {"model": VISION_MODEL, "stream": False,
-               "keep_alive": "5m" if SETTINGS["keep_vision"] else 0,   # 0 = unload right after use
+               "keep_alive": "5m" if SETTINGS["keep_vision"] and not SETTINGS.get("memory_saver") else 0,   # unload immediately in RAM-saver mode
                "options": {"num_ctx": 2048},
                "messages": [{"role": "user", "content": question, "images": [b64]}]}
     r = httpx.post(f"{OLLAMA}/api/chat", json=payload, timeout=600)
