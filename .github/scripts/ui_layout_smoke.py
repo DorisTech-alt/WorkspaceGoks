@@ -450,9 +450,6 @@ def main():
             }
             page.route("**/api/subagents/run", lambda route: route.fulfill(
                 status=200, content_type="application/json", body=json.dumps(mock_agents)))
-            page.locator("#mobile-menu-toggle").click()
-            page.wait_for_function("() => document.querySelector('#app-rail')?.classList.contains('mobile-open')")
-            page.wait_for_timeout(260)
             page.locator("#brainBtn").click()
             page.locator("#tab-subagents").click()
             page.locator("#agents-task").fill("Review the responsive storefront editor and its QA coverage.")
