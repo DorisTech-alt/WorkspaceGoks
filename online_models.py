@@ -418,3 +418,33 @@ def sync_chat(model_ref, messages, tools=None):
         return convert(response.json())
     except ValueError as exc:
         raise RuntimeError("The online provider returned invalid JSON.") from exc
+
+
+def fetch_provider_models(provider_id):
+    """Discover model IDs through a provider's OpenAI-compatible GET /models endpoint."""
+    item = _read().get(str(provider_id or ""))
+    if not item:
+        raise ValueError("Save the provider before discovering its models.")
+    url = item["base_url"].rstrip("/") + "/models"
+    headers = {"Authorization": "Bearer " + item["api_key"], "Content-Type": "application/json"}
+    try:
+        with httpx.Client(timeout=httpx.Timeout(connect=15, read=45, write=20, pool=20)) as client:
+            response = client.get(url, headers=headers)
+        response.raise_for_status()
+        payload = response.json()
+    except httpx.HTTPStatusError as exc:
+        raise RuntimeError(f"Provider model discovery returned HTTP {exc.response.status_code}: {exc.response.text[:800]}") from exc
+    except (httpx.HTTPError, ValueError) as exc:
+        raise RuntimeError(f"Could not retrieve the provider model catalogue: {exc}") from exc
+    rows = payload.get("data", payload.get("models", [])) if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        raise RuntimeError("Provider model catalogue did not contain a model list.")
+    models = []
+    for row in rows:
+        if isinstance(row, dict):
+            model_id = str(row.get("id") or row.get("name") or "").strip()
+            if model_id and model_id not in models:
+                models.append(model_id)
+    if not models:
+        raise RuntimeError("The provider returned no discoverable model IDs. Enter model IDs manually.")
+    return models[:500]
