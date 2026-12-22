@@ -24,6 +24,7 @@ import brain
 import design_lib
 import governance
 import model_manager
+import online_models
 import model_catalog
 import validation_engine
 import change_protection
@@ -849,6 +850,10 @@ def validation_guarded_reply(content: str, projects=None) -> str:
 
 
 async def ollama_stream(model: str, messages: list, tools):
+    if model.startswith("online::"):
+        async for chunk in online_models.stream_chat(model, messages):
+            yield chunk
+        return
     payload = {"model": model, "messages": messages, "stream": True, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m",
                "options": {"num_ctx": NUM_CTX}}
     if tools:
@@ -876,8 +881,10 @@ async def run_chat(sid: str, text: str, model: str, images: list):
             text += f"\n\n[Attached image {i + 1}, described by the vision model: {desc}]"
         history.append({"role": "user", "content": text})
 
-        use_tools = True
+        use_tools = not model.startswith("online::")
         validation_projects = {str(WORKSPACE.resolve())}
+        if model.startswith("online::"):
+            yield ev("notice", text="Online mode is active. This request is sent to your selected provider; local file, shell and MCP tools are disabled for this reply.")
         for _ in range(MAX_ROUNDS):
             content, calls = "", []
             try:
@@ -1102,13 +1109,51 @@ async def resource_delete_download(request: Request):
 
 @app.get("/api/models")
 async def models():
+    names = []
+    error = None
     try:
         async with httpx.AsyncClient(timeout=3) as c:
             r = await c.get(f"{OLLAMA}/api/tags")
+            r.raise_for_status()
         names = [m["name"] for m in r.json().get("models", []) if VISION_MODEL not in m["name"]]
-        return {"models": names}
     except Exception:
-        return {"models": [], "error": f"Can't reach Ollama at {OLLAMA}"}
+        error = f"Can't reach Ollama at {OLLAMA}"
+    return {"models": names + online_models.model_options(), "error": error}
+
+
+@app.get("/api/online/providers")
+def online_providers():
+    return {"providers": online_models.list_providers()}
+
+
+@app.post("/api/online/providers")
+async def online_provider_save(request: Request):
+    body = await request.json()
+    try:
+        saved = online_models.save_provider(body.get("id"), body.get("name"), body.get("base_url"),
+                                            body.get("api_key"), body.get("models"))
+        return {"provider": saved}
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@app.delete("/api/online/providers/{provider_id}")
+def online_provider_delete(provider_id: str):
+    try:
+        return online_models.delete_provider(provider_id)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+
+
+@app.post("/api/online/providers/test")
+async def online_provider_test(request: Request):
+    body = await request.json()
+    try:
+        return await online_models.test_provider(body.get("id"))
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except (httpx.HTTPError, RuntimeError) as exc:
+        return JSONResponse({"error": redact_secrets(str(exc))[:900]}, status_code=502)
 
 
 @app.get("/api/remote/status")
