@@ -242,7 +242,7 @@
   function applySource() {
     const html=$("studio-html-code").value, css=$("studio-css-code").value;
     if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html)) { note("The HTML source must contain a complete document with html and body elements.",true); return; }
-    $("studio-frame").srcdoc=html.replace(/<head([^>]*)>/i,match=>match+"<style>"+css.replace(/<\\/style/gi,"<\\\\/style")+"</style>");
+    $("studio-frame").srcdoc=html.replace(/<head([^>]*)>/i,match=>match+"<style>"+css.replace(/<\/style/gi,"<\\/style")+"</style>");
     sourceEdited=true; note("Edited source applied to the preview. Download the files to keep these source changes.");
   }
   function downloadSourceFile(name, content, type) {
