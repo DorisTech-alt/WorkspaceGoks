@@ -1150,6 +1150,16 @@ def online_provider_delete(provider_id: str):
         return JSONResponse({"error": str(exc)}, status_code=404)
 
 
+@app.post("/api/online/providers/models")
+async def online_provider_models(request: Request):
+    body = await request.json()
+    try:
+        models = await asyncio.to_thread(online_models.fetch_provider_models, body.get("id", ""))
+        return {"models": models}
+    except (ValueError, RuntimeError) as exc:
+        return JSONResponse({"error": redact_secrets(str(exc))[:500]}, status_code=400)
+
+
 @app.post("/api/online/providers/test")
 async def online_provider_test(request: Request):
     body = await request.json()
