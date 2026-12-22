@@ -45,8 +45,9 @@ class ModelStorageSafetyTests(unittest.TestCase):
         self.assertEqual(result["freed_bytes"], len(b"delete-orphan"))
 
     def test_downloaded_model_removal_is_confined_to_model_store(self):
-        model = self.store / "demo.Q4_K_M.gguf"
+        model = self.store / "demo.Q4_K_M.GGUF"
         model.write_bytes(b"model-data")
+        self.assertEqual(model_manager.downloaded_gguf_files()[0]["name"], model.name)
         result = model_manager.remove_downloaded_gguf(model.name)
         self.assertEqual(result["removed"], model.name)
         self.assertFalse(model.exists())
