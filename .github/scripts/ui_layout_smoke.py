@@ -676,10 +676,14 @@ def main():
                         raise AssertionError("Resource manager did not expand from its summary row.")
                     page.screenshot(path=str(ARTIFACTS / "settings-models-resource-manager-expanded.png"), full_page=True)
                 if tab == "connections":
-                    for selector in ("#online-api-title", "#online-preset", "#online-id", "#online-name",
+                    for selector in ("#online-api-title", "#online-preset", "#online-api-mode", "#online-id", "#online-name",
                                      "#online-base", "#online-key", "#online-models", "#online-save", "#online-test"):
                         if pane.locator(selector).count() != 1:
                             raise AssertionError("Online provider control missing: " + selector)
+                    if pane.locator("#online-preset option[value='xingchi']").count() != 1:
+                        raise AssertionError("Xingchi provider preset is missing.")
+                    if pane.locator("#online-api-mode option[value='responses']").count() != 1:
+                        raise AssertionError("Responses API protocol option is missing.")
 
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#tab-models").click()
