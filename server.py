@@ -1743,6 +1743,18 @@ async def design_studio_export(request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
 
 
+@app.post("/api/design/studio/export/source")
+async def design_studio_export_source(request: Request):
+    try:
+        body = await request.json()
+        data = design_studio.export_source_project(body)
+        safe_name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(body.get("title") or "goks-project").lower()).strip("-")[:48] or "goks-project"
+        return StreamingResponse(iter([data]), media_type="application/zip",
+                                 headers={"Content-Disposition": f'attachment; filename="{safe_name}-source.zip"'})
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
 @app.get("/api/design/studio/components")
 def design_studio_components():
     return design_studio.list_components()
