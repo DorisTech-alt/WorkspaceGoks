@@ -1,8 +1,7 @@
-"""Controlled specialist sub-agents for Workbench.
+"""Specialist sub-agents with selectable models and a constrained read-only tool sandbox.
 
-Agents are advisory model calls only. They have no tool registry, filesystem access,
-shell access, project-write capability or credentials beyond the task text explicitly
-provided by the parent Workbench agent.
+Workers may inspect workspace content and research through enabled read-only tools.
+All writes, shell commands, deployment and external mutations stay in the parent approval flow.
 """
 from __future__ import annotations
 
@@ -417,7 +416,8 @@ def describe_roles() -> dict:
         "max_roles": MAX_ROLES,
         "parallel_limit": MAX_PARALLEL,
         "execution_boundary": (
-            "Sub-agents are advisory only. They do not have workspace, shell, browser or tool access "
-            "and cannot apply code changes."
+            "Sub-agents can inspect project files and use enabled read-only research/design tools. "
+            "They cannot write files, run commands, deploy, publish or mutate connected services; "
+            "the parent agent performs approved changes."
         ),
     }
