@@ -446,9 +446,9 @@ def ask_coder(task: str) -> str:
     return clip(r.json()["message"]["content"].strip(), 6000)
 
 
-def run_subagents(task: str, roles: str = "") -> str:
-    """Run parallel advisory specialists. They cannot edit files or execute commands."""
-    result = subagents.run_subagents(task, roles or None)
+def run_subagents(task: str, roles: str = "", model_ref: str = "") -> str:
+    """Run parallel specialists with read-only project/research tools on the selected local or online model."""
+    result = subagents.run_subagents(task, roles or None, model_ref, TOOL_FUNCS, active_tools())
     return json.dumps(result, ensure_ascii=False)
 
 
@@ -688,7 +688,7 @@ TOOLS = [
     spec("stop_server", "Stop a background server.", {"name": S}, ["name"]),
     spec("describe_image", "Look at an image file and answer a question about it.", {"path": S, "question": S}, ["path"]),
     spec("ask_coder", "Delegate one focused coding task to the specialist coding model.", {"task": S}, ["task"]),
-    spec("run_subagents", "Run a task through parallel advisory specialist agents. Available roles: planner, ui_designer, frontend_engineer, backend_engineer, tester, security_reviewer. Agents return findings and recommendations only; they cannot access files, run commands or apply changes. Omit roles to use the default team.", {"task": S, "roles": S}, ["task"]),
+    spec("run_subagents", "Run a task through parallel specialist agents. Specialists can use enabled read-only project, research and design tools, but cannot write files, run shell commands, deploy, publish or mutate services. Select any installed local Ollama model or configured online model with model_ref. Available roles: planner, ui_designer, frontend_engineer, backend_engineer, tester, security_reviewer.", {"task": S, "roles": S, "model_ref": S}, ["task"]),
     spec("generate_image", "Generate an image from a text prompt using the hosted GPU.", {"prompt": S}, ["prompt"]),
     spec("use_skill", "Load the full instructions of a skill listed in your system prompt.", {"name": S}, ["name"]),
     spec("create_skill", "Save a new reusable skill: a name, a one-line description and markdown instructions.",
@@ -1318,7 +1318,7 @@ async def subagents_test(request: Request):
 async def subagents_run(request: Request):
     body = await request.json()
     try:
-        result = await asyncio.to_thread(subagents.run_subagents, body.get("task", ""), body.get("roles"))
+        result = await asyncio.to_thread(subagents.run_subagents, body.get("task", ""), body.get("roles"), body.get("model_ref", ""), TOOL_FUNCS, active_tools())
         for item in result.get("results", []):
             if item.get("result"):
                 item["result"] = redact_secrets(item["result"])
