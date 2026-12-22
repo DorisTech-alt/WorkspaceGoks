@@ -676,6 +676,29 @@ def main():
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#tab-models").click()
             page.screenshot(path=str(ARTIFACTS / "settings-models-desktop.png"), full_page=True)
+
+            model_store = page.locator("#pane-models")
+            for selector in (
+                "#resource-manager-details", "#resource-summary", "#store-hardware",
+                "#store-recommended", "#store-installed", "#store-downloads",
+                "#store-downloaded-models", "#resource-unload", "#resource-clean",
+            ):
+                if model_store.locator(selector).count() != 1:
+                    raise AssertionError("Model store control missing: " + selector)
+            page.locator("#resource-manager-details").evaluate("(node) => { node.open = true; }")
+            page.screenshot(path=str(ARTIFACTS / "model-store-desktop.png"), full_page=True)
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(180)
+            model_geometry = page.evaluate("""() => ({
+              width: document.documentElement.clientWidth,
+              documentWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+            })""")
+            if model_geometry["documentWidth"] > model_geometry["width"] + 2:
+                raise AssertionError("Model store overflows on phone: " + json.dumps(model_geometry))
+            page.screenshot(path=str(ARTIFACTS / "model-store-phone.png"), full_page=True)
+
+            page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#tab-connections").click()
             page.screenshot(path=str(ARTIFACTS / "settings-connections-desktop.png"), full_page=True)
             page.locator("#dclose").click()
