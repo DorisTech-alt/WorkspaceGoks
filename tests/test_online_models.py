@@ -188,7 +188,7 @@ class OnlineProviderTests(unittest.TestCase):
         ]
         result = online_models._normalise_chat_messages(messages)
         self.assertEqual(result[0]["role"], "system")
-        self.assertEqual(result[0]["content"], "Late policy instruction.\\n\\nAnother system instruction.")
+        self.assertEqual(result[0]["content"], "Late policy instruction.\n\nAnother system instruction.")
         self.assertEqual(sum(item["role"] == "system" for item in result), 1)
         self.assertEqual([item["role"] for item in result[1:]], ["user", "assistant", "user"])
 
