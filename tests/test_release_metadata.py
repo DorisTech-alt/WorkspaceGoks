@@ -39,6 +39,13 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn("StringStruct('CompanyName', 'Adegoke Technologies Limited')", version_info)
         self.assertIn("StringStruct('ProductVersion', '1.3.0')", version_info)
 
+    def test_windows_workflow_checks_current_company_and_version(self):
+        workflow = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text("utf-8")
+        self.assertIn('$exeInfo.CompanyName -ne "Adegoke Technologies Limited"', workflow)
+        self.assertIn('$exeInfo.ProductVersion -ne "1.3.0"', workflow)
+        self.assertNotIn('$exeInfo.CompanyName -ne "Oyafunke adewunmi joel"', workflow)
+        self.assertNotIn('$exeInfo.ProductVersion -ne "1.2.0"', workflow)
+
     def test_creator_usage_terms_are_packaged(self):
         terms = (ROOT / "PRODUCT-RIGHTS.md").read_text("utf-8")
         self.assertIn("may not sell, resell, sublicense", terms)
