@@ -48,26 +48,52 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
-      - name: Build companion APK
+      - name: Restore Android release signing key
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64 secret"; exit 1; }
+          install -d -m 700 "$RUNNER_TEMP/android-signing"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/workspacegoks-release.jks"
+          chmod 600 "$RUNNER_TEMP/android-signing/workspacegoks-release.jks"
+          test -s "$RUNNER_TEMP/android-signing/workspacegoks-release.jks"
+
+      - name: Build signed release APK
         working-directory: android-companion
         shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/android-signing/workspacegoks-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_VERSION_CODE: "2"
+          ANDROID_VERSION_NAME: "1.1.1"
         run: |
           set -o pipefail
-          gradle --no-daemon --stacktrace :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/android-gradle.log"
+          gradle --no-daemon --stacktrace :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/android-gradle.log"
 
-      - name: Verify APK and calculate checksum
+      - name: Verify release APK signature and metadata
         shell: bash
         run: |
-          test -s android-companion/app/build/outputs/apk/debug/app-debug.apk
-          sha256sum android-companion/app/build/outputs/apk/debug/app-debug.apk > android-companion/app/build/outputs/apk/debug/SHA256SUMS.txt
+          set -euo pipefail
+          APK="android-companion/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-verification.log"
+          aapt dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.gokstech.workspacegoks.companion' versionCode='2' versionName='1.1.1'" "$RUNNER_TEMP/apk-badging.txt"
+          sha256sum "$APK" > android-companion/app/build/outputs/apk/release/SHA256SUMS.txt
 
-      - name: Upload Android companion APK
+      - name: Upload signed Android release APK
         uses: actions/upload-artifact@v4
         with:
-          name: WorkspaceGoks-Android-Companion
+          name: WorkspaceGoks-Android-Release
           path: |
-            android-companion/app/build/outputs/apk/debug/app-debug.apk
-            android-companion/app/build/outputs/apk/debug/SHA256SUMS.txt
+            android-companion/app/build/outputs/apk/release/app-release.apk
+            android-companion/app/build/outputs/apk/release/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 30
 
@@ -75,9 +101,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: workbench-android-companion-diagnostics
+          name: workbench-android-release-diagnostics
           path: |
             ${{ runner.temp }}/compile.log
             ${{ runner.temp }}/unittest.log
             ${{ runner.temp }}/android-gradle.log
+            ${{ runner.temp }}/apk-signature-verification.log
+            ${{ runner.temp }}/apk-badging.txt
           if-no-files-found: ignore
+          retention-days: 14
