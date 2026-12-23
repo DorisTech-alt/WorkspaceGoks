@@ -82,8 +82,10 @@ jobs:
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-verification.log"
-          aapt dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
+          "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
           grep -q "package: name='com.gokstech.workspacegoks.companion' versionCode='2' versionName='1.1.1'" "$RUNNER_TEMP/apk-badging.txt"
           sha256sum "$APK" > android-companion/app/build/outputs/apk/release/SHA256SUMS.txt
 
