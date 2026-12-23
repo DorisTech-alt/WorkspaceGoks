@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 
 import brain
+import chat_search
 import design_lib
 import governance
 import model_manager
@@ -1277,15 +1278,33 @@ async def upload(request: Request):
 
 
 @app.get("/api/chats")
-def list_chats():
+def list_chats(q: str = ""):
     items = []
-    for f in HIST.glob("*.json"):
+    query = str(q or "").strip()[:120]
+    try:
+        files = sorted(HIST.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
+    except OSError:
+        files = []
+    # Search recent saved conversations instead of returning only the first 40.
+    # Bound the scan and file size so a large history cannot stall the UI.
+    scan_limit = 400 if query else 40
+    for f in files[:scan_limit]:
         try:
+            if f.stat().st_size > 5 * 1024 * 1024:
+                continue
             d = json.loads(f.read_text("utf-8"))
-            items.append({"id": d["id"], "title": redact_secrets(d["title"]), "updated": d["updated"]})
-        except Exception:
-            pass
-    return sorted(items, key=lambda x: -x["updated"])[:40]
+            item = {"id": d["id"], "title": redact_secrets(d["title"]), "updated": d["updated"]}
+            if query:
+                snippet = chat_search.find_chat_match(d, query)
+                if snippet is None:
+                    continue
+                item["snippet"] = redact_secrets(snippet)
+            items.append(item)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if len(items) >= 40:
+            break
+    return sorted(items, key=lambda item: -item["updated"])
 
 
 @app.get("/api/chats/{cid}")

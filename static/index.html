@@ -33,7 +33,9 @@ button,select,textarea{font:inherit;color:inherit}
 .rail label.chk{display:flex;gap:8px;align-items:center;color:var(--rail-ink);margin:0;cursor:pointer}
 .rail button.new{width:100%;background:transparent;border:1px solid #3A4E5A;color:var(--rail-ink);padding:8px;border-radius:4px;cursor:pointer}
 .rail button.new:hover{background:var(--track)}
-.chats{display:flex;flex-direction:column;gap:2px;max-height:210px;overflow:auto}
+.rail input.chat-search{width:100%;box-sizing:border-box;background:var(--track);border:1px solid #3A4E5A;color:var(--rail-ink);padding:7px 9px;border-radius:4px;margin:0 0 7px}
+.rail input.chat-search::placeholder{color:var(--rail-dim)}
+.chats{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
 .chatrow{display:flex;border-radius:3px}
 .chatrow.on{background:var(--track)}
 .chatrow .t{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--rail-ink);padding:6px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -369,6 +371,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   </div>
   <div>
     <span class="lbl">Chats</span>
+    <input class="chat-search" id="chat-search" type="search" placeholder="Search saved chats…" aria-label="Search saved chats and messages" autocomplete="off">
     <div class="chats" id="chats"></div>
   </div>
   <div>
@@ -923,18 +926,30 @@ async function pollStatus(){
   } catch (e) {}
 }
 
-async function loadChats(){
-  const list = await (await fetch('/api/chats')).json();
+async function loadChats(query=''){
+  const url='/api/chats'+(query.trim()?'?q='+encodeURIComponent(query.trim()):'');
+  const list = await (await fetch(url)).json();
   const box = $('#chats'); box.innerHTML = '';
-  if (!list.length) { box.append(el('div', 'none', 'Saved chats appear here.')); return; }
+  if (!list.length) {
+    box.append(el('div', 'none', query.trim() ? 'No saved chats match that search.' : 'Saved chats appear here.'));
+    return;
+  }
   list.forEach(c => {
     const row = el('div', 'chatrow' + (c.id === sid ? ' on' : ''));
-    const t = el('button', 't', c.title); t.type = 'button'; t.title = c.title; t.onclick = () => openChat(c.id);
-    const x = el('button', 'x', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Delete chat');
-    x.onclick = async () => { await fetch('/api/chats/' + c.id, {method:'DELETE'}); if (c.id === sid) location.reload(); else loadChats(); };
+    const label = query.trim() && c.snippet ? c.title + ' · ' + c.snippet : c.title;
+    const t = el('button', 't', label); t.type = 'button'; t.title = c.title + (c.snippet ? '\\n' + c.snippet : ''); t.onclick = () => openChat(c.id);
+    const x = el('button', 'x', '\\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Delete chat');
+    x.onclick = async () => { await fetch('/api/chats/' + c.id, {method:'DELETE'}); if (c.id === sid) location.reload(); else loadChats($('#chat-search')?.value||''); };
     row.append(t, x); box.append(row);
   });
 }
+let chatSearchTimer=null;
+$('#chat-search')?.addEventListener('input',()=>{
+  clearTimeout(chatSearchTimer);
+  const query=$('#chat-search').value;
+  chatSearchTimer=setTimeout(()=>loadChats(query),180);
+});
+
 async function openChat(id){
   if (controller) controller.abort();
   const msgs = await (await fetch('/api/chats/' + id)).json();
