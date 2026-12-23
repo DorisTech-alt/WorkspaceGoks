@@ -1027,7 +1027,7 @@ async function runChatRequest(payload,targetBot){
       completed=true;break;
     }catch(err){
       if(err.name==='AbortError'){targetBot.append(el('div','note','Stopped.'));break;}
-      const retryable=err instanceof TypeError||[408,429,500,502,503,504].includes(err.status);
+      const retryable=[408,429,500,502,503,504].includes(err.status); // Avoid automatic replay after an ambiguous network drop; the user gets an explicit Retry action instead.
       if(!receivedEvent&&retryable&&attempt<2){attempt++;clearStatus();await new Promise(resolve=>setTimeout(resolve,700*attempt));if(!controller.signal.aborted)continue;}
       clearStatus();targetBot.append(el('div','error',(receivedEvent?'The response was interrupted: ':'Message could not be sent: ')+err.message));
       if(!receivedEvent)addRetryAction(targetBot,payload);
