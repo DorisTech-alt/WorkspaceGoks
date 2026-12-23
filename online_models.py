@@ -214,6 +214,18 @@ def _responses_input(messages):
             if isinstance(content, str) and content.strip():
                 items.append({"role": "user", "content": content})
         elif role == "assistant":
+            provider_items = message.get("provider_items")
+            if isinstance(provider_items, list) and provider_items:
+                # Responses API reasoning, message, and function-call items can
+                # carry opaque state (e.g. encrypted reasoning) required later.
+                items.extend(copy.deepcopy(provider_items))
+                for item in provider_items:
+                    if isinstance(item, dict) and item.get("type") == "function_call":
+                        call_id = item.get("call_id") or item.get("id")
+                        name = str(item.get("name") or "")
+                        if call_id and name:
+                            pending.setdefault(name, []).append(str(call_id))
+                continue
             if isinstance(content, str) and content.strip():
                 items.append({"role": "assistant", "content": content})
             for call in message.get("tool_calls") or []:
@@ -313,7 +325,10 @@ def _responses_response_message(data):
                     "arguments": _args_object(item.get("arguments")),
                 },
             })
-    return {"content": content, "tool_calls": calls}
+    result = {"content": content, "tool_calls": calls}
+    if isinstance(data.get("output"), list) and data["output"]:
+        result["provider_items"] = copy.deepcopy(data["output"])
+    return result
 
 
 async def _post_provider(provider, endpoint, payload):
