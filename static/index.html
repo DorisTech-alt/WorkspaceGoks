@@ -1977,6 +1977,7 @@ $('#update-refresh').onclick=loadReleaseInfo;
 $('#app-rail').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||['guideBtn','updatesBtn','aboutBtn'].includes(b.id))return;
   hideInfoPanels();
+  if(b.id==='brainBtn')document.querySelector('main').hidden=false;
 });
 loadModels(); pollStatus(); loadChats(); loadReleaseInfo(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
