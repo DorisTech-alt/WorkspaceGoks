@@ -192,5 +192,25 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertEqual(sum(item["role"] == "system" for item in result), 1)
         self.assertEqual([item["role"] for item in result[1:]], ["user", "assistant", "user"])
 
+    def test_responses_history_replays_all_provider_output_items(self):
+        original_items = [
+            {"type": "reasoning", "id": "reason_1", "encrypted_content": "opaque-reasoning-state"},
+            {"type": "function_call", "id": "fc_1", "call_id": "call_1", "name": "read_file",
+             "arguments": '{"path":"README.md"}'},
+        ]
+        parsed = online_models._responses_response_message({"output": original_items})
+        history = [
+            {"role": "system", "content": "Policy."},
+            {"role": "user", "content": "Read README."},
+            {"role": "assistant", "content": parsed["content"], "tool_calls": parsed["tool_calls"],
+             "provider_items": parsed["provider_items"]},
+            {"role": "tool", "tool_name": "read_file", "tool_call_id": "call_1", "content": "README text"},
+        ]
+        instructions, items = online_models._responses_input(history)
+        self.assertEqual(instructions, "Policy.")
+        self.assertEqual(items[1:3], original_items)
+        self.assertEqual(items[-1]["type"], "function_call_output")
+        self.assertEqual(items[-1]["call_id"], "call_1")
+
 if __name__ == "__main__":
     unittest.main()
