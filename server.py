@@ -886,7 +886,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
         if model.startswith("online::"):
             yield ev("notice", text="Online mode is active. The selected provider receives the same active Workbench tools as local models, including specialist sub-agents. File writes, shell commands, deployments and other protected actions still follow Workbench approval and permission checks.")
         for _ in range(MAX_ROUNDS):
-            content, calls, provider_message = "", [], None
+            content, calls, provider_message, provider_items = "", [], None, None
             try:
                 async for chunk in ollama_stream(model, context(history), active_tools() if use_tools else None):
                     msg = chunk.get("message", {})
@@ -895,6 +895,8 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                     calls += msg.get("tool_calls") or []
                     if msg.get("provider_message") is not None:
                         provider_message = msg["provider_message"]
+                    if msg.get("provider_items") is not None:
+                        provider_items = msg["provider_items"]
             except RuntimeError as e:
                 if use_tools and not model.startswith("online::") and "tool" in str(e).lower():
                     use_tools = False
@@ -914,6 +916,8 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 assistant["tool_calls"] = calls
                 if provider_message is not None:
                     assistant["provider_message"] = provider_message
+                if provider_items is not None:
+                    assistant["provider_items"] = provider_items
             history.append(assistant)
             if not calls:
                 safe_content = validation_guarded_reply(content, validation_projects)
