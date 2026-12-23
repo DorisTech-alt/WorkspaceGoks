@@ -122,7 +122,10 @@ class SubagentOrchestrationTests(unittest.TestCase):
             ToolResponse({"message":{"content":"## Findings\\nREADME inspected.\\n## Recommended actions\\nKeep docs current.","tool_calls":[]}}),
         ]
         def fake_post(url,json,timeout):
-            calls.append(json)
+            # Snapshot request history: _run_one intentionally appends subsequent
+            # assistant/tool messages to the same list between model turns.
+            import copy
+            calls.append(copy.deepcopy(json))
             return responses.pop(0)
         with patch.object(subagents.httpx,"post",side_effect=fake_post):
             result=subagents._run_one(
