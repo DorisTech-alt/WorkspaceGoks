@@ -39,7 +39,7 @@ jobs:
           --add-data "GOVERNANCE.md;." --add-data "mcp.example.json;."
           --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio
           --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil
-          --version-file version_info.txt app.py
+          --add-data "PRODUCT-RIGHTS.md;." --version-file version_info.txt app.py
       - name: Build the setup installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
       - name: Verify Windows outputs
@@ -47,6 +47,11 @@ jobs:
         run: |
           if (!(Test-Path "dist/Workbench/Workbench.exe")) { throw "Portable Workbench executable is missing." }
           if (!(Test-Path "installer/WorkbenchSetup.exe")) { throw "Workbench setup installer is missing." }
+          $ui = Get-ChildItem "dist/Workbench" -Filter "index.html" -Recurse | Where-Object { $_.FullName -match "[\\\\/]static[\\\\/]index.html$" } | Select-Object -First 1
+          $release = Get-ChildItem "dist/Workbench" -Filter "release.json" -Recurse | Where-Object { $_.FullName -match "[\\\\/]static[\\\\/]release.json$" } | Select-Object -First 1
+          if (!$ui -or !$release) { throw "The new UI or release metadata was not bundled into the downloadable app." }
+          $exeInfo = (Get-Item "dist/Workbench/Workbench.exe").VersionInfo
+          if ($exeInfo.CompanyName -ne "Oyafunke adewunmi joel" -or $exeInfo.ProductVersion -ne "1.2.0") { throw "Windows executable publisher/version metadata is incorrect." }
           Get-FileHash "installer/WorkbenchSetup.exe" -Algorithm SHA256 | Format-List
           Get-FileHash "dist/Workbench/Workbench.exe" -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
