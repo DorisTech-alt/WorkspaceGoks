@@ -1,4 +1,5 @@
 """Secure local configuration and tool-capable online model providers."""
+import copy
 import json
 import os
 import re
@@ -147,39 +148,52 @@ def _tool_call_id(call):
 
 
 def _normalise_chat_messages(messages):
-    """Convert Workbench history to Chat Completions messages with linked tool outputs."""
-    result = []
-    pending = {}
+    """Build provider-safe history while preserving opaque assistant tool metadata."""
+    conversation, system_parts, pending = [], [], {}
     for message in messages:
-        role = message.get("role")
-        content = message.get("content")
-        if role in {"system", "user"}:
+        role, content = message.get("role"), message.get("content")
+        if role == "system":
             if isinstance(content, str) and content.strip():
-                result.append({"role": role, "content": content})
+                system_parts.append(content)
+            continue
+        if role == "user":
+            if isinstance(content, str) and content.strip():
+                conversation.append({"role": "user", "content": content})
         elif role == "assistant":
+            raw, calls = message.get("provider_message"), message.get("tool_calls") or []
+            if isinstance(raw, dict) and calls:
+                # Replay the original assistant payload, including Gemini thought_signature.
+                conversation.append(copy.deepcopy(raw))
+                for call in calls:
+                    call_id, fn = _tool_call_id(call)
+                    name = str(fn.get("name") or "")
+                    if name:
+                        pending.setdefault(name, []).append(call_id)
+                continue
             item = {"role": "assistant", "content": content if isinstance(content, str) else ""}
-            calls = []
-            for call in message.get("tool_calls") or []:
+            normalised_calls = []
+            for call in calls:
                 call_id, fn = _tool_call_id(call)
                 name = str(fn.get("name") or "")
                 if not name:
                     continue
                 pending.setdefault(name, []).append(call_id)
-                calls.append({
-                    "id": call_id, "type": "function",
-                    "function": {"name": name, "arguments": json.dumps(_args_object(fn.get("arguments")), ensure_ascii=False)},
-                })
-            if calls:
-                item["tool_calls"] = calls
-            if item["content"] or calls:
-                result.append(item)
+                call_item, fn_item = copy.deepcopy(call), copy.deepcopy(fn)
+                call_item.update({"id": call_id, "type": "function"})
+                fn_item["arguments"] = json.dumps(_args_object(fn.get("arguments")), ensure_ascii=False)
+                call_item["function"] = fn_item
+                normalised_calls.append(call_item)
+            if normalised_calls:
+                item["tool_calls"] = normalised_calls
+            if item["content"] or normalised_calls:
+                conversation.append(item)
         elif role == "tool":
-            name = str(message.get("tool_name") or "")
-            call_id = message.get("tool_call_id")
+            name, call_id = str(message.get("tool_name") or ""), message.get("tool_call_id")
             if not call_id and pending.get(name):
                 call_id = pending[name].pop(0)
             if call_id:
-                result.append({"role": "tool", "tool_call_id": str(call_id), "content": str(content or "")})
+                conversation.append({"role": "tool", "tool_call_id": str(call_id), "content": str(content or "")})
+    result = ([{"role": "system", "content": "\\n\\n".join(system_parts)}] if system_parts else []) + conversation
     if not result:
         raise ValueError("There is no text conversation to send to the online model.")
     return result
@@ -265,18 +279,22 @@ def _chat_response_message(data):
         fn = call.get("function") or {}
         if not fn.get("name"):
             continue
-        calls.append({
+        # Retain provider extensions such as Gemini extra_content / signatures.
+        preserved_call, preserved_fn = copy.deepcopy(call), copy.deepcopy(fn)
+        preserved_fn["arguments"] = _args_object(fn.get("arguments"))
+        preserved_call.update({
             "id": str(call.get("id") or ("call_" + uuid.uuid4().hex)),
-            "type": "function",
-            "function": {"name": fn["name"], "arguments": _args_object(fn.get("arguments"))},
+            "type": call.get("type") or "function", "function": preserved_fn,
         })
+        calls.append(preserved_call)
     legacy = message.get("function_call")
     if legacy and legacy.get("name"):
-        calls.append({
-            "id": "call_" + uuid.uuid4().hex, "type": "function",
-            "function": {"name": legacy["name"], "arguments": _args_object(legacy.get("arguments"))},
-        })
-    return {"content": _content_text(message.get("content")), "tool_calls": calls}
+        calls.append({"id": "call_" + uuid.uuid4().hex, "type": "function",
+                      "function": {"name": legacy["name"], "arguments": _args_object(legacy.get("arguments"))}})
+    result = {"content": _content_text(message.get("content")), "tool_calls": calls}
+    if calls:
+        result["provider_message"] = copy.deepcopy(message)
+    return result
 
 
 def _responses_response_message(data):
