@@ -1,4 +1,5 @@
 """Secure local configuration and tool-capable online model providers."""
+import base64
 import copy
 import json
 import os
@@ -13,20 +14,121 @@ from paths import DATA
 FILE = DATA / "online_providers.json"
 _ID = re.compile(r"^[a-z0-9][a-z0-9_-]{1,39}$")
 API_MODES = {"chat_completions", "responses"}
+_DPAPI_PREFIX = "dpapi:v1:"
+
+
+def _is_windows():
+    return os.name == "nt"
+
+
+def _dpapi_transform(value: bytes, protect: bool) -> bytes:
+    """Encrypt/decrypt bytes with Windows DPAPI for the current Windows user."""
+    if not _is_windows():
+        raise RuntimeError("Windows DPAPI is available only on Windows.")
+    import ctypes
+    from ctypes import wintypes
+
+    class DataBlob(ctypes.Structure):
+        _fields_ = [
+            ("cbData", wintypes.DWORD),
+            ("pbData", ctypes.POINTER(ctypes.c_byte)),
+        ]
+
+    input_buffer = ctypes.create_string_buffer(value, len(value))
+    input_blob = DataBlob(len(value), ctypes.cast(input_buffer, ctypes.POINTER(ctypes.c_byte)))
+    output_blob = DataBlob()
+    crypt32 = ctypes.WinDLL("Crypt32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("Kernel32", use_last_error=True)
+    local_free = kernel32.LocalFree
+    local_free.argtypes = [ctypes.c_void_p]
+    local_free.restype = ctypes.c_void_p
+    description = wintypes.LPWSTR()
+
+    if protect:
+        transform = crypt32.CryptProtectData
+        transform.argtypes = [
+            ctypes.POINTER(DataBlob), wintypes.LPCWSTR, ctypes.POINTER(DataBlob),
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DataBlob),
+        ]
+        ok = transform(
+            ctypes.byref(input_blob), "WorkspaceGoks online provider API key",
+            None, None, None, 0x1, ctypes.byref(output_blob),
+        )
+    else:
+        transform = crypt32.CryptUnprotectData
+        transform.argtypes = [
+            ctypes.POINTER(DataBlob), ctypes.POINTER(wintypes.LPWSTR), ctypes.POINTER(DataBlob),
+            ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DataBlob),
+        ]
+        ok = transform(
+            ctypes.byref(input_blob), ctypes.byref(description),
+            None, None, None, 0x1, ctypes.byref(output_blob),
+        )
+
+    if not ok:
+        error = ctypes.get_last_error()
+        if description:
+            local_free(ctypes.cast(description, ctypes.c_void_p))
+        raise OSError(error, "Windows could not protect or unlock the provider credential.")
+    try:
+        return ctypes.string_at(output_blob.pbData, output_blob.cbData)
+    finally:
+        if output_blob.pbData:
+            local_free(ctypes.cast(output_blob.pbData, ctypes.c_void_p))
+        if description:
+            local_free(ctypes.cast(description, ctypes.c_void_p))
+
+
+def _protect_api_key(value: str) -> str:
+    if not _is_windows() or not value:
+        return value
+    if value.startswith(_DPAPI_PREFIX):
+        return value
+    encrypted = _dpapi_transform(value.encode("utf-8"), True)
+    return _DPAPI_PREFIX + base64.b64encode(encrypted).decode("ascii")
+
+
+def _unprotect_api_key(value: str) -> str:
+    if not value.startswith(_DPAPI_PREFIX):
+        return value
+    if not _is_windows():
+        raise RuntimeError("This provider key is protected for its original Windows user account.")
+    payload = base64.b64decode(value[len(_DPAPI_PREFIX):], validate=True)
+    return _dpapi_transform(payload, False).decode("utf-8")
 
 
 def _read():
     try:
         value = json.loads(FILE.read_text("utf-8"))
-        return value if isinstance(value, dict) else {}
     except (OSError, ValueError):
         return {}
+    if not isinstance(value, dict):
+        return {}
+    migrate = False
+    for item in value.values():
+        if not isinstance(item, dict):
+            continue
+        key = item.get("api_key")
+        if not isinstance(key, str) or not key:
+            continue
+        if key.startswith(_DPAPI_PREFIX):
+            item["api_key"] = _unprotect_api_key(key)
+        elif _is_windows():
+            migrate = True
+    if migrate:
+        _write(value)
+    return value
 
 
 def _write(value):
     FILE.parent.mkdir(parents=True, exist_ok=True)
+    persisted = copy.deepcopy(value)
+    if _is_windows():
+        for item in persisted.values():
+            if isinstance(item, dict) and isinstance(item.get("api_key"), str):
+                item["api_key"] = _protect_api_key(item["api_key"])
     tmp = FILE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(value, indent=2), "utf-8")
+    tmp.write_text(json.dumps(persisted, indent=2), "utf-8")
     try:
         os.chmod(tmp, 0o600)
     except OSError:

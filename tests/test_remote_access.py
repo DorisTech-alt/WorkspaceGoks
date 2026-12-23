@@ -13,10 +13,12 @@ class RemoteAccessPairingTests(unittest.TestCase):
         self.file_patch = patch.object(remote_access, "STATE_FILE", Path(self.temp.name) / "remote.json")
         self.file_patch.start()
         remote_access._STATE.update(remote_access._default())
+        remote_access._PAIR_FAILURES.clear()
 
     def tearDown(self):
         remote_access._STATE.clear()
         remote_access._STATE.update(self.old_state)
+        remote_access._PAIR_FAILURES.clear()
         self.file_patch.stop()
         self.temp.cleanup()
 
@@ -45,6 +47,26 @@ class RemoteAccessPairingTests(unittest.TestCase):
         with patch.object(remote_access.time, "time", return_value=expires_at + 1):
             with self.assertRaisesRegex(ValueError, "incorrect or has expired"):
                 remote_access.pair(enabled["pair_code"])
+
+    def test_pairing_lockout_blocks_sixth_attempt_from_same_ip(self):
+        with patch.object(remote_access.time, "time", return_value=1000):
+            enabled = remote_access.enable()
+            wrong = "000000" if enabled["pair_code"] != "000000" else "111111"
+            for _ in range(remote_access._PAIR_MAX_ATTEMPTS):
+                with self.assertRaisesRegex(ValueError, "incorrect or has expired"):
+                    remote_access.pair(wrong, peer_id="192.168.1.45")
+            with self.assertRaisesRegex(ValueError, "Too many incorrect pairing attempts"):
+                remote_access.pair(enabled["pair_code"], peer_id="192.168.1.45")
+
+    def test_pairing_attempt_limits_are_isolated_by_device_ip(self):
+        with patch.object(remote_access.time, "time", return_value=2000):
+            enabled = remote_access.enable()
+            wrong = "000000" if enabled["pair_code"] != "000000" else "111111"
+            for _ in range(remote_access._PAIR_MAX_ATTEMPTS):
+                with self.assertRaises(ValueError):
+                    remote_access.pair(wrong, peer_id="192.168.1.45")
+            token = remote_access.pair(enabled["pair_code"], peer_id="192.168.1.46")
+            self.assertTrue(remote_access.authenticate(token))
 
     def test_disabling_remote_access_revokes_the_existing_phone(self):
         enabled = remote_access.enable()

@@ -19,6 +19,7 @@ import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -424,19 +425,32 @@ public final class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(0xFFF4F7F8);
-        webView.getSettings().setJavaScriptEnabled(true);
-        webView.getSettings().setDomStorageEnabled(true);
-        webView.getSettings().setLoadsImagesAutomatically(true);
-        webView.getSettings().setSupportZoom(false);
+        WebSettings webSettings = webView.getSettings();
+        webSettings.setJavaScriptEnabled(true);
+        webSettings.setDomStorageEnabled(true);
+        webSettings.setLoadsImagesAutomatically(true);
+        webSettings.setSupportZoom(false);
+        webSettings.setAllowFileAccess(false);
+        webSettings.setAllowContentAccess(false);
+        webSettings.setAllowFileAccessFromFileURLs(false);
+        webSettings.setAllowUniversalAccessFromFileURLs(false);
+        webSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webSettings.setSafeBrowsingEnabled(true);
+        }
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri.getHost() != null && uri.getHost().equals(ip) && uri.getPort() == port) return false;
-                try {
-                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri));
-                } catch (Exception ignored) { }
+                boolean sameLaptop = "http".equalsIgnoreCase(uri.getScheme())
+                    && ip.equals(uri.getHost()) && uri.getPort() == port;
+                if (sameLaptop) return false;
+                if ("https".equalsIgnoreCase(uri.getScheme())) {
+                    try {
+                        startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri));
+                    } catch (Exception ignored) { }
+                }
                 return true;
             }
         });

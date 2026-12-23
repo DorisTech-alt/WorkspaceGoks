@@ -26,6 +26,47 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertNotIn("api_key", saved)
         self.assertNotIn("test-secret-key", str(online_models.list_providers()))
 
+    def test_windows_provider_keys_are_encrypted_at_rest(self):
+        def transform(value, protect):
+            return (b"sealed:" + value) if protect else value.removeprefix(b"sealed:")
+
+        with patch.object(online_models, "_is_windows", return_value=True), patch.object(
+            online_models, "_dpapi_transform", side_effect=transform
+        ):
+            online_models.save_provider(
+                "secure", "Secure Provider", "https://api.example.com/v1",
+                "private-provider-secret", "secure-model",
+            )
+            stored = online_models.FILE.read_text("utf-8")
+            self.assertIn("dpapi:v1:", stored)
+            self.assertNotIn("private-provider-secret", stored)
+            self.assertEqual(
+                online_models.resolve_model("online::secure::secure-model")[0]["api_key"],
+                "private-provider-secret",
+            )
+
+    def test_windows_first_read_migrates_legacy_plaintext_provider_keys(self):
+        import json
+
+        online_models.FILE.write_text(json.dumps({
+            "legacy": {
+                "name": "Legacy", "base_url": "https://api.example.com/v1",
+                "api_key": "legacy-plaintext-secret", "models": ["legacy-model"],
+            }
+        }), encoding="utf-8")
+
+        def transform(value, protect):
+            return (b"sealed:" + value) if protect else value.removeprefix(b"sealed:")
+
+        with patch.object(online_models, "_is_windows", return_value=True), patch.object(
+            online_models, "_dpapi_transform", side_effect=transform
+        ):
+            loaded = online_models._read()
+            stored = online_models.FILE.read_text("utf-8")
+            self.assertEqual(loaded["legacy"]["api_key"], "legacy-plaintext-secret")
+            self.assertIn("dpapi:v1:", stored)
+            self.assertNotIn("legacy-plaintext-secret", stored)
+
     def test_xingchi_uses_responses_protocol(self):
         saved = online_models.save_provider(
             "xingchi", "Xingchi", "https://api.xingchiapi.com/v1",

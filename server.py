@@ -1198,7 +1198,8 @@ def remote_disable():
 async def remote_pair(request: Request):
     body = await request.json()
     try:
-        return {"token": remote_access.pair(str(body.get("code", "")))}
+        peer_ip = request.client.host if request.client else None
+        return {"token": remote_access.pair(str(body.get("code", "")), peer_id=peer_ip)}
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=403)
 
