@@ -188,6 +188,8 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
                 assistant_message["tool_calls"] = calls
                 if message.get("provider_message") is not None:
                     assistant_message["provider_message"] = message["provider_message"]
+                if message.get("provider_items") is not None:
+                    assistant_message["provider_items"] = message["provider_items"]
             history.append(assistant_message)
             if not calls:
                 result = str(message.get("content") or "").strip()
