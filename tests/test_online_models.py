@@ -174,9 +174,32 @@ class OnlineProviderTests(unittest.TestCase):
              "provider_message": parsed["provider_message"]},
             {"role": "tool", "tool_name": "read_file", "tool_call_id": "call_gemini_1", "content": "README contents"},
         ]
-        request_messages = online_models._normalise_chat_messages(history)
+        request_messages = online_models._normalise_chat_messages(history, preserve_extra_content=True)
         self.assertEqual(request_messages[2], original)
         self.assertEqual(request_messages[3]["tool_call_id"], "call_gemini_1")
+
+    def test_non_gemini_chat_provider_strips_unsupported_extra_content(self):
+        original = {
+            "role": "assistant", "content": None,
+            "tool_calls": [{
+                "id": "call_proxy_1", "type": "function",
+                "function": {"name": "read_file", "arguments": '{"path":"README.md"}'},
+                "extra_content": {"google": {"thought_signature": "opaque-signature"}},
+            }],
+            "provider_extension": {"future_field": "keep-me"},
+        }
+        parsed = online_models._chat_response_message({"choices": [{"message": original}]})
+        history = [
+            {"role": "user", "content": "Inspect the README."},
+            {"role": "assistant", "content": "", "tool_calls": parsed["tool_calls"],
+             "provider_message": parsed["provider_message"]},
+            {"role": "tool", "tool_name": "read_file", "tool_call_id": "call_proxy_1",
+             "content": "README contents"},
+        ]
+        request_messages = online_models._normalise_chat_messages(history)
+        self.assertNotIn("extra_content", request_messages[1]["tool_calls"][0])
+        self.assertEqual(request_messages[1]["provider_extension"], {"future_field": "keep-me"})
+        self.assertEqual(request_messages[2]["tool_call_id"], "call_proxy_1")
 
     def test_chat_messages_merge_system_instructions_at_the_beginning(self):
         messages = [
