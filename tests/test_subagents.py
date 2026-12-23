@@ -206,6 +206,7 @@ class SubagentOrchestrationTests(unittest.TestCase):
 
 
     def test_online_subagent_replays_provider_tool_metadata_on_follow_up_turn(self):
+        import copy
         import online_models
         original = {
             "role": "assistant", "content": None,
@@ -217,7 +218,7 @@ class SubagentOrchestrationTests(unittest.TestCase):
         }
         captured = []
         def fake_sync(model, messages, tools):
-            captured.append(messages)
+            captured.append(copy.deepcopy(messages))
             if len(captured) == 1:
                 return online_models._chat_response_message({"choices": [{"message": original}]})
             return {"content": "Findings: inspected README.\\nRecommended actions: none.\\nRisks and validation: checked.",
