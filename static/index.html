@@ -50,8 +50,12 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .empty button{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:4px;padding:11px 14px;margin-bottom:8px;cursor:pointer}
 .empty button:hover{border-color:var(--accent)}
 
-.msg{margin:0 0 22px}
+.msg{margin:0 0 22px;position:relative}
 .user{border-left:3px solid var(--accent);padding-left:14px;font-weight:550;white-space:pre-wrap}
+.msg-actions{display:flex;gap:6px;margin-top:7px}
+.msg-actions button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:4px;padding:3px 9px;font-size:.75rem;cursor:pointer}
+.msg-actions button:hover{border-color:var(--accent);color:var(--accent)}
+.msg-actions .retry{border-color:var(--warn);color:var(--warn)}
 .user img{display:block;max-height:120px;margin-top:8px;border-radius:3px}
 .text code,.error code{font:0.8125rem var(--mono);background:#E3E9EA;padding:1px 5px;border-radius:3px}
 pre.code{position:relative;background:#16232A;color:#DDE8EB;border-radius:4px;padding:14px 14px 12px;overflow:auto;margin:10px 0;font:0.8125rem/1.5 var(--mono)}
@@ -867,13 +871,25 @@ async function openChat(id){
 }
 
 // ----- messages -----
-function addUser(text, imgs){
+function addCopyAction(container,text,label='Copy'){
+  if(!container||!String(text||'').trim())return;
+  container.querySelector('.msg-actions')?.remove();
+  const actions=el('div','msg-actions'),copy=el('button','',label);
+  copy.type='button';copy.dataset.copyText=String(text);copy.setAttribute('aria-label',label+' message');
+  actions.append(copy);container.append(actions);
+}
+function addRetryAction(container,payload){
+  const actions=container.querySelector('.msg-actions')||el('div','msg-actions');
+  const retry=el('button','retry','Retry sending');retry.type='button';
+  retry.onclick=()=>{retry.disabled=true;retry.textContent='Retrying…';runChatRequest(payload,container).catch(()=>{});};
+  actions.append(retry);if(!actions.isConnected)container.append(actions);
+}
+function addUser(text,imgs){
   $('#empty')?.remove();
-  const d = el('div', 'msg user', text);
-  imgs.forEach(i => { const im = el('img'); im.src = i.url; im.alt = 'Attached image'; d.append(im); });
-  thread.append(d);
-  bot = el('div', 'msg'); thread.append(bot);
-  cur = null; scroll(true);
+  const d=el('div','msg user',text);
+  imgs.forEach(i=>{const im=el('img');im.src=i.url;im.alt='Attached image';d.append(im);});
+  addCopyAction(d,text);thread.append(d);
+  bot=el('div','msg');thread.append(bot);cur=null;scroll(true);
 }
 let thinkTimer = null, thinkStart = 0;
 function clearStatus(){ clearInterval(thinkTimer); statusEl?.remove(); statusEl = null; }
@@ -970,11 +986,12 @@ function renderHistory(msgs){
   for (const m of msgs) {
     if (m.role === 'system') continue;
     if (m.role === 'user') {
-      thread.append(el('div', 'msg user', m.content.split('\n\n[Attached image')[0]));
-      bot = el('div', 'msg'); thread.append(bot);
+      const userText=m.content.split('\n\n[Attached image')[0],userNode=el('div','msg user',userText);
+      addCopyAction(userNode,userText);thread.append(userNode);
+      bot=el('div','msg');thread.append(bot);
     } else if (m.role === 'assistant') {
-      if (!bot) { bot = el('div', 'msg'); thread.append(bot); }
-      if (m.content) { const t = el('div', 'text'); t.innerHTML = md(m.content); bot.append(t); }
+      if (!bot) { bot=el('div','msg');thread.append(bot); }
+      if (m.content) { const t=el('div','text');t.innerHTML=md(m.content);bot.append(t);addCopyAction(bot,m.content,'Copy reply'); }
       (m.tool_calls || []).forEach(c => {
         const id = 'h' + Math.random().toString(36).slice(2, 9); queue.push(id);
         let args = c.function.arguments; if (typeof args === 'string') { try { args = JSON.parse(args); } catch (_) { args = {}; } }
@@ -993,43 +1010,48 @@ function redactVisibleSecrets(value){
   return String(value||'').replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\s*[=:]\s*)[\"']?[^\s\"']+/gi,'$1$2[REDACTED]')
     .replace(/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})/g,'[REDACTED_TOKEN]');
 }
-async function send(){
-  if (controller) { controller.abort(); return; }
-  const typed = redactVisibleSecrets(input.value.trim());
-  const slash = typed.match(/^\/(lesson|remember)\s+([\s\S]+)/i);
-  if (slash && !attachments.length) {   // saved straight to the knowledge base, no model involved
-    const kind = slash[1].toLowerCase() === 'lesson' ? 'lessons' : 'facts';
-    input.value = ''; input.style.height = 'auto';
-    await post('/api/knowledge', {kind, text: slash[2]});
-    $('#empty')?.remove(); thread.append(el('div', 'note', 'Saved to ' + kind + '.')); scroll(true);
-    return;
-  }
-  const imgs = attachments.filter(a => a.kind === 'image'), files = attachments.filter(a => a.kind === 'file');
-  if ((!typed && !attachments.length) || !modelSel.value) return;
-  const text = typed + files.map(f => `\n[Attached file: ${f.path}]`).join('');
-  attachments = []; renderThumbs();
-  input.value = ''; input.style.height = 'auto';
-  addUser(text.trim(), imgs);
-  controller = new AbortController();
-  startThinking();
-  sendBtn.textContent = 'Stop'; sendBtn.classList.add('stop');
-  try {
-    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, signal: controller.signal,
-      body: JSON.stringify({session: sid, text: text.trim(), model: modelSel.value, images: imgs.map(i => i.b64)})});
-    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
-    for (;;) {
-      const {value, done} = await reader.read(); if (done) break;
-      buf += dec.decode(value, {stream: true});
-      let i; while ((i = buf.indexOf('\n\n')) >= 0) { const f = buf.slice(0, i); buf = buf.slice(i + 2); if (f.startsWith('data: ')) handle(JSON.parse(f.slice(6))); }
+async function runChatRequest(payload,targetBot){
+  let attempt=0,receivedEvent=false,completed=false;
+  while(attempt<3){
+    controller=new AbortController();
+    if(attempt===0)startThinking();
+    else{clearStatus();statusEl=el('div','status','Connection interrupted. Retrying ('+attempt+'/2)…');targetBot.append(statusEl);scroll();}
+    sendBtn.textContent='Stop';sendBtn.classList.add('stop');
+    try{
+      const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify(payload)});
+      if(!res.ok){const detail=await res.text().catch(()=> '');const error=new Error(detail.slice(0,400)||('HTTP '+res.status));error.status=res.status;throw error;}
+      const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){const {value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
+        let i;while((i=buf.indexOf('\n\n'))>=0){const frame=buf.slice(0,i);buf=buf.slice(i+2);if(frame.startsWith('data: ')){receivedEvent=true;handle(JSON.parse(frame.slice(6)));}}
+      }
+      completed=true;break;
+    }catch(err){
+      if(err.name==='AbortError'){targetBot.append(el('div','note','Stopped.'));break;}
+      const retryable=err instanceof TypeError||[408,429,500,502,503,504].includes(err.status);
+      if(!receivedEvent&&retryable&&attempt<2){attempt++;clearStatus();await new Promise(resolve=>setTimeout(resolve,700*attempt));if(!controller.signal.aborted)continue;}
+      clearStatus();targetBot.append(el('div','error',(receivedEvent?'The response was interrupted: ':'Message could not be sent: ')+err.message));
+      if(!receivedEvent)addRetryAction(targetBot,payload);
+      break;
+    }finally{
+      if(controller){const stopped=controller.signal.aborted;controller=null;if(!stopped){sendBtn.textContent='Send';sendBtn.classList.remove('stop');}}
     }
-  } catch (err) {
-    if (err.name !== 'AbortError') bot.append(el('div', 'error', 'Connection lost: ' + err.message));
-    else bot.append(el('div', 'note', 'Stopped.'));
-  } finally {
-    clearStatus(); announce(controller.signal.aborted ? 'Stopped' : 'Reply finished'); controller = null; sendBtn.textContent = 'Send'; sendBtn.classList.remove('stop'); pollStatus(); loadChats();
   }
+  clearStatus();
+  if(completed){const texts=targetBot.querySelectorAll('.text');const answer=Array.from(texts).map(n=>n.innerText||n.textContent||'').join('\n\n').trim();if(answer)addCopyAction(targetBot,answer,'Copy reply');}
+  if(!controller){sendBtn.textContent='Send';sendBtn.classList.remove('stop');}
+  announce(completed?'Reply finished':'Message attempt finished');pollStatus();loadChats();
 }
-
+async function send(){
+  if(controller){controller.abort();return;}
+  const typed=redactVisibleSecrets(input.value.trim()),slash=typed.match(/^\/(lesson|remember)\s+([\s\S]+)/i);
+  if(slash&&!attachments.length){const kind=slash[1].toLowerCase()==='lesson'?'lessons':'facts';input.value='';input.style.height='auto';await post('/api/knowledge',{kind,text:slash[2]});$('#empty')?.remove();thread.append(el('div','note','Saved to '+kind+'.'));scroll(true);return;}
+  const imgs=attachments.filter(a=>a.kind==='image'),files=attachments.filter(a=>a.kind==='file');
+  if((!typed&&!attachments.length)||!modelSel.value)return;
+  const text=typed+files.map(f=>`\n[Attached file: ${f.path}]`).join('');
+  const payload={session:sid,text:text.trim(),model:modelSel.value,images:imgs.map(i=>i.b64)};
+  attachments=[];renderThumbs();input.value='';input.style.height='auto';addUser(text.trim(),imgs);
+  await runChatRequest(payload,bot);
+}
 // ----- composer -----
 function renderThumbs(){
   const t = $('#thumbs'); t.innerHTML = '';
@@ -1063,7 +1085,14 @@ input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) {
 input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
 sendBtn.onclick = send;
 $('#empty').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { input.value = e.target.textContent; input.focus(); } });
-thread.addEventListener('click', e => { if (e.target.classList.contains('copy')) { navigator.clipboard.writeText(e.target.parentElement.querySelector('code').textContent); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1200); } });
+thread.addEventListener('click',e=>{
+  const button=e.target.closest('button');if(!button)return;
+  if(button.dataset.copyText!==undefined){
+    navigator.clipboard.writeText(button.dataset.copyText).then(()=>{const old=button.textContent;button.textContent='Copied';setTimeout(()=>button.textContent=old,1200);}).catch(()=>{button.textContent='Copy unavailable';});
+  }else if(button.classList.contains('copy')){
+    navigator.clipboard.writeText(button.parentElement.querySelector('code').textContent).then(()=>{button.textContent='Copied';setTimeout(()=>button.textContent='Copy',1200);});
+  }
+});
 $('#new').onclick = () => location.reload();
 
 
