@@ -147,8 +147,8 @@ def _tool_call_id(call):
     return str(call.get("id") or call.get("call_id") or ("call_" + uuid.uuid4().hex)), fn
 
 
-def _normalise_chat_messages(messages):
-    """Build provider-safe history while preserving opaque assistant tool metadata."""
+def _normalise_chat_messages(messages, preserve_extra_content=False):
+    """Build provider-safe history, retaining Gemini signatures only for Gemini endpoints."""
     conversation, system_parts, pending = [], [], {}
     for message in messages:
         role, content = message.get("role"), message.get("content")
@@ -162,8 +162,14 @@ def _normalise_chat_messages(messages):
         elif role == "assistant":
             raw, calls = message.get("provider_message"), message.get("tool_calls") or []
             if isinstance(raw, dict) and calls:
-                # Replay the original assistant payload, including Gemini thought_signature.
-                conversation.append(copy.deepcopy(raw))
+                # Some OpenAI-compatible gateways reject Gemini's extra_content extension.
+                # Keep it only when the destination is a Gemini-compatible endpoint.
+                replay = copy.deepcopy(raw)
+                if not preserve_extra_content:
+                    for raw_call in replay.get("tool_calls") or []:
+                        if isinstance(raw_call, dict):
+                            raw_call.pop("extra_content", None)
+                conversation.append(replay)
                 for call in calls:
                     call_id, fn = _tool_call_id(call)
                     name = str(fn.get("name") or "")
@@ -179,6 +185,8 @@ def _normalise_chat_messages(messages):
                     continue
                 pending.setdefault(name, []).append(call_id)
                 call_item, fn_item = copy.deepcopy(call), copy.deepcopy(fn)
+                if not preserve_extra_content:
+                    call_item.pop("extra_content", None)
                 call_item.update({"id": call_id, "type": "function"})
                 fn_item["arguments"] = json.dumps(_args_object(fn.get("arguments")), ensure_ascii=False)
                 call_item["function"] = fn_item
@@ -351,6 +359,13 @@ async def _post_provider(provider, endpoint, payload):
         raise RuntimeError("The online provider returned an invalid JSON response.") from exc
 
 
+def _preserve_gemini_tool_metadata(provider):
+    """Return true only when the configured destination is Gemini's API."""
+    host = (urlsplit(str(provider.get("base_url") or "")).hostname or "").lower()
+    name = str(provider.get("name") or "").lower()
+    return host.endswith("googleapis.com") or "gemini" in host or "gemini" in name
+
+
 async def stream_chat(model_ref, messages, tools=None):
     """Call the selected protocol and emit one Ollama-shaped content/tool-call result."""
     provider, model = resolve_model(model_ref)
@@ -368,7 +383,7 @@ async def stream_chat(model_ref, messages, tools=None):
         message = _responses_response_message(data)
     else:
         payload = {
-            "model": model, "messages": _normalise_chat_messages(messages),
+            "model": model, "messages": _normalise_chat_messages(messages, preserve_extra_content=_preserve_gemini_tool_metadata(provider)),
             "stream": False,
         }
         if tools:
@@ -428,7 +443,7 @@ def sync_chat(model_ref, messages, tools=None):
         endpoint = "/responses"
         convert = _responses_response_message
     else:
-        payload = {"model": model, "messages": _normalise_chat_messages(messages), "stream": False}
+        payload = {"model": model, "messages": _normalise_chat_messages(messages, preserve_extra_content=_preserve_gemini_tool_metadata(provider)), "stream": False}
         if tools:
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
