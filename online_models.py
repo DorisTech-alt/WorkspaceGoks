@@ -97,6 +97,43 @@ def _unprotect_api_key(value: str) -> str:
     return _dpapi_transform(payload, False).decode("utf-8")
 
 
+def _provider_http_error_message(status_code, detail, api_key="", operation="request"):
+    """Return actionable provider diagnostics without echoing configured credentials."""
+    safe = str(detail or "")[:1600]
+    if api_key:
+        safe = safe.replace(str(api_key), "[REDACTED]")
+    safe = re.sub(
+        r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}",
+        "Bearer [REDACTED]",
+        safe,
+    )
+    safe = re.sub(
+        r"(?i)(\"?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\"?\s*[:=]\s*)\"?[^,\s}\"']+",
+        r"\1[REDACTED]",
+        safe,
+    )
+    lower = safe.lower()
+    if status_code == 401:
+        summary = "Provider authentication failed (HTTP 401). Check that the API key is active and belongs to this provider."
+    elif status_code == 403 and "client_not_allowed" in lower:
+        summary = "The provider blocked this app through its client allowlist. Ask the provider to allow this application."
+    elif status_code == 403:
+        summary = "The provider denied access (HTTP 403). Check account access, model permissions, IP restrictions and endpoint settings."
+    elif status_code == 429:
+        summary = "The provider rate limit or quota was reached (HTTP 429). Check request limits, daily quota, credits and billing."
+    elif status_code == 400 and ("extra_content" in lower or "unsupported field" in lower):
+        summary = "The provider rejected a request field it does not support. Check the selected API protocol and whether this model supports tool calls."
+    elif status_code == 400:
+        summary = "The provider rejected the request (HTTP 400). Check the model ID, context limits, API protocol and tool-call support."
+    elif status_code >= 500:
+        summary = f"The provider service returned HTTP {status_code}. Retry later or check the provider status page."
+    else:
+        summary = f"The provider {operation} failed with HTTP {status_code}."
+    if safe.strip():
+        summary += " Provider detail: " + safe[:900]
+    return summary
+
+
 def _read():
     try:
         value = json.loads(FILE.read_text("utf-8"))
@@ -448,13 +485,9 @@ async def _post_provider(provider, endpoint, payload):
         response = await client.post(url, headers=headers, json=payload)
     if response.status_code != 200:
         detail = response.text[:1600]
-        if response.status_code == 403 and "client_not_allowed" in detail:
-            raise RuntimeError(
-                "The provider rejected this application with client_not_allowed. "
-                "A valid API key may not be sufficient; the provider must explicitly allow Workbench as a client. "
-                "Workbench will not impersonate another client to bypass that restriction. " + detail
-            )
-        raise RuntimeError(f"Online provider returned HTTP {response.status_code}: {detail}")
+        raise RuntimeError(_provider_http_error_message(
+            response.status_code, detail, provider.get("api_key", "")
+        ))
     try:
         return response.json()
     except ValueError as exc:
@@ -561,9 +594,9 @@ def sync_chat(model_ref, messages, tools=None):
         raise
     if response.status_code != 200:
         detail = response.text[:1600]
-        if response.status_code == 403 and "client_not_allowed" in detail:
-            raise RuntimeError("Provider client allowlist rejected Workbench. Ask the provider to allow this application. " + detail)
-        raise RuntimeError(f"Online provider returned HTTP {response.status_code}: {detail}")
+        raise RuntimeError(_provider_http_error_message(
+            response.status_code, detail, provider.get("api_key", "")
+        ))
     try:
         return convert(response.json())
     except ValueError as exc:
@@ -583,7 +616,9 @@ def fetch_provider_models(provider_id):
         response.raise_for_status()
         payload = response.json()
     except httpx.HTTPStatusError as exc:
-        raise RuntimeError(f"Provider model discovery returned HTTP {exc.response.status_code}: {exc.response.text[:800]}") from exc
+        raise RuntimeError(_provider_http_error_message(
+            exc.response.status_code, exc.response.text, item.get("api_key", ""), operation="model discovery"
+        )) from exc
     except (httpx.HTTPError, ValueError) as exc:
         raise RuntimeError(f"Could not retrieve the provider model catalogue: {exc}") from exc
     rows = payload.get("data", payload.get("models", [])) if isinstance(payload, dict) else payload

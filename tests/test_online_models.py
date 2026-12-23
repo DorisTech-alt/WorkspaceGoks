@@ -76,6 +76,24 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertEqual(saved["api_mode"], "responses")
         self.assertEqual(online_models.resolve_model("online::xingchi::gpt-6.1-sol")[0]["api_mode"], "responses")
 
+    def test_provider_http_errors_classify_quota_and_redact_credentials(self):
+        message = online_models._provider_http_error_message(
+            429,
+            '{"error":"daily quota exceeded","api_key":"private-provider-key","authorization":"Bearer tok_123456789012345"}',
+            "private-provider-key",
+        )
+        self.assertIn("quota", message.lower())
+        self.assertIn("429", message)
+        self.assertNotIn("private-provider-key", message)
+        self.assertNotIn("tok_123456789012345", message)
+
+    def test_provider_http_errors_explain_unsupported_request_fields(self):
+        message = online_models._provider_http_error_message(
+            400, '{"message":"extra_content is unsupported"}', "key"
+        )
+        self.assertIn("API protocol", message)
+        self.assertIn("tool calls", message)
+
     def test_model_reference_resolves_only_configured_models(self):
         online_models.save_provider("zai-glm", "Z.ai GLM", "https://api.z.ai/api/paas/v4",
                                     "test-secret-key", "glm-5.4")
