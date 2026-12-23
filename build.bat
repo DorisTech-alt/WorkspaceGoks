@@ -13,7 +13,7 @@ if errorlevel 1 (
 if not exist .buildenv python -m venv .buildenv
 call .buildenv\Scripts\activate
 python -m pip install --upgrade pip >nul
-pip install -r requirements.txt pywebview pyinstaller
+pip install -r requirements.txt pywebview pyinstaller --version-file version_info.txt
 if errorlevel 1 goto fail
 
 echo === Running Workbench unit tests ===
