@@ -193,7 +193,7 @@ def _normalise_chat_messages(messages):
                 call_id = pending[name].pop(0)
             if call_id:
                 conversation.append({"role": "tool", "tool_call_id": str(call_id), "content": str(content or "")})
-    result = ([{"role": "system", "content": "\\n\\n".join(system_parts)}] if system_parts else []) + conversation
+    result = ([{"role": "system", "content": "\n\n".join(system_parts)}] if system_parts else []) + conversation
     if not result:
         raise ValueError("There is no text conversation to send to the online model.")
     return result
