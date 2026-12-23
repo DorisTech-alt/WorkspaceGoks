@@ -228,7 +228,7 @@ class SubagentOrchestrationTests(unittest.TestCase):
                 "online::gemini::gemini-3-flash-preview",
                 {"read_file": lambda path: "Project overview"},
                 [{"type": "function", "function": {"name": "read_file", "description": "Read",
-                  "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}}],
+                  "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}}}],
             )
         self.assertEqual(result["status"], "completed")
         self.assertEqual(captured[1][-2]["provider_message"], original)
