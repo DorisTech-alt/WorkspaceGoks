@@ -13,7 +13,7 @@ if errorlevel 1 (
 if not exist .buildenv python -m venv .buildenv
 call .buildenv\Scripts\activate
 python -m pip install --upgrade pip >nul
-pip install -r requirements.txt pywebview pyinstaller --version-file version_info.txt
+pip install -r requirements.txt pywebview pyinstaller
 if errorlevel 1 goto fail
 
 echo === Running Workbench unit tests ===
@@ -23,7 +23,7 @@ if errorlevel 1 goto fail
 python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico ^
   --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "libraries;libraries" --add-data "governance;governance" --add-data "mcp.example.json;." --add-data "GOVERNANCE.md;." ^
   --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil ^
-  app.py
+  --version-file version_info.txt app.py
 if errorlevel 1 goto fail
 
 set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
