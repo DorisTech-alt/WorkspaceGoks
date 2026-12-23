@@ -236,7 +236,7 @@ public final class MainActivity extends Activity {
         TextView privacy = text(
             "Access is off until you pair. The phone receives no broad storage, contacts or location permission. " +
             "Files and tools remain controlled by the access level and approval settings inside Workbench. " +
-            "Only use this on a Wi-Fi network you trust.",
+            "Important: this local connection is not encrypted yet. Use only a trusted private Wi-Fi network, never public Wi-Fi.",
             13, 0xFF60747B);
         privacy.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams privacyParams = params(-1, -2);
