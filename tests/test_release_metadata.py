@@ -25,6 +25,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn("Share chat", html)
         self.assertIn("addEventListener('paste'", html)
         self.assertIn("async function copyTextToClipboard", html)
+        self.assertNotIn("navigator.clipboard.writeText(text)", html)
         self.assertIn("simple user guide", html)
         self.assertNotIn("Online models receive the same active Workbench tools", html)
         self.assertIn("wunmiade69@gmail.com", html)

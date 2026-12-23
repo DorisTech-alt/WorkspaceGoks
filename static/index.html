@@ -1674,7 +1674,7 @@ const codeBlock = (label, text) => {
   const w = el('div', 'codeblock'); w.append(el('h4', '', label));
   const pre = el('pre', '', text || '(empty)'); pre.tabIndex = 0; pre.setAttribute('aria-label', label);
   const cp = el('button', 'copy', 'Copy'); cp.type = 'button'; cp.setAttribute('aria-label', 'Copy ' + label);
-  cp.onclick = () => { navigator.clipboard.writeText(text); cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); };
+  cp.onclick = async () => { const ok = await copyTextToClipboard(text); cp.textContent = ok ? 'Copied' : 'Copy failed'; announce(ok ? 'Code copied.' : 'Clipboard copy failed.'); setTimeout(() => cp.textContent = 'Copy', 1200); };
   w.append(pre, cp); return w;
 };
 function seg(label, options, get, set){
