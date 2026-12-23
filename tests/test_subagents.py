@@ -205,5 +205,34 @@ class SubagentOrchestrationTests(unittest.TestCase):
         post.assert_not_called()
 
 
+    def test_online_subagent_replays_provider_tool_metadata_on_follow_up_turn(self):
+        import online_models
+        original = {
+            "role": "assistant", "content": None,
+            "tool_calls": [{
+                "id": "gemini-agent-call", "type": "function",
+                "function": {"name": "read_file", "arguments": '{"path":"README.md"}'},
+                "extra_content": {"google": {"thought_signature": "agent-signature"}},
+            }],
+        }
+        captured = []
+        def fake_sync(model, messages, tools):
+            captured.append(messages)
+            if len(captured) == 1:
+                return online_models._chat_response_message({"choices": [{"message": original}]})
+            return {"content": "Findings: inspected README.\\nRecommended actions: none.\\nRisks and validation: checked.",
+                    "tool_calls": []}
+        with patch.object(online_models, "sync_chat", side_effect=fake_sync):
+            result = subagents._run_one(
+                "planner", "Inspect the project README and report its purpose.",
+                "online::gemini::gemini-3-flash-preview",
+                {"read_file": lambda path: "Project overview"},
+                [{"type": "function", "function": {"name": "read_file", "description": "Read",
+                  "parameters": {"type": "object", "properties": {"path": {"type": "string"}}}}],
+            )
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(captured[1][-2]["provider_message"], original)
+        self.assertEqual(captured[1][-1]["tool_call_id"], "gemini-agent-call")
+
 if __name__ == "__main__":
     unittest.main()
