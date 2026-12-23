@@ -1961,10 +1961,12 @@ function openInfoPage(id){
   $('#libBtn').setAttribute('aria-pressed','false');$('#govBtn').setAttribute('aria-pressed','false');
   if(id==='updates'||id==='about')loadReleaseInfo();
 }
-function closeInfoPage(){
+function hideInfoPanels(){
   ['guide','updates','about'].forEach(id=>$('#'+id).hidden=true);
   ['guideBtn','updatesBtn','aboutBtn'].forEach(id=>$('#'+id).setAttribute('aria-pressed','false'));
-  document.querySelector('main').hidden=false;input.focus();
+}
+function closeInfoPage(){
+  hideInfoPanels();document.querySelector('main').hidden=false;input.focus();
 }
 $('#guideBtn').onclick=()=>openInfoPage('guide');
 $('#updatesBtn').onclick=()=>openInfoPage('updates');
@@ -1974,7 +1976,7 @@ $('#welcome-guide-link').onclick=e=>{e.preventDefault();openInfoPage('guide');};
 $('#update-refresh').onclick=loadReleaseInfo;
 $('#app-rail').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||['guideBtn','updatesBtn','aboutBtn'].includes(b.id))return;
-  closeInfoPage();
+  hideInfoPanels();
 });
 loadModels(); pollStatus(); loadChats(); loadReleaseInfo(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
