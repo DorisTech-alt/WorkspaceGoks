@@ -183,7 +183,12 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
         for _ in range(5):
             message = _model_call(model, history, safe_specs)
             calls = message.get("tool_calls") or []
-            history.append({"role": "assistant", "content": message.get("content", ""), "tool_calls": calls} if calls else {"role": "assistant", "content": message.get("content", "")})
+            assistant_message = {"role": "assistant", "content": message.get("content", "")}
+            if calls:
+                assistant_message["tool_calls"] = calls
+                if message.get("provider_message") is not None:
+                    assistant_message["provider_message"] = message["provider_message"]
+            history.append(assistant_message)
             if not calls:
                 result = str(message.get("content") or "").strip()
                 if not result:
