@@ -156,5 +156,41 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertFalse(tools[0]["strict"])
 
 
+    def test_gemini_tool_call_metadata_and_thought_signature_survive_round_trip(self):
+        original = {
+            "role": "assistant", "content": None,
+            "tool_calls": [{
+                "id": "call_gemini_1", "type": "function",
+                "function": {"name": "read_file", "arguments": '{"path":"README.md"}'},
+                "extra_content": {"google": {"thought_signature": "opaque-gemini-signature"}},
+            }],
+            "provider_extension": {"future_field": "keep-me"},
+        }
+        parsed = online_models._chat_response_message({"choices": [{"message": original}]})
+        history = [
+            {"role": "system", "content": "System policy."},
+            {"role": "user", "content": "Inspect the README."},
+            {"role": "assistant", "content": "", "tool_calls": parsed["tool_calls"],
+             "provider_message": parsed["provider_message"]},
+            {"role": "tool", "tool_name": "read_file", "tool_call_id": "call_gemini_1", "content": "README contents"},
+        ]
+        request_messages = online_models._normalise_chat_messages(history)
+        self.assertEqual(request_messages[2], original)
+        self.assertEqual(request_messages[3]["tool_call_id"], "call_gemini_1")
+
+    def test_chat_messages_merge_system_instructions_at_the_beginning(self):
+        messages = [
+            {"role": "user", "content": "First user turn."},
+            {"role": "system", "content": "Late policy instruction."},
+            {"role": "assistant", "content": "Acknowledged."},
+            {"role": "system", "content": "Another system instruction."},
+            {"role": "user", "content": "Second user turn."},
+        ]
+        result = online_models._normalise_chat_messages(messages)
+        self.assertEqual(result[0]["role"], "system")
+        self.assertEqual(result[0]["content"], "Late policy instruction.\\n\\nAnother system instruction.")
+        self.assertEqual(sum(item["role"] == "system" for item in result), 1)
+        self.assertEqual([item["role"] for item in result[1:]], ["user", "assistant", "user"])
+
 if __name__ == "__main__":
     unittest.main()
