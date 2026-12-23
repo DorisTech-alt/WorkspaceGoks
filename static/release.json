@@ -1,0 +1,16 @@
+{
+  "product": "WorkspaceGoks",
+  "version": "1.2.0",
+  "published": "2026-12-23",
+  "developer": "Oyafunke adewunmi joel",
+  "publisher": "Oyafunke adewunmi joel",
+  "support_email": "wunmiade69@gmail.com",
+  "summary": "A more focused interface with release information, an in-app guide and clearer creator attribution.",
+  "changes": [
+    "Added a dedicated Updates page with the bundled app version and release notes.",
+    "Moved longer getting-started and usage explanations into the Guide.",
+    "Added developer, publisher, support and creator-rights details.",
+    "Updated Windows installer version and publisher metadata.",
+    "Improved release packaging so the latest UI and metadata are included in the installer."
+  ]
+}
