@@ -1287,10 +1287,10 @@ def list_chats(q: str = ""):
         files = []
     # Search recent saved conversations instead of returning only the first 40.
     # Bound the scan and file size so a large history cannot stall the UI.
-    scan_limit = 400 if query else 40
+    scan_limit = 160 if query else 40
     for f in files[:scan_limit]:
         try:
-            if f.stat().st_size > 5 * 1024 * 1024:
+            if f.stat().st_size > 1 * 1024 * 1024:
                 continue
             d = json.loads(f.read_text("utf-8"))
             item = {"id": d["id"], "title": redact_secrets(d["title"]), "updated": d["updated"]}

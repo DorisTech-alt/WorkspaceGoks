@@ -937,8 +937,8 @@ async function loadChats(query=''){
   list.forEach(c => {
     const row = el('div', 'chatrow' + (c.id === sid ? ' on' : ''));
     const label = query.trim() && c.snippet ? c.title + ' · ' + c.snippet : c.title;
-    const t = el('button', 't', label); t.type = 'button'; t.title = c.title + (c.snippet ? '\\n' + c.snippet : ''); t.onclick = () => openChat(c.id);
-    const x = el('button', 'x', '\\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Delete chat');
+    const t = el('button', 't', label); t.type = 'button'; t.title = c.title + (c.snippet ? '\n' + c.snippet : ''); t.onclick = () => openChat(c.id);
+    const x = el('button', 'x', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Delete chat');
     x.onclick = async () => { await fetch('/api/chats/' + c.id, {method:'DELETE'}); if (c.id === sid) location.reload(); else loadChats($('#chat-search')?.value||''); };
     row.append(t, x); box.append(row);
   });
@@ -953,7 +953,7 @@ $('#chat-search')?.addEventListener('input',()=>{
 async function openChat(id){
   if (controller) controller.abort();
   const msgs = await (await fetch('/api/chats/' + id)).json();
-  sid = id; renderHistory(msgs); loadChats();
+  sid = id; renderHistory(msgs); loadChats($('#chat-search')?.value||'');
 }
 
 // ----- messages -----
