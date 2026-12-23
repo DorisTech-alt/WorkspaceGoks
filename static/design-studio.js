@@ -827,8 +827,8 @@
     if(previewWrap && typeof ResizeObserver!=="undefined")new ResizeObserver(layoutPreview).observe(previewWrap);
     window.addEventListener("resize",layoutPreview);
     updateZoomUI();
-    $("studio-copy-html")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-html-code").value).then(()=>note("HTML copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
-    $("studio-copy-css")?.addEventListener("click",()=>navigator.clipboard.writeText($("studio-css-code").value).then(()=>note("CSS copied."),()=>note("Clipboard access is unavailable in this browser.",true)));
+    $("studio-copy-html")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-html-code").value);note(ok?"HTML copied.":"Clipboard copy failed. Select the HTML and press Ctrl+C.",!ok);});
+    $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});
     $("studio-apply-source")?.addEventListener("click",applySource);
     $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));
     $("studio-download-css")?.addEventListener("click",()=>downloadSourceFile("styles.css",$("studio-css-code").value,"text/css;charset=utf-8"));

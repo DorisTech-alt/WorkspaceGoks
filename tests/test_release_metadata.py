@@ -9,9 +9,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 class ReleaseMetadataTests(unittest.TestCase):
     def test_release_version_and_owner_details_are_consistent(self):
         release = json.loads((ROOT / "static" / "release.json").read_text("utf-8"))
-        self.assertEqual(release["version"], "1.2.0")
+        self.assertEqual(release["version"], "1.3.0")
         self.assertEqual(release["developer"], "Oyafunke adewunmi joel")
         self.assertEqual(release["publisher"], "Oyafunke adewunmi joel")
+        self.assertEqual(release["company"], "Adegoke Technologies Limited")
         self.assertEqual(release["support_email"], "wunmiade69@gmail.com")
 
     def test_new_pages_and_rights_are_bundled_in_frontend(self):
@@ -19,16 +20,23 @@ class ReleaseMetadataTests(unittest.TestCase):
         for marker in ('id="guide"', 'id="updates"', 'id="about"', 'id="guideBtn"', 'id="updatesBtn"', 'id="aboutBtn"', 'release.json'):
             self.assertIn(marker, html)
         self.assertIn("Oyafunke adewunmi joel", html)
+        self.assertIn("Adegoke Technologies Limited", html)
+        self.assertIn("Copy chat", html)
+        self.assertIn("Share chat", html)
+        self.assertIn("addEventListener('paste'", html)
+        self.assertIn("async function copyTextToClipboard", html)
+        self.assertIn("simple user guide", html)
+        self.assertNotIn("Online models receive the same active Workbench tools", html)
         self.assertIn("wunmiade69@gmail.com", html)
 
     def test_installer_and_executable_metadata_match_release(self):
         installer = (ROOT / "installer.iss").read_text("utf-8")
         version_info = (ROOT / "version_info.txt").read_text("utf-8")
-        self.assertIn('#define AppVersion "1.2.0"', installer)
+        self.assertIn('#define AppVersion "1.3.0"', installer)
         self.assertIn("AppPublisher=Oyafunke adewunmi joel", installer)
-        self.assertIn("VersionInfoCompany=Oyafunke adewunmi joel", installer)
-        self.assertIn("StringStruct('CompanyName', 'Oyafunke adewunmi joel')", version_info)
-        self.assertIn("StringStruct('ProductVersion', '1.2.0')", version_info)
+        self.assertIn("VersionInfoCompany=Adegoke Technologies Limited", installer)
+        self.assertIn("StringStruct('CompanyName', 'Adegoke Technologies Limited')", version_info)
+        self.assertIn("StringStruct('ProductVersion', '1.3.0')", version_info)
 
     def test_creator_usage_terms_are_packaged(self):
         terms = (ROOT / "PRODUCT-RIGHTS.md").read_text("utf-8")

@@ -2,10 +2,11 @@
 
 **Product:** WorkspaceGoks (Workbench desktop application)  
 **Developer and publisher:** Oyafunke adewunmi joel  
+**Company:** Adegoke Technologies Limited  
 **Support:** wunmiade69@gmail.com  
-**Version:** 1.2.0
+**Version:** 1.3.0
 
-WorkspaceGoks is a product created by Oyafunke adewunmi joel.
+WorkspaceGoks is a product created by Oyafunke adewunmi joel and associated with Adegoke Technologies Limited.
 
 Users may use WorkspaceGoks for their own personal or business work. Users may not sell, resell, sublicense, rent, or charge another person for access to, use of, or distribution of this product unless they first request and receive the creator's written permission.
 

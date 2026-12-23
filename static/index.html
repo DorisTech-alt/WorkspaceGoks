@@ -56,6 +56,12 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .msg-actions button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:4px;padding:3px 9px;font-size:.75rem;cursor:pointer}
 .msg-actions button:hover{border-color:var(--accent);color:var(--accent)}
 .msg-actions .retry{border-color:var(--warn);color:var(--warn)}
+.msg-actions .share-message{border-color:#8B9BA2}
+.chat-toolbar{max-width:48.75rem;margin:0 auto 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.chat-toolbar .hint{font-size:.75rem;color:var(--muted);margin:0 0 0 4px}
+#chat-action-status{font-size:.75rem;color:var(--muted);min-height:1em}
+textarea{user-select:text;-webkit-user-select:text}
+.msg,.msg *{user-select:text;-webkit-user-select:text}
 .user img{display:block;max-height:120px;margin-top:8px;border-radius:3px}
 .text code,.error code{font:0.8125rem var(--mono);background:#E3E9EA;padding:1px 5px;border-radius:3px}
 pre.code{position:relative;background:#16232A;color:#DDE8EB;border-radius:4px;padding:14px 14px 12px;overflow:auto;margin:10px 0;font:0.8125rem/1.5 var(--mono)}
@@ -372,7 +378,14 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 </aside>
 
 <main id="main">
-  <div id="log"><div class="col" id="thread" role="region" aria-label="Conversation">
+  <div id="log">
+    <div class="chat-toolbar" role="group" aria-label="Conversation actions">
+      <button class="mini" id="copy-chat" type="button">Copy chat</button>
+      <button class="mini" id="share-chat" type="button">Share chat</button>
+      <span class="hint">Copy or share the full conversation, including visible work and tool results.</span>
+      <span id="chat-action-status" role="status" aria-live="polite"></span>
+    </div>
+    <div class="col" id="thread" role="region" aria-label="Conversation">
     <div class="empty" id="empty">
       <h2>What are we working on?</h2>
       <p>Ask a question, build something, or work with your files. Choose a starting task below.</p>
@@ -386,6 +399,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
     <div class="thumbs" id="thumbs"></div>
     <div class="row">
       <button class="btn" id="attach" type="button" title="Attach files or images without credentials">Attach</button>
+      <button class="btn" id="paste" type="button" title="Paste text from the clipboard">Paste</button>
       <textarea id="input" rows="1" aria-label="Message to Workbench" placeholder="Ask, or describe a task. Enter to send. Start with /lesson to save a mistake you want remembered."></textarea>
       <button class="btn primary" id="send" type="button">Send</button>
     </div>
@@ -599,16 +613,20 @@ Has the contract been approved?"></textarea>
   </div>
 </section>
 
-<section id="guide" class="info-page" hidden aria-label="Workbench guide">
-  <header class="info-head"><div><h2>Workbench guide</h2><p>Quick help for the main tools. Keep Chat focused; come here when you need instructions.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+<section id="guide" class="info-page" hidden aria-label="WorkspaceGoks human-friendly guide">
+  <header class="info-head"><div><h2>WorkspaceGoks — simple user guide</h2><p>Step-by-step help in everyday language. Start with the first card, then open the section you need.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
   <div class="info-content">
-    <article class="info-card"><h3>Start a conversation</h3><ol><li>Choose a model from the sidebar.</li><li>Type a task or question in Chat and press Enter or Send.</li><li>Use Attach to include supported files or images.</li><li>Review approval prompts before allowing file writes, commands or external actions.</li></ol></article>
-    <article class="info-card"><h3>Models: online and local</h3><p>Open Skills, knowledge, settings → Models to configure online providers or install local Ollama models. Online providers require their own valid API key. Local models require Ollama installed and running on this computer.</p></article>
-    <article class="info-card"><h3>Work with projects</h3><p>Set the file-access level in the sidebar. Workspace-only is the safest default. Use Rules & project safety to inspect a project, review rules, create checkpoints and run available validation. Commands and writes may require approval.</p></article>
-    <article class="info-card"><h3>Design and build</h3><p>Use Design library for reusable components, templates and UX guidance. Use Visual studio to compose responsive layouts and export editable HTML/CSS or React/Vite projects.</p></article>
-    <article class="info-card"><h3>Chats, memory and attachments</h3><p>Saved conversations appear in the sidebar. Copy controls are available on messages and replies. Use /lesson followed by a short note in Chat to save a lesson. Do not attach passwords, private keys or API secrets.</p></article>
-    <article class="info-card"><h3>Phone companion</h3><p>The Android companion connects to Workbench running on your laptop over a trusted private Wi-Fi network. Pair it from Settings → Connections. Keep laptop access disabled when you are not using it; never expose the local service to public networks.</p></article>
-    <article class="info-card"><h3>Need more help?</h3><p>Contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include your app version and a short description of the problem. Do not send API keys, passwords or signing files.</p></article>
+    <article class="info-card"><h3>1. Your first conversation</h3><ol><li>Look at the Chat model menu in the left sidebar and choose a model.</li><li>Click the message box at the bottom. Type what you need in ordinary language, then press Enter or select Send. Use Shift+Enter for a new line.</li><li>Be clear about the result you want. For example: “Check my project, explain the problem, then suggest a safe fix.”</li><li>When the app asks permission to change files, run a command or contact an outside service, read the request before approving it.</li></ol><p>You do not need to know special commands to chat. Just describe the work.</p></article>
+    <article class="info-card"><h3>2. Paste, attach, copy and share</h3><ol><li>Use Paste or press Ctrl+V while the message box is selected to insert copied text. Use Attach to choose a file or picture from your computer.</li><li>After a message or reply, use Copy to copy that item. Use Share to send it through a sharing option supported by Windows; when sharing is unavailable, the app copies the text instead.</li><li>Use Copy chat or Share chat above the conversation to copy or share the whole conversation, including work results and tool output.</li><li>In Visual studio, use Copy HTML or Copy CSS to copy the source code. You can also download the files.</li></ol><p>Never attach passwords, API keys, private keys, recovery codes or other secrets.</p></article>
+    <article class="info-card"><h3>3. Choose an AI model</h3><p><strong>Local model:</strong> runs on this computer through Ollama. It can work without sending prompts to an online AI provider, but it uses your computer’s memory and processing power. Ollama must be installed and running.</p><p><strong>Online model:</strong> uses a provider account and internet connection. Open Skills, knowledge, settings → Connections → Online AI providers. Choose a provider, enter its API key and model details, save it, then select the model from Chat model in the sidebar. Use Fetch available models when the provider supports it. Each provider sets its own limits and charges.</p><p>If a provider reports a quota limit, wait for its reset or check its account plan. If it reports an invalid request, copy the error and check the provider’s API format and model compatibility.</p></article>
+    <article class="info-card"><h3>4. Install and manage local models</h3><ol><li>Open Skills, knowledge, settings → Models.</li><li>Start with Recommended for this laptop. Choose a model for the kind of work you do and follow its download/install controls.</li><li>Installed models appear under Installed in Ollama. Downloaded GGUF files are listed separately from models installed in Ollama.</li><li>Use Resource manager to check memory and disk space. Unload models from RAM when you need memory back. Clean safe temporary files only removes eligible temporary download pieces; it does not uninstall your models or delete projects.</li></ol><p>Large models need more memory and may respond slowly on a small computer.</p></article>
+    <article class="info-card"><h3>5. Use your chats and saved knowledge</h3><p>Your saved chats appear in the Chats list on the left. Select a chat to reopen it, or choose New chat to begin another conversation. Copy and Share are available on individual messages and for the full conversation.</p><p>Open Skills, knowledge, settings → Personality to set a preferred tone and standing instructions. Use Skills to save reusable instructions for specialist work. Use Knowledge to view, add or remove helpful notes. In Chat, type <code>/lesson</code> followed by a mistake and its fix to save a lesson, or <code>/remember</code> followed by a note to save a fact.</p></article>
+    <article class="info-card"><h3>6. Use Design library</h3><p>Design library is a collection of ready-made design building blocks. Choose Components for individual interface parts, Page templates for a complete page layout, Theme presets for colours and styles, UX playbooks for design advice, Open-source for references, or Images to find pictures. Open an item to preview it and read its usage notes. Copy or export code where available.</p></article>
+    <article class="info-card"><h3>7. Use Visual studio</h3><ol><li>Open Visual studio from the left sidebar. Start a New design or open one of your saved designs.</li><li>Use the left panel to add a section, heading, text, button, image or product card. Select an item on the canvas to edit its words, colour and spacing in Properties.</li><li>Use Layers to select, reorder or place items inside sections. Use Undo and Redo when you make a change you do not want.</li><li>Switch between Phone, Tablet and Desktop to check the layout at different sizes. Save your design when you are happy.</li><li>Use HTML/CSS ZIP or React/Vite ZIP to export your design. Open Generated code to edit HTML and CSS, apply your edits to the preview, then copy or download each file.</li></ol><p>Use the image library or upload your own images. Check image licences and attribution before publishing a website.</p></article>
+    <article class="info-card"><h3>8. Work safely with project files</h3><p>Set File access in the sidebar. Workspace folder only is the safest setting for normal work. Choose a wider setting only when the task really needs it. Attach or open the files you want the assistant to inspect, and tell it which result you expect.</p><p>Open Rules &amp; project safety to review project rules, research records, inspect a project, create a backup checkpoint and run validation. A checkpoint is a safety copy. Validation checks the result; it does not guarantee that every feature of your project works. Review the report and any detected changes before restoring or reverting anything.</p></article>
+    <article class="info-card"><h3>9. Tools, connections and specialist helpers</h3><p>In Skills, knowledge, settings → Tools, turn tools on or off depending on the task. Tools give the assistant ways to inspect files and carry out approved work. In Connections, set up MCP servers only when you need an external service. Keep credentials private and prefer environment variables for secrets.</p><p>Open Sub-agents to ask specialist helpers to review a task, such as planning, design, frontend, backend, testing or security. They return findings for the main assistant to review. Read the findings before deciding what to do next.</p></article>
+    <article class="info-card"><h3>10. Connect the Android companion</h3><p>Keep your phone and laptop on the same trusted private Wi-Fi network. Open Settings → Connections on the laptop and enable phone pairing. Follow the pairing instructions in the Android companion. Turn laptop access off when you finish. Do not expose the local service to the public internet.</p></article>
+    <article class="info-card"><h3>11. Updates, company and support</h3><p>Open Updates to see the version installed on this computer and its release notes. To update, download the newest WorkbenchSetup.exe, close Workbench and run the installer over the existing installation. Open this page again to check the installed version.</p><p>WorkspaceGoks is developed by Oyafunke adewunmi joel and associated with <strong>Adegoke Technologies Limited</strong>. For help, email <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include the app version and the error message, but never send passwords, API keys or private signing files.</p></article>
   </div>
 </section>
 
@@ -629,7 +647,7 @@ Has the contract been approved?"></textarea>
 <section id="about" class="info-page" hidden aria-label="About WorkspaceGoks">
   <header class="info-head"><div><h2>About & rights</h2><p>Product ownership, publisher details and support.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
   <div class="info-content">
-    <article class="info-card"><h3>WorkspaceGoks</h3><dl class="about-list"><dt>Developer</dt><dd>Oyafunke adewunmi joel</dd><dt>Publisher</dt><dd>Oyafunke adewunmi joel</dd><dt>Support</dt><dd><a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a></dd><dt>Application version</dt><dd id="about-version">Loading…</dd></dl></article>
+    <article class="info-card"><h3>WorkspaceGoks</h3><dl class="about-list"><dt>Developer</dt><dd>Oyafunke adewunmi joel</dd><dt>Publisher</dt><dd>Oyafunke adewunmi joel</dd><dt>Company</dt><dd>Adegoke Technologies Limited</dd><dt>Support</dt><dd><a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a></dd><dt>Application version</dt><dd id="about-version">Loading…</dd></dl></article>
     <article class="info-card rights-card"><h3>Creator rights and usage terms</h3><p>WorkspaceGoks is a product created by Oyafunke adewunmi joel. Users may use the product for their own work, but may not sell, resell, sublicense, or charge another person for access to or distribution of this product without first requesting and receiving the creator’s written permission.</p><p>Do not remove or misrepresent the developer and publisher attribution. For commercial licensing or permission requests, contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>.</p></article>
   </div>
 </section>
@@ -708,7 +726,7 @@ Has the contract been approved?"></textarea>
       <label class="f"><span>API key</span><input id="online-key" type="password" autocomplete="new-password" placeholder="Paste provider API key (leave blank to keep saved key)"></label>
       <label class="f"><span>Model IDs · one per line</span><textarea id="online-models" style="min-height:76px" spellcheck="false">deepseek-flash</textarea></label>
       <div class="actions"><button class="mini" id="online-fetch-models" type="button">Fetch available models</button><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
-      <p class="sub">Choose an online model in the Chat model selector after saving. Online models receive the same active Workbench tools as local models, including run_subagents. File writes, shell commands, server starts, deployments and external mutations still require the existing approval and permission checks. Specialist sub-agents return reviewable findings; the parent model carries out approved changes.</p>
+      <p class="sub">Save the provider, then choose one of its models in the Chat model selector.</p>
       <p class="sub"><strong>Xingchi note:</strong> use the Responses protocol and the base URL above. The provider may enforce a client allowlist; a valid API key alone does not guarantee a custom Workbench connection. Workbench will report provider restrictions and will not impersonate another client.</p>
     </section>
     <section class="remote-access-panel" aria-labelledby="remote-access-title">
@@ -924,12 +942,44 @@ async function openChat(id){
 }
 
 // ----- messages -----
+async function copyTextToClipboard(text){
+  const value=String(text??'');if(!value)return false;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return true;}}catch(_){}
+  const area=document.createElement('textarea');area.value=value;area.setAttribute('readonly','');
+  area.style.cssText='position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none;';
+  document.body.append(area);area.focus();area.select();area.setSelectionRange(0,area.value.length);
+  let copied=false;try{copied=document.execCommand('copy');}catch(_){}area.remove();return copied;
+}
+window.WorkbenchClipboard={copy:copyTextToClipboard};
+function messagePlainText(container){
+  if(!container)return'';
+  const clone=container.cloneNode(true);clone.querySelectorAll('.msg-actions,button,.ask').forEach(node=>node.remove());
+  clone.querySelectorAll('details').forEach(node=>node.open=true);
+  return (clone.innerText||clone.textContent||'').replace(/\n{3,}/g,'\n\n').trim();
+}
 function addCopyAction(container,text,label='Copy'){
-  if(!container||!String(text||'').trim())return;
+  if(!container)return;
+  const value=String(text||messagePlainText(container)).trim();if(!value)return;
   container.querySelector('.msg-actions')?.remove();
-  const actions=el('div','msg-actions'),copy=el('button','',label);
-  copy.type='button';copy.dataset.copyText=String(text);copy.setAttribute('aria-label',label+' message');
-  actions.append(copy);container.append(actions);
+  const actions=el('div','msg-actions'),copy=el('button','',label),share=el('button','share-message','Share');
+  copy.type='button';copy.dataset.copyText=value;copy.setAttribute('aria-label',label);
+  share.type='button';share.dataset.shareText=value;share.setAttribute('aria-label','Share message');
+  actions.append(copy,share);container.append(actions);
+}
+async function shareText(text){
+  const value=String(text||'').trim();if(!value)return'Nothing to share.';
+  if(typeof navigator.share==='function'){
+    try{await navigator.share({title:'WorkspaceGoks',text:value});return'Shared.';}
+    catch(error){if(error?.name==='AbortError')return'Share cancelled.';}
+  }
+  return await copyTextToClipboard(value)?'Sharing is not available here; copied instead.':'Could not access sharing or clipboard. Select the text and press Ctrl+C.';
+}
+function conversationPlainText(){
+  const entries=Array.from(thread.querySelectorAll('.msg')).map(node=>{
+    const value=messagePlainText(node);if(!value)return'';
+    return (node.classList.contains('user')?'You':'Workbench')+':\n'+value;
+  }).filter(Boolean);
+  return entries.join('\n\n').trim();
 }
 function addRetryAction(container,payload){
   const actions=container.querySelector('.msg-actions')||el('div','msg-actions');
@@ -1055,6 +1105,7 @@ function renderHistory(msgs){
       if (id) toolResult({id, result: m.content, declined: m.content.startsWith('The user declined')});
     }
   }
+  thread.querySelectorAll('.msg').forEach(node=>addCopyAction(node,messagePlainText(node),node.classList.contains('user')?'Copy message':'Copy reply'));
   if (!msgs.length) location.reload();
   scroll(true);
 }
@@ -1090,7 +1141,7 @@ async function runChatRequest(payload,targetBot){
     }
   }
   clearStatus();
-  if(completed){const texts=targetBot.querySelectorAll('.text');const answer=Array.from(texts).map(n=>n.innerText||n.textContent||'').join('\n\n').trim();if(answer)addCopyAction(targetBot,answer,'Copy reply');}
+  if(completed){const answer=messagePlainText(targetBot);if(answer)addCopyAction(targetBot,answer,'Copy reply');}
   if(!controller){sendBtn.textContent='Send';sendBtn.classList.remove('stop');}
   announce(completed?'Reply finished':'Message attempt finished');pollStatus();loadChats();
 }
@@ -1135,17 +1186,54 @@ async function addFile(f){
 $('#attach').onclick = () => $('#file').click();
 $('#file').onchange = async e => { for (const f of e.target.files) await addFile(f); e.target.value = ''; renderThumbs(); };
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+input.addEventListener('paste',e=>{
+  const pasted=e.clipboardData?.getData('text/plain');
+  if(typeof pasted!=='string'||!pasted)return;
+  e.preventDefault();
+  const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+  input.setRangeText(pasted,start,end,'end');input.dispatchEvent(new Event('input',{bubbles:true}));
+});
 input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
+$('#paste').onclick=async()=>{
+  input.focus();
+  try{
+    if(!navigator.clipboard?.readText)throw new Error('Clipboard reading is not available.');
+    const pasted=await navigator.clipboard.readText();
+    if(!pasted){announce('There is no plain text on the clipboard.');return;}
+    const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+    input.setRangeText(pasted,start,end,'end');input.dispatchEvent(new Event('input',{bubbles:true}));
+    announce('Pasted from clipboard.');
+  }catch(_){announce('Clipboard access was blocked. Click the message box and press Ctrl+V.');}
+};
 sendBtn.onclick = send;
 $('#empty').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { input.value = e.target.textContent; input.focus(); } });
-thread.addEventListener('click',e=>{
+thread.addEventListener('click',async e=>{
   const button=e.target.closest('button');if(!button)return;
   if(button.dataset.copyText!==undefined){
-    navigator.clipboard.writeText(button.dataset.copyText).then(()=>{const old=button.textContent;button.textContent='Copied';setTimeout(()=>button.textContent=old,1200);}).catch(()=>{button.textContent='Copy unavailable';});
+    const old=button.textContent,ok=await copyTextToClipboard(button.dataset.copyText);
+    button.textContent=ok?'Copied':'Copy failed';announce(ok?'Copied to clipboard.':'Clipboard copy failed.');
+    setTimeout(()=>{button.textContent=old;},1400);
+  }else if(button.dataset.shareText!==undefined){
+    const old=button.textContent,result=await shareText(button.dataset.shareText);
+    button.textContent=result==='Shared.'?'Shared':result.includes('copied')?'Copied':'Share';
+    announce(result);setTimeout(()=>{button.textContent=old;},1800);
   }else if(button.classList.contains('copy')){
-    navigator.clipboard.writeText(button.parentElement.querySelector('code').textContent).then(()=>{button.textContent='Copied';setTimeout(()=>button.textContent='Copy',1200);});
+    const code=button.parentElement.querySelector('code')?.textContent||'';
+    const old=button.textContent,ok=await copyTextToClipboard(code);
+    button.textContent=ok?'Copied':'Copy failed';announce(ok?'Code copied.':'Clipboard copy failed.');
+    setTimeout(()=>{button.textContent=old;},1400);
   }
 });
+$('#copy-chat').onclick=async()=>{
+  const value=conversationPlainText(),status=$('#chat-action-status');
+  if(!value){status.textContent='There is no conversation to copy yet.';return;}
+  const ok=await copyTextToClipboard(value);status.textContent=ok?'Conversation copied.':'Copy failed. Select the conversation and press Ctrl+C.';
+};
+$('#share-chat').onclick=async()=>{
+  const value=conversationPlainText(),status=$('#chat-action-status');
+  if(!value){status.textContent='There is no conversation to share yet.';return;}
+  status.textContent=await shareText(value);
+};
 $('#new').onclick = () => location.reload();
 
 
@@ -1942,7 +2030,7 @@ $('#project-validate').onclick=async()=>{const path=$('#project-path').value.tri
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller && !dlg.open) controller.abort(); });
 
 async function loadReleaseInfo(){
-  const fallback={version:'1.2.0',published:'2026-12-23',summary:'A more focused interface with release information, an in-app guide and clearer creator attribution.',changes:['Added a dedicated Updates page with the bundled app version and release notes.','Moved longer getting-started and usage explanations into the Guide.','Added developer, publisher, support and creator-rights details.','Updated Windows installer version and publisher metadata.','Improved release packaging so the latest UI and metadata are included in the installer.']};
+  const fallback={version:'1.3.0',published:'2026-12-23',summary:'Simpler guidance, reliable clipboard actions, conversation sharing and company attribution.',changes:['Added copy and share actions for individual messages and full conversations.','Improved clipboard support for pasting and copying in the desktop app.','Expanded the Guide with plain-language steps for the main features.','Added Adegoke Technologies Limited company details.','Removed unnecessary provider capability wording from the online provider setup page.']};
   let data=fallback;
   try{const r=await fetch('/static/release.json?'+Date.now(),{cache:'no-store'});if(r.ok)data=await r.json();}catch(e){}
   const v='v'+(data.version||fallback.version);
