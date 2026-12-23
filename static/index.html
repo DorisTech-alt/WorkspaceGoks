@@ -144,6 +144,20 @@ dialog[open]{display:flex;flex-direction:column}
 [hidden]{display:none!important}
 textarea,.btn,.mini,.f input,.f select,.f textarea,.ask button,.empty button{border-color:var(--border)}
 .rail select,.rail button.new{border-color:#6F8794}
+.info-page{display:flex;flex-direction:column;min-height:0;overflow:auto;background:var(--panel);padding:clamp(16px,3vw,34px)}
+.info-head{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:980px;width:100%;margin:0 auto 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.info-head h2{font-size:1.35rem;margin:0 0 3px}.info-head p{margin:0;color:var(--muted);font-size:.85rem}
+.info-content{width:100%;max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;align-content:start}
+.info-card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:16px 18px;min-width:0}
+.info-card h3{font-size:1rem;margin:0 0 9px}.info-card p{font-size:.875rem;margin:7px 0;line-height:1.55}.info-card ol{padding-left:20px;margin:8px 0;font-size:.875rem}.info-card li{padding:2px 0}
+.info-card a{color:var(--accent);font-weight:600}.info-back{flex:none}
+.welcome-guide{font-size:.85rem!important;margin-top:14px!important}.welcome-guide a{color:var(--accent);font-weight:650}
+.version-row{display:flex;justify-content:space-between;gap:12px;align-items:center}.version-row h3{font-size:1.35rem;margin:3px 0}
+.version-pill{border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:.75rem;color:var(--accent);white-space:nowrap}
+.release-entry{border-top:1px solid var(--line);padding:12px 0}.release-entry h4{margin:0 0 6px;font-size:.9rem}.release-entry ul{padding-left:20px;margin:5px 0;font-size:.85rem}
+.about-list{display:grid;grid-template-columns:max-content 1fr;gap:7px 16px;font-size:.875rem;margin:10px 0}.about-list dt{font-weight:650}.about-list dd{margin:0;overflow-wrap:anywhere}
+.rights-card{border-left:4px solid var(--accent)}
+@media(max-width:620px){.info-head{align-items:flex-start}.info-head p{max-width:38ch}.info-page{padding:14px}.info-card{padding:14px}}
 .skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:8px 14px;z-index:100;border-radius:0 0 4px 0}
 .skip:focus{left:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -323,6 +337,9 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <div><button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button></div>
   <div><button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button></div>
   <div><button class="new" id="govBtn" type="button" aria-pressed="false">Rules & project safety</button></div>
+  <div><button class="new" id="guideBtn" type="button" aria-pressed="false">Guide</button></div>
+  <div><button class="new" id="updatesBtn" type="button" aria-pressed="false">Updates</button></div>
+  <div><button class="new" id="aboutBtn" type="button" aria-pressed="false">About & rights</button></div>
   <div><button class="new" id="brainBtn" type="button">Skills, knowledge, settings</button></div>
   <div class="mem">
     <span class="lbl">Memory in use</span>
@@ -358,10 +375,11 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <div id="log"><div class="col" id="thread" role="region" aria-label="Conversation">
     <div class="empty" id="empty">
       <h2>What are we working on?</h2>
-      <p>Everything runs on this laptop. Commands and file writes wait for your approval.</p>
-      <button type="button">List the files in the workspace</button>
-      <button type="button">Search the web for the latest stable Vite version</button>
-      <button type="button">Write a hello-world Node server in server.js and start it</button>
+      <p>Ask a question, build something, or work with your files. Choose a starting task below.</p>
+      <button type="button">Inspect my workspace and explain its structure</button>
+      <button type="button">Help me build a website or app</button>
+      <button type="button">Find and fix a problem in my project</button>
+      <p class="welcome-guide">New here? Open <a href="#" id="welcome-guide-link">the Guide</a> for a quick walkthrough.</p>
     </div>
   </div></div>
   <div class="composer"><div class="col">
@@ -578,6 +596,41 @@ Has the contract been approved?"></textarea>
         <div id="permission-levels" class="gov-row"></div><div id="audit-list"></div>
       </article>
     </div>
+  </div>
+</section>
+
+<section id="guide" class="info-page" hidden aria-label="Workbench guide">
+  <header class="info-head"><div><h2>Workbench guide</h2><p>Quick help for the main tools. Keep Chat focused; come here when you need instructions.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+  <div class="info-content">
+    <article class="info-card"><h3>Start a conversation</h3><ol><li>Choose a model from the sidebar.</li><li>Type a task or question in Chat and press Enter or Send.</li><li>Use Attach to include supported files or images.</li><li>Review approval prompts before allowing file writes, commands or external actions.</li></ol></article>
+    <article class="info-card"><h3>Models: online and local</h3><p>Open Skills, knowledge, settings → Models to configure online providers or install local Ollama models. Online providers require their own valid API key. Local models require Ollama installed and running on this computer.</p></article>
+    <article class="info-card"><h3>Work with projects</h3><p>Set the file-access level in the sidebar. Workspace-only is the safest default. Use Rules & project safety to inspect a project, review rules, create checkpoints and run available validation. Commands and writes may require approval.</p></article>
+    <article class="info-card"><h3>Design and build</h3><p>Use Design library for reusable components, templates and UX guidance. Use Visual studio to compose responsive layouts and export editable HTML/CSS or React/Vite projects.</p></article>
+    <article class="info-card"><h3>Chats, memory and attachments</h3><p>Saved conversations appear in the sidebar. Copy controls are available on messages and replies. Use /lesson followed by a short note in Chat to save a lesson. Do not attach passwords, private keys or API secrets.</p></article>
+    <article class="info-card"><h3>Phone companion</h3><p>The Android companion connects to Workbench running on your laptop over a trusted private Wi-Fi network. Pair it from Settings → Connections. Keep laptop access disabled when you are not using it; never expose the local service to public networks.</p></article>
+    <article class="info-card"><h3>Need more help?</h3><p>Contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include your app version and a short description of the problem. Do not send API keys, passwords or signing files.</p></article>
+  </div>
+</section>
+
+<section id="updates" class="info-page" hidden aria-label="Application updates">
+  <header class="info-head"><div><h2>Updates</h2><p>Installed version, release notes and how to update safely.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+  <div class="info-content">
+    <article class="info-card">
+      <div class="version-row"><div><span class="muted">Installed application</span><h3 id="installed-version">Checking version…</h3></div><span class="version-pill" id="version-status">Bundled release</span></div>
+      <p id="update-summary" class="muted">Release information is included with this installation.</p>
+      <div id="release-notes"></div>
+      <div class="actions"><a class="mini" id="release-download" href="https://github.com/DorisTech-alt/WorkspaceGoks/releases/latest" target="_blank" rel="noopener">Open latest downloads</a><button class="mini" id="update-refresh" type="button">Refresh release notes</button></div>
+    </article>
+    <article class="info-card"><h3>Install an update</h3><ol><li>Download the newest <strong>WorkbenchSetup.exe</strong> from the project’s published release or verified build artifact.</li><li>Close Workbench and run the new installer. It uses the same Windows application identity and installs over the existing version.</li><li>Open Workbench and confirm the installed version on this page.</li></ol><p class="muted">Your chats, settings and downloaded data are stored separately in your Windows user profile and are not removed by a normal upgrade. Do not uninstall first unless support specifically asks you to.</p></article>
+    <article class="info-card"><h3>Update status</h3><p>This page reports the version bundled into the app you are running. It does not claim an update is installed merely because a newer download exists.</p></article>
+  </div>
+</section>
+
+<section id="about" class="info-page" hidden aria-label="About WorkspaceGoks">
+  <header class="info-head"><div><h2>About & rights</h2><p>Product ownership, publisher details and support.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+  <div class="info-content">
+    <article class="info-card"><h3>WorkspaceGoks</h3><dl class="about-list"><dt>Developer</dt><dd>Oyafunke adewunmi joel</dd><dt>Publisher</dt><dd>Oyafunke adewunmi joel</dd><dt>Support</dt><dd><a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a></dd><dt>Application version</dt><dd id="about-version">Loading…</dd></dl></article>
+    <article class="info-card rights-card"><h3>Creator rights and usage terms</h3><p>WorkspaceGoks is a product created by Oyafunke adewunmi joel. Users may use the product for their own work, but may not sell, resell, sublicense, or charge another person for access to or distribution of this product without first requesting and receiving the creator’s written permission.</p><p>Do not remove or misrepresent the developer and publisher attribution. For commercial licensing or permission requests, contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>.</p></article>
   </div>
 </section>
 
@@ -1888,7 +1941,42 @@ $('#project-validate').onclick=async()=>{const path=$('#project-path').value.tri
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller && !dlg.open) controller.abort(); });
 
-loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
+async function loadReleaseInfo(){
+  const fallback={version:'1.2.0',published:'2026-12-23',summary:'A more focused interface with release information, an in-app guide and clearer creator attribution.',changes:['Added a dedicated Updates page with the bundled app version and release notes.','Moved longer getting-started and usage explanations into the Guide.','Added developer, publisher, support and creator-rights details.','Updated Windows installer version and publisher metadata.','Improved release packaging so the latest UI and metadata are included in the installer.']};
+  let data=fallback;
+  try{const r=await fetch('/static/release.json?'+Date.now(),{cache:'no-store'});if(r.ok)data=await r.json();}catch(e){}
+  const v='v'+(data.version||fallback.version);
+  $('#installed-version').textContent=v;$('#about-version').textContent=v;
+  $('#update-summary').textContent=data.summary||fallback.summary;
+  const box=$('#release-notes');box.innerHTML='';
+  const entry=el('div','release-entry');entry.append(el('h4','',v+' · '+(data.published||fallback.published)));
+  const ul=el('ul');(data.changes||fallback.changes).forEach(item=>ul.append(el('li','',item)));entry.append(ul);box.append(entry);
+  $('#version-status').textContent='Version bundled with this app';
+}
+function openInfoPage(id){
+  const pages=['guide','updates','about'];
+  document.querySelector('main').hidden=true;$('#lib').hidden=true;$('#studio').hidden=true;$('#gov').hidden=true;
+  pages.forEach(name=>{const node=$('#'+name);if(node)node.hidden=name!==id;});
+  ['guideBtn','updatesBtn','aboutBtn'].forEach(name=>$('#'+name).setAttribute('aria-pressed',name.toLowerCase().startsWith(id)?'true':'false'));
+  $('#libBtn').setAttribute('aria-pressed','false');$('#govBtn').setAttribute('aria-pressed','false');
+  if(id==='updates'||id==='about')loadReleaseInfo();
+}
+function closeInfoPage(){
+  ['guide','updates','about'].forEach(id=>$('#'+id).hidden=true);
+  ['guideBtn','updatesBtn','aboutBtn'].forEach(id=>$('#'+id).setAttribute('aria-pressed','false'));
+  document.querySelector('main').hidden=false;input.focus();
+}
+$('#guideBtn').onclick=()=>openInfoPage('guide');
+$('#updatesBtn').onclick=()=>openInfoPage('updates');
+$('#aboutBtn').onclick=()=>openInfoPage('about');
+document.querySelectorAll('.info-back').forEach(b=>b.onclick=closeInfoPage);
+$('#welcome-guide-link').onclick=e=>{e.preventDefault();openInfoPage('guide');};
+$('#update-refresh').onclick=loadReleaseInfo;
+$('#app-rail').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||['guideBtn','updatesBtn','aboutBtn'].includes(b.id))return;
+  closeInfoPage();
+});
+loadModels(); pollStatus(); loadChats(); loadReleaseInfo(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
 <script>
 (()=>{const b=document.getElementById("mobile-menu-toggle"),r=document.getElementById("app-rail");if(!b||!r)return;const close=()=>{r.classList.remove("mobile-open");b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Open navigation");};b.addEventListener("click",()=>{const open=r.classList.toggle("mobile-open");b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",open?"Close navigation":"Open navigation");});r.addEventListener("click",e=>{if(e.target.closest("button")&&e.target.id!=="mobile-menu-toggle")close();});document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();
