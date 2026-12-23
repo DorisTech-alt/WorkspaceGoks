@@ -50,6 +50,8 @@ jobs:
           $ui = Get-ChildItem "dist/Workbench" -Filter "index.html" -Recurse | Where-Object { $_.FullName -match "[\\\\/]static[\\\\/]index.html$" } | Select-Object -First 1
           $release = Get-ChildItem "dist/Workbench" -Filter "release.json" -Recurse | Where-Object { $_.FullName -match "[\\\\/]static[\\\\/]release.json$" } | Select-Object -First 1
           if (!$ui -or !$release) { throw "The new UI or release metadata was not bundled into the downloadable app." }
+          $rights = Get-ChildItem "dist/Workbench" -Filter "PRODUCT-RIGHTS.md" -Recurse | Select-Object -First 1
+          if (!$rights) { throw "Creator rights terms were not bundled into the downloadable app." }
           $exeInfo = (Get-Item "dist/Workbench/Workbench.exe").VersionInfo
           if ($exeInfo.CompanyName -ne "Oyafunke adewunmi joel" -or $exeInfo.ProductVersion -ne "1.2.0") { throw "Windows executable publisher/version metadata is incorrect." }
           Get-FileHash "installer/WorkbenchSetup.exe" -Algorithm SHA256 | Format-List
