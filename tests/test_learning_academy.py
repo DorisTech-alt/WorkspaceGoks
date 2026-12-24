@@ -80,5 +80,15 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn('id="academy-code-preview"', html)
         self.assertIn("Content-Security-Policy", script)
 
+
+    def test_quizzes_explain_answers_and_projects_have_assessable_rubrics(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        for feature in ("quizExplanations", "academy-quiz-scores:v1", "academy-quiz-feedback",
+                        "projectRubrics", "data-rubric", "data-evidence"):
+            with self.subTest(feature=feature):
+                self.assertIn(feature, script)
+        css = (ROOT / "static" / "learning-academy.css").read_text(encoding="utf-8")
+        self.assertIn(".academy-rubric", css)
+
 if __name__ == "__main__":
     unittest.main()
