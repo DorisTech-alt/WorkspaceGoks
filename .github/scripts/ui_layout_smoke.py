@@ -313,7 +313,7 @@ def main():
                 {"role":"assistant","content":"Persisted assistant answer"},
             ]
             page.add_init_script(
-                "localStorage.setItem('goks-current-chat', " + json.dumps(saved_chat_id) + ");"
+                "try { localStorage.setItem('goks-current-chat', " + json.dumps(saved_chat_id) + "); } catch (_) {}"
                 "window.__goksClipboard='';window.__goksShared='';"
                 "window.GoksNativeClipboard={"
                 "copyText:(value)=>{window.__goksClipboard=String(value);return true;},"
