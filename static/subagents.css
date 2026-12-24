@@ -27,3 +27,15 @@
 .subagent-output{margin:0;padding:10px;border-radius:7px;background:#16232a;color:#dce7eb;white-space:pre-wrap;overflow-wrap:anywhere;max-height:360px;overflow:auto;font:.75rem/1.5 var(--mono)}
 .subagent-footnote{font-size:.72rem;color:var(--muted);line-height:1.45;margin:2px 0}
 @media(max-width:620px){.subagent-roles{grid-template-columns:1fr}.subagent-header{display:block}.subagent-limit{display:inline-block;margin:4px 0 8px}}
+
+.subagent-task-board{margin:16px 0 8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.subagent-board-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.subagent-board-head strong{font-size:.82rem}
+.subagent-board-list{display:flex;flex-direction:column;gap:8px}
+.subagent-task-row{border:1px solid var(--line);border-radius:8px;padding:9px 10px;background:#fff;min-width:0}
+.subagent-task-row-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.subagent-task-row-head strong{font-size:.76rem;min-width:0;overflow-wrap:anywhere}
+.subagent-task-message{font-size:.7rem;color:var(--muted);margin:3px 0 6px}
+.subagent-task-actions{display:flex;gap:7px;flex-wrap:wrap}
+.subagent-state.running{color:#326b9a}.subagent-state.queued{color:#8b6b24}
+.subagent-state.interrupted{color:#8b2924}

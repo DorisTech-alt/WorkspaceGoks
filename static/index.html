@@ -863,6 +863,19 @@ Has the contract been approved?"></textarea>
       <span class="saved" id="agents-status" role="status" aria-live="polite"></span>
       <button class="mini" id="agents-send" type="button" hidden>Send findings to chat</button>
     </div>
+    <section class="subagent-task-board" aria-label="Specialist task board">
+      <div class="subagent-board-head">
+        <strong>Task board</strong>
+        <button class="mini" id="agents-refresh" type="button">Refresh tasks</button>
+      </div>
+      <div id="agents-board" class="subagent-board-list" aria-live="polite">
+        <p class="muted">Saved specialist tasks will appear here.</p>
+      </div>
+    </section>
+    <section class="subagent-task-board" aria-label="Specialist task board">
+      <div class="subagent-board-head"><strong>Task board</strong><button class="mini" id="agents-refresh" type="button">Refresh tasks</button></div>
+      <div id="agents-board" class="subagent-board-list" aria-live="polite"><p class="muted">Saved specialist tasks will appear here.</p></div>
+    </section>
     <div class="subagent-results" id="agents-results" aria-live="polite">
       <p class="muted">Specialist results will appear here after a run.</p>
     </div>

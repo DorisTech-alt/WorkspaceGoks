@@ -36,6 +36,7 @@ import remote_access
 import remote_tls
 import design_studio
 import subagents
+import subagent_tasks
 from mcp_client import McpManager
 from paths import BUNDLE, DATA, NOWIN, WORKSPACE_DEFAULT
 
@@ -1402,6 +1403,50 @@ async def subagents_run(request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
     except Exception as e:
         return JSONResponse({"error": redact_secrets(str(e))[:400]}, status_code=502)
+
+
+@app.get("/api/subagents/tasks")
+def subagents_task_list():
+    return subagent_tasks.list_tasks()
+
+
+@app.post("/api/subagents/tasks")
+async def subagents_task_create(request: Request):
+    body = await request.json()
+    try:
+        task = await asyncio.to_thread(
+            subagent_tasks.create_task,
+            body.get("task", ""), body.get("roles"), body.get("model_ref", ""),
+            TOOL_FUNCS, active_tools(),
+        )
+        return JSONResponse(redact_payload(task), status_code=202)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": redact_secrets(str(exc))[:400]}, status_code=502)
+
+
+@app.get("/api/subagents/tasks/{task_id}")
+def subagents_task_get(task_id: str):
+    task = subagent_tasks.get_task(task_id)
+    if task is None:
+        return JSONResponse({"error": "Specialist task was not found."}, status_code=404)
+    return redact_payload(task)
+
+
+@app.post("/api/subagents/tasks/{task_id}/retry")
+async def subagents_task_retry(task_id: str):
+    try:
+        task = await asyncio.to_thread(
+            subagent_tasks.retry_task, task_id, TOOL_FUNCS, active_tools()
+        )
+        return JSONResponse(redact_payload(task), status_code=202)
+    except KeyError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    except Exception as exc:
+        return JSONResponse({"error": redact_secrets(str(exc))[:400]}, status_code=502)
 
 
 @app.get("/api/tools")

@@ -12,6 +12,89 @@
     backend_engineer:"Backend engineer",tester:"QA / tester",security_reviewer:"Security reviewer"
   };
 
+  async function loadTaskBoard() {
+    const board=byId("agents-board");
+    if(!board)return;
+    try{
+      const response=await fetch("/api/subagents/tasks");
+      const tasks=await response.json();
+      if(!response.ok)throw new Error(tasks.error||"Could not load specialist tasks.");
+      board.replaceChildren();
+      if(!tasks.length){
+        board.append(Object.assign(document.createElement("p"),{className:"muted",textContent:"No specialist tasks have been run yet."}));
+        return;
+      }
+      tasks.forEach(task=>{
+        const card=document.createElement("article");card.className="subagent-task-row";
+        const head=document.createElement("div");head.className="subagent-task-row-head";
+        const title=document.createElement("strong");title.textContent=task.task||"Specialist task";
+        const state=document.createElement("span");state.className="subagent-state "+task.status;state.textContent=task.status;
+        head.append(title,state);
+        const meta=document.createElement("small");meta.className="subagent-meta";
+        const progress=task.progress||{};
+        meta.textContent=(progress.finished||0)+"/"+(progress.total||task.roles_requested?.length||0)+" specialists finished · "+(task.roles_requested||[]).map(x=>roleLabels[x]||x).join(", ");
+        const note=document.createElement("p");note.className="subagent-task-message";note.textContent=task.message||"";
+        const actions=document.createElement("div");actions.className="subagent-task-actions";
+        const view=document.createElement("button");view.className="mini";view.type="button";view.textContent="View results";
+        view.addEventListener("click",()=>viewTask(task.id));
+        actions.append(view);
+        if(["partial","failed","interrupted"].includes(task.status)){
+          const retry=document.createElement("button");retry.className="mini";retry.type="button";retry.textContent="Retry";
+          retry.addEventListener("click",()=>retryTask(task.id,retry));
+          actions.append(retry);
+        }
+        card.append(head,meta,note,actions);board.append(card);
+      });
+    }catch(error){
+      board.textContent=error.message;
+    }
+  }
+
+  async function viewTask(taskId){
+    try{
+      const response=await fetch("/api/subagents/tasks/"+encodeURIComponent(taskId));
+      const task=await response.json();
+      if(!response.ok)throw new Error(task.error||"Could not open specialist task.");
+      lastReport={task:task.task,report:task};
+      renderReport(task);
+      statusText(task.message||"Loaded saved specialist task.");
+    }catch(error){statusText(error.message,true);}
+  }
+
+  async function monitorTask(taskId, taskText){
+    let latest=null;
+    for(let attempt=0;attempt<360;attempt++){
+      const response=await fetch("/api/subagents/tasks/"+encodeURIComponent(taskId),{cache:"no-store"});
+      const task=await response.json();
+      if(!response.ok)throw new Error(task.error||"Could not read specialist task status.");
+      latest=task;
+      await loadTaskBoard();
+      if(["completed","partial","failed","interrupted"].includes(task.status)){
+        lastReport={task:taskText,report:task};
+        renderReport(task);
+        return task;
+      }
+      statusText(task.message||"Specialist task is running · "+(task.progress?.finished||0)+"/"+(task.progress?.total||0)+" complete.");
+      await new Promise(resolve=>setTimeout(resolve,900));
+    }
+    statusText("This task is still running. It remains on the task board; use Refresh tasks to check it later.");
+    return latest;
+  }
+
+  async function retryTask(taskId, button){
+    button.disabled=true;
+    try{
+      const response=await fetch("/api/subagents/tasks/"+encodeURIComponent(taskId)+"/retry",{method:"POST"});
+      const task=await response.json();
+      if(!response.ok)throw new Error(task.error||"Could not retry specialist task.");
+      statusText("Retry queued.");
+      await loadTaskBoard();
+      const finished=await monitorTask(task.id,task.task);
+      statusText(finished?.message||"Retry finished.",finished?.status==="failed");
+    }catch(error){statusText(error.message,true);}
+    finally{button.disabled=false;}
+  }
+
   window.loadSubagentsPanel = async () => {
     try {
       const response=await fetch("/api/subagents/roles");
@@ -30,10 +113,13 @@
         modelSelect.replaceChildren(new Option("Use each specialist's configured local default",""));
         options.forEach(item=>modelSelect.add(new Option(item.label,item.id)));
       }
+      await loadTaskBoard();
     } catch(error) {
       statusText(error.message,true);
     }
   };
+
+  byId("agents-refresh")?.addEventListener("click",loadTaskBoard);
 
   function renderReport(report) {
     const root=byId("agents-results");
@@ -124,26 +210,28 @@
     if(task.length<8){statusText("Describe the task in at least 8 characters.",true);byId("agents-task").focus();return;}
     if(!roles.length){statusText("Select at least one specialist role.",true);return;}
     const button=byId("agents-run");
-    button.disabled=true;button.textContent="Running specialists…";byId("agents-send").hidden=true;
-    statusText("Sending the task to "+roles.length+" specialists…");
+    button.disabled=true;button.textContent="Queueing specialists…";byId("agents-send").hidden=true;
+    statusText("Adding the specialist run to the task board…");
     byId("agents-results").innerHTML="";
     try{
-      const response=await fetch("/api/subagents/run",{
+      const response=await fetch("/api/subagents/tasks",{
         method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({task,roles:roles.join(","),model_ref:byId("agents-model")?.value||""})
       });
       const data=await response.json();
-      if(!response.ok)throw new Error(data.error||"Specialist run failed.");
-      lastReport={task,report:data};
-      renderReport(data);
-      statusText(data.status==="completed"?"All specialist reviews completed.":data.status==="partial"?"Some specialists could not respond.":"No specialist returned a successful response.",data.status==="failed");
+      if(!response.ok)throw new Error(data.error||"Could not queue specialist task.");
+      await loadTaskBoard();
+      const finished=await monitorTask(data.id,task);
+      statusText(finished?.message||"Specialist task finished.",finished?.status==="failed");
     }catch(error){
       statusText(error.message,true);
       byId("agents-results").textContent=error.message;
     }finally{
       button.disabled=false;button.textContent="Run specialist review";
+      await loadTaskBoard();
     }
   });
+
 
   byId("agents-send")?.addEventListener("click",()=>{
     if(!lastReport)return;

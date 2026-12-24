@@ -228,7 +228,7 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
             "error": str(exc).replace("\\n", " ")[:500],
         }
 
-def run_subagents(task: str, roles=None, model_ref: str = "", tool_funcs=None, tool_specs=None) -> dict:
+def run_subagents(task: str, roles=None, model_ref: str = "", tool_funcs=None, tool_specs=None, progress_callback=None) -> dict:
     """Run specialists in parallel with a shared selectable model and a read-only tool sandbox."""
     task = _validate_task(task)
     selected = _roles(roles)
@@ -242,21 +242,32 @@ def run_subagents(task: str, roles=None, model_ref: str = "", tool_funcs=None, t
         raise ValueError("Choose a valid local or configured online model.")
     started = time.monotonic()
     results_by_role = {}
+
+    def notify(event):
+        if progress_callback is not None:
+            try:
+                progress_callback(event)
+            except Exception:
+                pass
+
     with ThreadPoolExecutor(max_workers=min(MAX_PARALLEL, len(selected)), thread_name_prefix="goks-agent") as pool:
         futures = {}
         for role in selected:
             model = chosen_model or model_for(role)
+            notify({"event": "role_started", "role": role, "model": model})
             futures[pool.submit(_run_one, role, task, model, tool_funcs, tool_specs)] = role
         for future in as_completed(futures):
             role = futures[future]
             try:
-                results_by_role[role] = future.result()
+                result = future.result()
             except Exception as exc:
-                results_by_role[role] = {
+                result = {
                     "role": role, "title": ROLES[role]["title"],
                     "model": chosen_model or model_for(role), "status": "error",
                     "error": str(exc).replace("\\n", " ")[:500],
                 }
+            results_by_role[role] = result
+            notify({"event": "role_finished", "role": role, "result": result})
     results = [results_by_role[role] for role in selected]
     remaining = MAX_TOTAL_RESULT_CHARS
     for item in results:
