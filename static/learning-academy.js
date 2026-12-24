@@ -182,7 +182,21 @@ function renderActivities(entry){
  if(sqlPractice)sqlPractice.hidden=c.id!=="sql";
  if(pythonPractice)pythonPractice.hidden=!["python","data-science","machine-learning"].includes(c.id);
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
- const pythonStarters={python:"name = \\"Ada\\"\\nfor number in range(1, 4):\\n    print(f\\\"Hello, {name}! Number {number}\\\")", "data-science":"import pandas as pd\\nsales = pd.DataFrame({\\\"region\\\": [\\\"North\\\", \\\"South\\\", \\\"North\\\"], \\\"revenue\\\": [120, 90, 80]})\\nprint(sales.groupby(\\\"region\\\")[\\\"revenue\\\"].sum())", "machine-learning":"from sklearn.model_selection import train_test_split\\nfrom sklearn.tree import DecisionTreeClassifier\\nX = [[20], [25], [40], [45], [60], [65]]\\ny = [0, 0, 0, 1, 1, 1]\\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.33, random_state=42)\\nmodel = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)\\nprint(\\\"Accuracy:\\\", model.score(X_test, y_test))"};
+ const pythonStarters={
+ python:`name = "Ada"
+for number in range(1, 4):
+    print(f"Hello, {name}! Number {number}")`,
+ "data-science":`import pandas as pd
+sales = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})
+print(sales.groupby("region")["revenue"].sum())`,
+ "machine-learning":`from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+X = [[20], [25], [40], [45], [60], [65]]
+y = [0, 0, 0, 1, 1, 1]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.33, random_state=42)
+model = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)
+print("Accuracy:", model.score(X_test, y_test))`
+}
  const pythonEditor=$("academy-python-editor");
  if(pythonEditor)pythonEditor.value=saved["python:"+c.id]||pythonStarters[c.id]||pythonStarters.python;
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
