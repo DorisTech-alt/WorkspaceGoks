@@ -1131,11 +1131,33 @@
       if(key==="z"){event.preventDefault();event.shiftKey?redoDocument():undoDocument();}
       else if(key==="y"){event.preventDefault();redoDocument();}
     });
+    function setActiveCodeTab(fileId){
+      document.querySelectorAll("[data-code-file]").forEach(button=>{
+        const active=button.dataset.codeFile===fileId;
+        button.setAttribute("aria-selected",String(active));
+        button.setAttribute("aria-pressed",String(active));
+        button.tabIndex=active?0:-1;
+      });
+      document.querySelectorAll("[data-code-panel]").forEach(panel=>{
+        panel.hidden=panel.dataset.codePanel!==fileId;
+      });
+    }
+    document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("click",()=>setActiveCodeTab(button.dataset.codeFile)));
+    document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("keydown",event=>{
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+      event.preventDefault();
+      const tabs=[...document.querySelectorAll("[data-code-file]")];
+      const current=tabs.indexOf(button);
+      const next=event.key==="Home"?0:event.key==="End"?tabs.length-1:
+        (current+(event.key==="ArrowRight"?1:tabs.length-1))%tabs.length;
+      setActiveCodeTab(tabs[next].dataset.codeFile);
+      tabs[next].focus();
+    }));
     $("studioBtn")?.addEventListener("click",switchStudio);
     $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("studio-exit")?.addEventListener("click",switchStudio);
-    $("studio-new")?.addEventListener("click",()=>{sourceEdited=false;$("studio-js-code").value="";doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();renderSourcePreview();note("New blank design created.");});
+    $("studio-new")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();$("studio-js-code").value="";setActiveCodeTab("studio-html-code");doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();renderSourcePreview();note("New blank design created.");});
     $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
     $("studio-add-heading")?.addEventListener("click",()=>addNode("heading"));
     $("studio-add-copy")?.addEventListener("click",()=>addNode("paragraph"));
