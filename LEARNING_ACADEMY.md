@@ -75,3 +75,9 @@ Python, SQL and notebook execution are not enabled in this stage. The app must n
 ## Project assessments and quiz feedback
 
 Quizzes now explain why an answer is correct and keep the learner's latest and best scores on the same device. Project briefs include skill criteria and a notes area so learners can record what they built and what they learned. This is a learning aid, not an accredited grading or certification system.
+
+## SQL practice sandbox
+
+The Academy includes a SQL course with a small fixed teaching dataset and a read-only query runner. Each request creates a fresh in-memory SQLite database; student SQL cannot access application files, workspace data, model credentials or user conversations. Only SELECT and read-only WITH queries are accepted. A SQLite authorizer blocks writes, schema changes, attachment, pragmas and unapproved functions. Queries are bounded by input size, execution time, column count and returned rows. This is a teaching console, not a general database console.
+
+Python execution remains disabled until a separate operating-system/container sandbox with CPU, memory, time, filesystem and network limits can be shipped and tested on each supported platform. The main application process will not execute submitted Python code.

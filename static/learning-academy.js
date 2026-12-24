@@ -73,6 +73,15 @@ dataCourse.modules.push(
 ]}
 );
 
+courses.push({
+id:"sql",title:"SQL and databases",category:"Data skills",summary:"Learn to read, filter, group and join data with safe, read-only SQL practice.",
+skills:["Tables and rows","SELECT and WHERE","Sorting and limits","Aggregate functions","GROUP BY and HAVING","INNER JOIN and LEFT JOIN"],
+modules:[{title:"SQL foundations",lessons:[
+{title:"Tables, rows and columns",simple:"A database stores organised information in tables. A table has columns that describe each field and rows that hold individual records. SQL is the language used to ask questions about relational data.",terms:[["Relational database","A database that stores related information in tables."],["Table","A collection of rows with the same named columns."],["Primary key","A column or set of columns that uniquely identifies a row."],["SQL","Structured Query Language, used with relational databases."]],code:"SELECT employee_name, department\nFROM employees;",practice:"Run the example, then change the selected columns to show each employee's city.",questions:["What is the difference between a row and a column?","What does a primary key identify?"]},
+{title:"Filter and sort records",simple:"SELECT chooses the columns to show. WHERE keeps only rows that match a condition. ORDER BY sorts the result, and LIMIT controls how many rows are returned.",terms:[["WHERE","Filters rows using a condition."],["ORDER BY","Sorts result rows."],["LIMIT","Restricts the number of returned rows."],["Predicate","A condition that evaluates to true or false."]],code:"SELECT employee_name, city, salary\nFROM employees\nWHERE salary >= 50000\nORDER BY salary DESC\nLIMIT 5;",practice:"Find employees in Lagos and sort them by salary from highest to lowest.",questions:["Which clause filters rows?","How do you sort highest values first?"]},
+{title:"Aggregate data with GROUP BY",simple:"Aggregate functions calculate a result from several rows. GROUP BY creates one result group for each value or combination of values. HAVING filters groups after the calculation.",terms:[["Aggregate function","A function such as COUNT, SUM, AVG, MIN or MAX that summarises rows."],["GROUP BY","Groups rows that share the same values."],["HAVING","Filters grouped results."],["NULL","A marker for missing or unknown data, not the number zero."]],code:"SELECT department, COUNT(*) AS staff_count, ROUND(AVG(salary), 2) AS average_salary\nFROM employees\nGROUP BY department\nHAVING COUNT(*) >= 2\nORDER BY average_salary DESC;",practice:"Count sales by product and calculate total quantity sold.",questions:["How is HAVING different from WHERE?","What does COUNT(*) count?"]},
+{title:"Join related tables",simple:"A JOIN combines rows from related tables. An INNER JOIN keeps matching rows. A LEFT JOIN keeps every row from the left table and adds matching data from the right table when it exists.",terms:[["JOIN","Combines rows from two or more tables."],["INNER JOIN","Returns rows with a match on both sides."],["LEFT JOIN","Keeps every left-side row, even when no right-side match exists."],["Join key","The columns used to match related records."]],code:"SELECT employees.employee_name, sales.sale_date, products.product_name, sales.quantity\nFROM sales\nINNER JOIN employees ON sales.employee_id = employees.employee_id\nINNER JOIN products ON sales.product_id = products.product_id\nORDER BY sales.sale_date;",practice:"Join sales to employees and show each employee's sales count. Check that your joins do not multiply rows unexpectedly.",questions:["What happens to unmatched rows in an INNER JOIN?","Why should you check row counts after a JOIN?"]}
+]}]});
 const storageKey="workspacegoks:learning-progress:v1";
 let progress={},activeCourse="python",activeLesson="",searchTerm="";
 try{progress=JSON.parse(localStorage.getItem(storageKey)||"{}")||{};}catch(_){}
@@ -102,7 +111,7 @@ javascript:[["Which method listens for a click?","addEventListener","querySelect
 "data-science":[["What should you check before trusting a dataset?","Only its file name","Missing values, duplicates and types","Only the first row",1],["Does correlation prove causation?","Yes, always","No","Only for large datasets",1],["Why check row counts after a join?","To detect unexpected row multiplication","To change column colours","To remove all nulls",0]],
 "machine-learning":[["What is overfitting?","Model performs well on unseen data","Model memorises training details and generalises poorly","Model has no features",1],["What is data leakage?","A chart has no title","Test information improperly enters training","A CSV is compressed",1]],
 math:[["What does a derivative measure?","Rate of change","Total row count","Text length",0],["What is a vector?","A single word","An ordered list of values","A database server",1]],
-engineering:[["What is a Git commit?","A saved change record","A web address","A database query",0],["Authentication checks…","What a user can do","Who a user is","How fast a server is",1]]
+engineering:[["What is a Git commit?","A saved change record","A web address","A database query",0],["Authentication checks…","What a user can do","Who a user is","How fast a server is",1]],sql:[["Which SQL clause filters rows?","WHERE","ORDER BY","GROUP BY",0],["Which function counts rows?","SUM","COUNT","ROUND",1],["Which join keeps every row from the left table?","INNER JOIN","LEFT JOIN","CROSS JOIN",1],["Which clause filters grouped results?","WHERE","HAVING","LIMIT",1]]
 };
 const projectBank = {
 python:[["Personal expense tracker","Read expenses, categorise them, calculate totals and handle invalid input."],["File organiser","Sort sample files by type, preview planned moves and log actions before applying them."]],
@@ -112,7 +121,7 @@ javascript:[["Interactive task list","Add, complete and remove tasks. Keep the i
 "data-science":[["Retail sales analysis","Clean a sample sales dataset, inspect missing values, group revenue by region and write a short findings report."],["Delivery performance study","Join delivery and order tables, compare median delivery times and explain uncertainty and data limits."],["A/B experiment report","Define a hypothesis, primary metric, guardrails, sample plan and a clear interpretation of results."]],
 "machine-learning":[["Customer churn model","Build a baseline classifier, split data correctly, compare metrics and explain fairness and privacy risks."],["Time-series forecast","Compare a naive baseline with a forecast using a chronological holdout period."]],
 math:[["Model a real pattern","Choose a real-world quantity, define a function, graph it and explain what its parameters mean."]],
-engineering:[["Tested REST API","Build a small API client with input validation, error handling and automated tests."]]
+engineering:[["Tested REST API","Build a small API client with input validation, error handling and automated tests."]],sql:[["Sales summary","Write a grouped report showing total quantity and sales count for each product."],["Employee performance report","Join employees and sales to compare sales activity by department. Check row counts and explain any missing matches."]]
 };
 
 const quizExplanations = {
@@ -133,7 +142,7 @@ javascript:[["Validate empty and invalid input","Support add, complete and remov
 "data-science":[["State the analysis question and success measure","Check missing values, duplicates and data types","Use suitable summaries and visualisations","Explain findings, limits and privacy"],["Join tables with correct keys","Check row counts and join cardinality","Compare suitable statistics and uncertainty","Write clear conclusions with caveats"],["Write a testable hypothesis","Choose a primary metric and guardrails","Plan random assignment and sample size","Interpret results without overstating certainty"]],
 "machine-learning":[["Define a useful baseline","Split data without leakage","Select suitable metrics and compare results","Discuss fairness, privacy and monitoring"],["Keep time order in training and testing","Compare against a naive baseline","Measure forecast errors on later periods","Explain seasonality and limitations"]],
 math:[["Define variables and assumptions","Choose a suitable mathematical model","Show calculations or plots","Explain what the result means"]],
-engineering:[["Validate inputs and handle errors","Add automated tests for normal and edge cases","Document API behaviour and status codes","Protect secrets and restrict access"]]
+engineering:[["Validate inputs and handle errors","Add automated tests for normal and edge cases","Document API behaviour and status codes","Protect secrets and restrict access"]],sql:[["State the business question","Use correct filters, grouping and joins","Check totals and row counts","Explain the result in plain language"]]
 };
 const quizScoreKey = "workspacegoks:academy-quiz-scores:v1";
 function renderProjectCards(course, projects, saved) {
@@ -168,6 +177,9 @@ const starter = {html:'<main>\n  <h1>My first project</h1>\n  <p>Change this tex
 const draftKey = "workspacegoks:academy-drafts:v1";
 function renderActivities(entry){
  const c=entry.course, quiz=quizBank[c.id]||[], projects=projectBank[c.id]||[];
+ const webPractice=document.querySelector(".academy-practice"), sqlPractice=document.querySelector(".academy-sql-practice");
+ if(webPractice)webPractice.hidden=!["html","css","javascript"].includes(c.id);
+ if(sqlPractice)sqlPractice.hidden=c.id!=="sql";
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
@@ -178,6 +190,22 @@ function renderActivities(entry){
  $("academy-quiz").innerHTML=quiz.map((q,i)=>'<fieldset class="academy-quiz-question"><legend>'+esc((i+1)+". "+q[0])+'</legend>'+[q[1],q[2],q[3]].filter(Boolean).map((v,k)=>'<label><input type="radio" name="academy-q-'+i+'" value="'+k+'"> '+esc(v)+'</label>').join("")+'</fieldset>').join("")+'<button type="button" id="academy-check-quiz">Check answers</button>';
  $("academy-projects").replaceChildren(...renderProjectCards(c,projects,saved));
 }
+async function runSqlPractice(){
+ const button=$("academy-run-sql"), output=$("academy-sql-results"), status=$("academy-sql-status");
+ button.disabled=true; status.textContent="Running read-only query…"; output.replaceChildren();
+ try{
+  const response=await fetch("/api/academy/sql",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:$("academy-sql-editor").value})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"The query could not be run.");
+  const table=document.createElement("table"),thead=document.createElement("thead"),headRow=document.createElement("tr"),tbody=document.createElement("tbody");
+  data.columns.forEach(name=>{const th=document.createElement("th");th.textContent=name;headRow.append(th);});thead.append(headRow);
+  data.rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(value=>{const td=document.createElement("td");td.textContent=value===null?"NULL":String(value);tr.append(td);});tbody.append(tr);});
+  table.append(thead,tbody);output.append(table);
+  status.textContent=data.row_count+" row(s) · "+data.duration_ms+" ms"+(data.truncated?" · first 100 rows shown":"");
+ }catch(error){const message=document.createElement("p");message.className="academy-sql-error";message.textContent=error.message;output.append(message);status.textContent="Query not completed.";}
+ finally{button.disabled=false;}
+}
+
 function runStudentPreview(){
  const htmlCode=$("academy-editor-html").value, cssCode=$("academy-editor-css").value, jsCode=$("academy-editor-js").value;
  const doc='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:;"><style>'+cssCode.replace(/<\/style/gi,'<\\/style')+'</style></head><body>'+htmlCode+'<script>'+jsCode.replace(/<\/script/gi,'<\\/script')+'<\\/script></body></html>';
@@ -189,7 +217,7 @@ function runStudentPreview(){
  localStorage.setItem(draftKey,JSON.stringify(saved));
 }
 
-function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
+function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-run-sql").addEventListener("click",runSqlPractice);$("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
  if(e.target.id!=="academy-check-quiz")return;
  const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
  let score=0;

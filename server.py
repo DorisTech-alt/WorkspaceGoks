@@ -8,6 +8,7 @@ import ipaddress
 import os
 import re
 import subprocess
+import academy_sql
 import threading
 import time
 import uuid
@@ -1048,6 +1049,24 @@ async def run_chat(sid: str, text: str, model: str, images: list):
 
 
 # ---------- routes ----------
+
+@app.post("/api/academy/sql")
+async def academy_sql_practice(request: Request):
+    """Run one read-only query against the Learning Academy sample database."""
+    try:
+        raw = await request.body()
+        if len(raw) > 8192:
+            return JSONResponse({"ok": False, "error": "Request is too large."}, status_code=413)
+        payload = json.loads(raw or b"{}")
+        query = payload.get("query") if isinstance(payload, dict) else None
+        result = academy_sql.execute_student_query(query)
+        return {"ok": True, **result}
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    except Exception:
+        return JSONResponse({"ok": False, "error": "The SQL practice service could not complete that query."}, status_code=500)
+
+
 @app.get("/")
 def index():
     return FileResponse(BUNDLE / "static" / "index.html")

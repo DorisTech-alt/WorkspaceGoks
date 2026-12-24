@@ -461,6 +461,15 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
           <div class="academy-actions"><button class="primary" id="academy-run-code" type="button">Run preview</button><button id="academy-reset-code" type="button">Reset example</button><span id="academy-run-status" class="academy-muted" role="status">Preview is paused.</span></div>
           <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
         </section>
+        <section class="academy-block academy-sql-practice" hidden>
+          <h3>SQL practice</h3>
+          <p class="academy-muted">Use the sample database. Queries are read-only, limited to the sample tables and capped at 100 result rows. Changes to the app or your files are not possible here.</p>
+          <div class="academy-sql-schema"><strong>Sample tables</strong><span><code>employees</code>: employee_id, employee_name, department, city, salary</span><span><code>sales</code>: sale_id, employee_id, product_id, quantity, sale_date</span><span><code>products</code>: product_id, product_name, category, unit_price</span></div>
+          <label class="academy-sql-label" for="academy-sql-editor">Your SQL query</label>
+          <textarea id="academy-sql-editor" spellcheck="false" rows="8">SELECT employee_name, department, city FROM employees ORDER BY employee_name;</textarea>
+          <div class="academy-actions"><button class="primary" id="academy-run-sql" type="button">Run query</button><button id="academy-reset-sql" type="button">Reset example</button><span id="academy-sql-status" class="academy-muted" role="status">Ready. The sample database is read-only.</span></div>
+          <div id="academy-sql-results" class="academy-sql-results" aria-live="polite"></div>
+        </section>
         <section class="academy-block"><h3>Quick knowledge check</h3><div id="academy-quiz" class="academy-quiz"></div><p id="academy-quiz-result" class="academy-muted" role="status"></p></section>
         <section class="academy-block"><h3>Practical projects</h3><p class="academy-muted">Build something real, then use the checklist to track your work.</p><div id="academy-projects" class="academy-projects"></div></section>
       </article>
