@@ -261,6 +261,7 @@
     $("studio-html-code").value = htmlCode();
     $("studio-css-code").value = formatCSS(studioCSS + "\n" + embeddedLibraryCSS());
     if ($("studio-source-preview-status")) $("studio-source-preview-status").textContent = "Visual changes are reflected in the source.";
+    renderSourcePreview();
   }
   function setSourcePreviewWidth(width) {
     sourcePreviewWidth = Number(width) || 1280;
@@ -784,6 +785,26 @@
       note("React/Vite project downloaded. Extract it, run npm install, then npm run dev.");
     }catch(error){note(error.message,true);}
   }
+  async function exportVueZip() {
+    doc.title = $("studio-doc-title").value.trim() || "Untitled design";
+    try {
+      const response = await fetch("/api/design/studio/export/vue", {
+        method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(doc)
+      });
+      if (!response.ok) {
+        const body = await response.json();
+        throw new Error(body.error || "Vue/Vite export failed.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = (doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"") || "goks-design") + "-vue-vite.zip";
+      document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      note("Vue/Vite project downloaded. Extract it, run npm install, then npm run dev. Hosting presets are included.");
+    } catch (error) { note(error.message, true); }
+  }
+
   async function loadReusableComponents() {
     try { availableComponents=await request("/api/design/studio/components");renderReusableComponents(); }
     catch(error){note(error.message,true);}
