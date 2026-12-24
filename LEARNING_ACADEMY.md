@@ -71,3 +71,7 @@ The interactive practice stage adds:
 - More advanced data science lessons covering data quality, joins and aggregation, exploratory analysis, reproducibility, statistical inference, experiment design, time-series forecasting, privacy and fairness.
 
 Python, SQL and notebook execution are not enabled in this stage. The app must not execute learner Python code in its main process. A later Python runner needs a separately deployed, resource-limited sandbox with no secrets, no network access, strict CPU/memory/time limits and a disposable filesystem. The current browser preview is for HTML/CSS/JavaScript only.
+
+## Project assessments and quiz feedback
+
+Quizzes now explain why an answer is correct and keep the learner's latest and best scores on the same device. Project briefs include skill criteria and a notes area so learners can record what they built and what they learned. This is a learning aid, not an accredited grading or certification system.
