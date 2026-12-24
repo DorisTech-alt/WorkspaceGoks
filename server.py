@@ -2078,6 +2078,18 @@ async def design_studio_export_react(request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
 
 
+@app.post("/api/design/studio/export/vue")
+async def design_studio_export_vue(request: Request):
+    try:
+        body = await request.json()
+        data = design_studio.export_vue_document(body)
+        safe_name = re.sub(r"[^A-Za-z0-9_-]+", "-", str(body.get("title") or "goks-vue-design").lower()).strip("-")[:48] or "goks-vue-design"
+        return StreamingResponse(iter([data]), media_type="application/zip",
+                                 headers={"Content-Disposition": f'attachment; filename="{safe_name}-vue-vite.zip"'})
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
 @app.get("/api/design/components/{name}")
 def design_component(name: str):
     c = design_lib.get_component(name)
