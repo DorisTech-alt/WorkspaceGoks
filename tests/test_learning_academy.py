@@ -42,6 +42,9 @@ class LearningAcademyTests(unittest.TestCase):
         script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
         self.assertIn("workspacegoks:learning-progress:v1", script)
         self.assertIn("academy-download-notes", script)
+        self.assertIn("academy-download-pack", script)
+        self.assertIn("academy-download-formulas", script)
+        self.assertIn("downloadFormulaSheet", script)
         self.assertIn("URL.createObjectURL", script)
         self.assertIn("text/markdown", script)
 
