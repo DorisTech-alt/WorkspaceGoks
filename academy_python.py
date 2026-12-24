@@ -12,6 +12,26 @@ DEFAULT_IMAGE = "python:3.12-alpine"
 
 _WRAPPER = r"""
 import sys, resource, signal, socket, subprocess, os
+class LimitedWriter:
+    def __init__(self, limit=12000):
+        self.limit = limit
+        self.parts = []
+        self.size = 0
+    def write(self, value):
+        remaining = self.limit - self.size
+        if remaining > 0:
+            piece = value[:remaining]
+            self.parts.append(piece)
+            self.size += len(piece)
+        return len(value)
+    def flush(self):
+        pass
+    def isatty(self):
+        return False
+out = LimitedWriter()
+err = LimitedWriter()
+sys.stdout = out
+sys.stderr = err
 resource.setrlimit(resource.RLIMIT_CPU, (4, 4))
 resource.setrlimit(resource.RLIMIT_FSIZE, (1048576, 1048576))
 resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
