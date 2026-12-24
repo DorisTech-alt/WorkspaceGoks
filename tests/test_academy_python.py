@@ -58,4 +58,4 @@ class PythonInterpreterFlagsTests(unittest.TestCase):
     def test_isolated_mode_keeps_installed_science_packages_available(self):
         source = open(academy_python.__file__, encoding="utf-8").read()
         self.assertIn('"python", "-I", "-c", _WRAPPER', source)
-        self.assertNotIn('"python", "-I", "-S", "-c", _WRAPPER)
+        self.assertNotIn('"python", "-I", "-S", "-c", _WRAPPER', source)
