@@ -8,7 +8,7 @@ import time
 MAX_SOURCE = 4000
 MAX_OUTPUT = 12000
 MAX_SECONDS = 8
-DEFAULT_IMAGE = "python:3.12-alpine"
+DEFAULT_IMAGE = "workspacegoks-academy-python:3.12"
 
 _WRAPPER = r"""
 import sys, resource, signal, socket, subprocess, os
@@ -90,7 +90,7 @@ def run_student_code(source):
         "--pids-limit", "32", "--memory", "128m", "--memory-swap", "128m",
         "--cpus", "0.5", "--user", "65534:65534",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
-        "--env", "PYTHONDONTWRITEBYTECODE=1", image,
+        "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1", "--env", "MPLBACKEND=Agg", image,
         "python", "-I", "-S", "-c", _WRAPPER
     ]
     started = time.monotonic()
