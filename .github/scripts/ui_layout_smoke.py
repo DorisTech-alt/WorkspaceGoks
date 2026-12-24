@@ -720,8 +720,14 @@ def main():
             code_details = page.locator(".studio-code details").first
             if not code_details.get_attribute("open"):
                 code_details.locator("summary").click()
+            if not page.locator("#studio-html-code").is_visible():
+                raise AssertionError("The default HTML source tab is not visible.")
+            page.locator('[data-code-file="studio-js-code"]').click()
             if not page.locator("#studio-js-code").is_visible():
-                raise AssertionError("The JavaScript source editor is not visible.")
+                raise AssertionError("The JavaScript source tab did not open.")
+            if page.locator('[data-code-file="studio-js-code"]').get_attribute("aria-selected") != "true":
+                raise AssertionError("The selected source tab did not expose its active state.")
+            page.locator('[data-code-file="studio-html-code"]').click()
             if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.goks-syntax-tag')?.textContent") is None:
                 raise AssertionError("The HTML editor did not render offline syntax highlighting.")
             if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.studio-line-numbers')?.textContent") is None:
@@ -732,6 +738,7 @@ def main():
             page.locator("#studio-html-code").fill(source_html.replace("Your next headline", "QA source heading", 1))
             source_frame = page.frame_locator("#studio-source-frame")
             source_frame.get_by_text("QA source heading").wait_for(timeout=10000)
+            page.locator('[data-code-file="studio-css-code"]').click()
             page.locator("#studio-css-code").fill("body{color:#17232b;background:#ffffff;}")
             page.locator("#studio-format-css").click()
             if "body {" not in page.locator("#studio-css-code").input_value():
@@ -739,6 +746,7 @@ def main():
             page.locator("#studio-source-preview-reload").click()
             if "Live preview updated" not in page.locator("#studio-source-preview-status").inner_text():
                 raise AssertionError("The live preview refresh control did not update its status.")
+            page.locator('[data-code-file="studio-js-code"]').click()
             page.locator("#studio-js-code").fill(
                 "document.body.insertAdjacentHTML('beforeend', \"<p id='goks-live-js-proof'>JavaScript preview executed</p>\");"
             )
@@ -752,8 +760,10 @@ def main():
             synced_heading.click()
             page.locator("#studio-properties input[type=text]").first.fill("QA visual synced back")
             page.locator("#studio-sync-visual-source").click()
+            page.locator('[data-code-file="studio-html-code"]').click()
             if "QA visual synced back" not in page.locator("#studio-html-code").input_value():
                 raise AssertionError("Visual edits were not synchronised back into the source.")
+            page.locator('[data-code-file="studio-js-code"]').click()
             if "JavaScript preview executed" not in page.locator("#studio-js-code").input_value() and "goks-live-js-proof" not in page.locator("#studio-js-code").input_value():
                 raise AssertionError("Visual-to-source sync unexpectedly removed the user's JavaScript.")
             page.locator("#studio-layer-up").click()
