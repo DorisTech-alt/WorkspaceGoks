@@ -772,7 +772,7 @@ def _deployment_files(vite: bool = True) -> dict[str, str]:
             "buildCommand": "npm run build",
             "outputDirectory": "dist",
             "rewrites": [{"source": "/(.*)", "destination": "/index.html"}],
-        }, indent=2) + "\\n",
+        }, indent=2) + "\n",
         "wrangler.toml": (
             'name = "workspacegoks-design-project"\n'
             'compatibility_date = "2026-12-24"\n'
