@@ -463,12 +463,20 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         </section>
         <section class="academy-block academy-python-practice" hidden>
           <h3>Python coding practice</h3>
-          <p class="academy-muted">Your code runs in a disposable Docker container with no network access, no access to your files and strict time and memory limits. Data science lessons also include NumPy, pandas, SciPy and scikit-learn. If the approved image is not installed, this exercise stays disabled.</p>
+          <p class="academy-muted">Start small: change one line, click Run Python, then read the result. Your code runs in a temporary Docker container, not inside the main app. It cannot use the internet or open your personal files.</p>
+          <details class="academy-python-setup">
+            <summary>Set up Python practice (one-time setup)</summary>
+            <ol><li>Install and start <strong>Docker Desktop</strong> on Windows.</li><li>Open the Workbench project folder containing <code>Dockerfile.academy-python</code>.</li><li>Open PowerShell in that folder and run:</li></ol>
+            <code class="academy-build-command">docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .</code>
+            <button type="button" id="academy-copy-build" class="academy-copy-command">Copy build command</button>
+            <p class="academy-muted">This one-time build installs NumPy, pandas, SciPy, Matplotlib and scikit-learn. When it finishes, select Check setup below.</p>
+          </details>
+          <div class="academy-actions"><button type="button" id="academy-check-python">Check setup</button><span class="academy-muted" id="academy-python-status" role="status">Checking setup…</span></div>
           <label class="academy-sql-label" for="academy-python-editor">Your Python code</label>
           <textarea id="academy-python-editor" spellcheck="false" rows="10">name = "Ada"
 for number in range(1, 4):
     print(f"Hello, {name}! Number {number}")</textarea>
-          <div class="academy-actions"><button class="primary" id="academy-run-python" type="button">Run Python</button><span id="academy-python-status" class="academy-muted" role="status">Checking isolated runner when you run an exercise.</span></div>
+          <div class="academy-actions"><button class="primary" id="academy-run-python" type="button" disabled>Run Python</button><button id="academy-reset-python" type="button">Reset example</button></div>
           <pre id="academy-python-output" class="academy-code" aria-live="polite"></pre>
         </section>
         <section class="academy-block academy-sql-practice" hidden>
