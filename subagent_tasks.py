@@ -202,7 +202,7 @@ def _run_task(task_id: str, tool_funcs, tool_specs) -> None:
         def fail(current):
             current["status"] = "failed"
             current["finished_at"] = time.time()
-            current["message"] = str(exc).replace("\\n", " ")[:500]
+            current["message"] = _redact_saved_value(str(exc).replace("\\n", " ")[:500])
         _update(task_id, fail)
 
 
@@ -252,7 +252,7 @@ def create_task(task: str, roles=None, model_ref: str = "", tool_funcs=None, too
         _start_worker(task_id, tool_funcs or {}, tool_specs or [])
     except Exception as exc:
         _update(task_id, lambda current: current.update({
-            "status": "failed", "message": "Could not queue specialist task: " + str(exc)[:300]
+            "status": "failed", "message": _redact_saved_value("Could not queue specialist task: " + str(exc)[:300])
         }))
     return get_task(task_id)
 
