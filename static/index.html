@@ -326,6 +326,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 .remote-access-status{padding:12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:.8rem;line-height:1.5}
 .remote-access-status p{margin:5px 0}
 .remote-access-address{font-family:var(--mono);font-size:.8rem;padding:5px 0;overflow-wrap:anywhere}
+.remote-access-fingerprint{font-family:var(--mono);font-size:.7rem;line-height:1.5;overflow-wrap:anywhere;padding:8px;border-radius:7px;background:var(--bg);border:1px dashed var(--line)}
 .remote-access-code-label{margin-top:10px!important;color:var(--muted)}
 .remote-access-code{display:inline-block;padding:8px 14px;border:1px dashed var(--accent);border-radius:8px;font-size:1.5rem;font-weight:800;letter-spacing:.25em;font-variant-numeric:tabular-nums}
 .remote-access-countdown{font-size:.72rem;color:var(--muted);margin-top:8px!important}
@@ -736,7 +737,7 @@ Has the contract been approved?"></textarea>
     <section class="remote-access-panel" aria-labelledby="remote-access-title">
       <div class="remote-access-head">
         <div><h3 id="remote-access-title">Connect your phone to this laptop</h3>
-          <p class="sub">Pair the Android companion on the same private Wi-Fi network. Workbench stays local-only until you enable this.</p>
+          <p class="sub">Pair the Android companion over HTTPS on the same private Wi-Fi network. The phone must compare the certificate fingerprint shown here before sending its pairing code.</p>
         </div>
       </div>
       <div class="remote-access-actions">
@@ -746,7 +747,7 @@ Has the contract been approved?"></textarea>
       <div id="remote-access-status" class="remote-access-status" role="status" aria-live="polite">
         Laptop access is currently off. Your workspace and local models are not shared over the network.
       </div>
-      <p class="remote-access-footnote">One phone can be paired at a time. The pairing code expires after 15 minutes; disabling access revokes the phone session. Keep this on a trusted private Wi-Fi network only. Windows Firewall may ask whether to allow Workbench on private networks.</p>
+      <p class="remote-access-footnote">One phone can be paired at a time. The code expires after 15 minutes; disabling access revokes the session. Workbench exposes the companion only through HTTPS. Compare the complete certificate fingerprint on both devices before confirming the first pairing. Windows Firewall may ask to allow the private-network connection.</p>
     </section>
   </section>
 
@@ -1444,9 +1445,13 @@ async function refreshRemoteAccess(){
     }
     box.append(el('strong','',state.paired?'A phone is paired.':'Phone pairing is enabled.'));
     (state.addresses||[]).forEach(ip=>{
-      const row=el('div','remote-access-address','http://'+ip+':'+state.port);
+      const row=el('div','remote-access-address','https://'+ip+':'+state.port);
       box.append(row);
     });
+    if(state.tls_fingerprint){
+      box.append(el('p','remote-access-countdown','Compare this SHA-256 certificate fingerprint with the value shown on the phone before confirming pairing:'));
+      box.append(el('div','remote-access-fingerprint',state.tls_fingerprint));
+    }
     if(state.pair_code){
       box.append(el('p','remote-access-code-label','Enter this one-time code in the Android companion:'));
       box.append(el('div','remote-access-code',state.pair_code));
