@@ -1,0 +1,33 @@
+{
+  "name": "commerce-checkout-review",
+  "title": "Commerce checkout review",
+  "industry": "Commerce & retail",
+  "category": "Checkout",
+  "purpose": "A clear, review-first checkout screen with order summary, delivery options and sample payment method.",
+  "themePreset": "commerce-atelier",
+  "tags": [
+    "commerce",
+    "checkout",
+    "retail",
+    "order review",
+    "payments"
+  ],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 980,
+  "responsive": "Mobile-first layout with desktop order summary.",
+  "accessibility": [
+    "Order totals and delivery choices have visible labels.",
+    "The payment method is masked and clearly marked as sample data.",
+    "The final action is labelled as a demo and does not submit a transaction."
+  ],
+  "avoid": [
+    "This checkout is a static UI prototype and does not process payment.",
+    "Do not collect real card numbers or personal information in the demo preview.",
+    "A production checkout requires payment provider integration, server-side price validation, fraud controls and order persistence."
+  ],
+  "html": "<div class=\"page checkout\"><header><a class=\"brand\" href=\"#store\">ATELIER / GOODS</a><span>Secure checkout preview</span></header><main><section class=\"intro\"><p class=\"eyebrow\">Your bag / Checkout</p><h1>Almost yours.</h1><p class=\"muted\">Review the details before placing a demo order.</p></section><div class=\"layout\"><section class=\"steps\"><article class=\"panel\"><div class=\"step\"><b>01</b><div><h2>Contact information</h2><p class=\"muted\">Use sample information in this preview.</p></div></div><div class=\"fields\"><label>Email address<input type=\"email\" value=\"jordan@example.test\" readonly></label><label>Full name<input value=\"Jordan Davis\" readonly></label></div></article><article class=\"panel\"><div class=\"step\"><b>02</b><div><h2>Delivery</h2><p class=\"muted\">Choose a sample delivery option.</p></div></div><label class=\"option\"><input type=\"radio\" name=\"delivery\" checked><span><strong>Standard delivery</strong><small>3–5 business days</small></span><b>$5.00</b></label><label class=\"option\"><input type=\"radio\" name=\"delivery\"><span><strong>Express delivery</strong><small>1–2 business days</small></span><b>$12.00</b></label></article><article class=\"panel\"><div class=\"step\"><b>03</b><div><h2>Payment method</h2><p class=\"muted\">Sample payment method · Not connected</p></div></div><div class=\"payment\"><span>VISA</span><strong>•••• •••• •••• 2048</strong><small>Jordan Davis</small></div></article></section><aside class=\"panel summary\"><p class=\"eyebrow\">Order summary</p><h2>Your selection</h2><div class=\"product\"><div class=\"product-image\">01</div><div><strong>Everyday leather tote</strong><small>Natural / One size</small></div><b>$120.00</b></div><div class=\"row\"><span>Subtotal</span><b>$120.00</b></div><div class=\"row\"><span>Delivery</span><b>$5.00</b></div><div class=\"row\"><span>Tax estimate</span><b>$9.60</b></div><div class=\"total\"><span>Total</span><strong>$134.60</strong></div><button type=\"button\">Place demo order</button><small class=\"disclaimer\">Demo only. No order is created and no payment is taken.</small></aside></div><footer>ATELIER / GOODS <span>Checkout prototype · Payment processing disabled</span></footer></main></div>",
+  "css": "*{box-sizing:border-box}.page{max-width:1120px;margin:auto;padding:clamp(16px,3vw,36px);color:var(--gk-color-ink)}header,footer,.step,.option,.row,.total{display:flex;align-items:center;justify-content:space-between;gap:14px}header{padding:12px 0 18px;border-bottom:1px solid var(--gk-color-line);font-size:.78rem;color:var(--gk-color-inkMuted)}.brand{font-weight:900;letter-spacing:.08em;color:var(--gk-color-ink);text-decoration:none}.intro{margin:35px 0 22px}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:.7rem;font-weight:800;color:var(--gk-color-accent)}h1{font-size:clamp(2rem,4vw,3.2rem);letter-spacing:-.06em;margin:6px 0}.muted{color:var(--gk-color-inkMuted);font-size:.84rem}.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.8fr);align-items:start;gap:16px}.steps{display:grid;gap:12px}.panel{padding:20px;border:1px solid var(--gk-color-line);border-radius:13px;background:var(--gk-color-surface);box-shadow:0 8px 22px var(--gk-color-shadow)}.step{justify-content:flex-start}.step>b{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--gk-color-surfaceAlt);color:var(--gk-color-accent)}h2{font-size:1rem;margin:0}.step p{margin:4px 0}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.fields label{display:grid;gap:7px;font-size:.78rem;font-weight:700}.fields input{width:100%;min-width:0;padding:12px;border:1px solid var(--gk-color-line);border-radius:8px;background:var(--gk-color-surfaceAlt);font:inherit;color:var(--gk-color-ink)}.option{justify-content:flex-start;padding:15px 0;border-top:1px solid var(--gk-color-line)}.option span{flex:1}.option small,.product small{display:block;color:var(--gk-color-inkMuted);margin-top:4px;font-size:.72rem}.payment{display:grid;gap:7px;margin-top:16px;padding:18px;border-radius:11px;background:var(--gk-color-surfaceAlt)}.payment span{font-weight:900;color:var(--gk-color-accent);font-size:.8rem}.payment small{color:var(--gk-color-inkMuted)}.summary{position:sticky;top:14px}.summary h2{margin:5px 0 16px}.product{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--gk-color-line);border-bottom:1px solid var(--gk-color-line);font-size:.78rem}.product>div:nth-child(2){flex:1}.product-image{display:grid;place-items:center;width:48px;height:54px;border-radius:7px;background:var(--gk-color-surfaceAlt);font-weight:900;color:var(--gk-color-accent)}.row{padding:11px 0;font-size:.8rem}.row span{color:var(--gk-color-inkMuted)}.total{border-top:1px solid var(--gk-color-line);padding:17px 0;font-size:.9rem}.total strong{font-size:1.35rem}button{width:100%;padding:13px;border:0;border-radius:9px;background:var(--gk-color-accent);color:var(--gk-color-onAccent);font:inherit;font-weight:800}.disclaimer{display:block;text-align:center;font-size:.68rem;color:var(--gk-color-inkMuted);line-height:1.5;margin-top:10px}footer{margin-top:26px;padding-top:17px;border-top:1px solid var(--gk-color-line);font-size:.72rem;color:var(--gk-color-inkMuted)}@media(max-width:760px){.layout{grid-template-columns:1fr}.summary{position:static}.fields{grid-template-columns:1fr}header,footer{align-items:flex-start;flex-direction:column}}"
+}
