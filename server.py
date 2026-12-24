@@ -1338,9 +1338,10 @@ def list_chats(q: str = "", limit: int = 40, offset: int = 0):
     items = []
     matched = 0
     has_more = False
-    # Paginate matched chats instead of silently truncating history at 40.
-    # Bound each file and the number of files inspected to keep search responsive.
-    for f in files[:2000]:
+    # Paginate across the entire saved-history directory; do not hide older
+    # chats behind an arbitrary directory scan cap. Individual oversized files
+    # are still skipped so one corrupt or unusually large export cannot stall the list.
+    for f in files:
         try:
             if f.stat().st_size > 1 * 1024 * 1024:
                 continue
