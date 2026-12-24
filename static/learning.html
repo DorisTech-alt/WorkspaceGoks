@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Goks Learning Academy</title>
+<link rel="stylesheet" href="/static/learning.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="/" aria-label="Back to Goks workspace">Goks <span>Learning Academy</span></a>
+  <div class="top-actions"><span id="progress-label">Your progress: 0%</span><button id="theme-toggle" class="quiet" type="button">Dark mode</button><a class="quiet" href="/">Back to workspace</a></div>
+</header>
+<main class="shell">
+  <section class="intro">
+    <p class="eyebrow">LEARN · PRACTISE · BUILD</p>
+    <h1>Build skills you can use at work.</h1>
+    <p>Follow clear courses, practise each skill, and learn the real terms used by developers and data teams. AI can help you learn, but you will do the thinking and coding.</p>
+    <div class="intro-meta"><span>Step-by-step lessons</span><span>Practice and quizzes</span><span>Job-ready projects</span><span>Saved progress on this device</span></div>
+  </section>
+  <section class="toolbar" aria-label="Course filters">
+    <label class="search-label">Find a course<input id="course-search" type="search" placeholder="Try Python, statistics or web development"></label>
+    <label>Study level<select id="level-filter"><option value="all">All levels</option><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></label>
+  </section>
+  <section id="course-grid" class="course-grid" aria-live="polite"></section>
+  <section id="lesson-view" class="lesson-view" hidden>
+    <div class="lesson-top"><button id="back-courses" class="quiet" type="button">← All courses</button><span id="lesson-course" class="eyebrow"></span></div>
+    <div class="lesson-layout">
+      <aside class="lesson-sidebar"><h2 id="path-title">Course lessons</h2><div id="lesson-list"></div></aside>
+      <article class="lesson-content">
+        <div class="lesson-meta"><span id="lesson-level"></span><span id="lesson-duration"></span></div>
+        <h1 id="lesson-title"></h1>
+        <p id="lesson-summary" class="lead"></p>
+        <div id="lesson-body"></div>
+        <section class="real-world"><h2>How this is used at work</h2><p id="work-example"></p><h3>Know the real term</h3><p id="industry-term"></p></section>
+        <section class="practice"><h2>Check what you learned</h2><p id="quiz-question"></p><div id="quiz-options" class="quiz-options"></div><p id="quiz-feedback" role="status"></p></section>
+        <div class="lesson-footer"><button id="prev-lesson" class="quiet" type="button">Previous</button><button id="complete-lesson" class="primary" type="button">Mark lesson complete</button><button id="next-lesson" class="quiet" type="button">Next lesson →</button></div>
+      </article>
+    </div>
+  </section>
+  <footer><p><strong>Goks Learning Academy</strong> · Courses are designed for learning and practice. Course completion is not an accredited professional qualification.</p></footer>
+</main>
+<script src="/static/learning.js"></script>
+</body>
+</html>
