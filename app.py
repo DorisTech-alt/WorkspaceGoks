@@ -118,7 +118,7 @@ def main() -> None:
         import server
         import remote_tls
 
-        certificate_path, encrypted_key_path = remote_tls.ensure_certificate()
+        certificate_path, _encrypted_key_path = remote_tls.ensure_certificate()
         runtime_key_path = remote_tls.create_runtime_key_file()
         try:
             desktop_config = uvicorn.Config(

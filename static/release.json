@@ -9,6 +9,7 @@
   "changes": [
     "Protect saved online provider API keys with Windows DPAPI and migrate existing saved keys automatically.",
     "Limit failed Android companion pairing attempts and tighten WebView navigation and file access.",
+    "Use HTTPS with a manually compared SHA-256 certificate fingerprint for Android companion connections.",
     "Improve provider error guidance for authentication, unsupported request fields, quota limits and service failures while redacting credentials.",
     "Search saved conversations by title, message text, tool arguments and tool output.",
     "Check for newer published releases from the Updates page and open verified GitHub release downloads.",
