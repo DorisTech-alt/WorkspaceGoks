@@ -764,6 +764,70 @@ def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
             archive.write(local, asset_prefix.rstrip("/") + "/" + name)
 
 
+def export_vue_document(data: dict) -> bytes:
+    """Export a runnable Vue 3 + Vite application with design media and hosting presets."""
+    doc = _safe_document(data)
+    page, css = render_document(doc)
+    body_match = re.search(r"<body[^>]*>(.*?)</body>", page, re.I | re.S)
+    if not body_match:
+        raise ValueError("The rendered design did not contain a document body.")
+    markup = body_match.group(1).strip().replace("/files/design-assets/", "/assets/")
+    package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
+        "private": True, "version": "1.0.0", "type": "module",
+        "scripts": {"dev": "vite", "build": "vite build", "preview": "vite preview"},
+        "dependencies": {"vue": "^3.5.0"},
+        "devDependencies": {"@vitejs/plugin-vue": "^6.0.0", "vite": "8.4.4"},
+        "engines": {"node": "^20.19.0 || >=22.12.0"},
+    }
+    app_vue = (
+        "<script setup>\n"
+        "const pageMarkup = " + json.dumps(markup, ensure_ascii=True) + ";\n"
+        "</script>\n\n"
+        "<template>\n"
+        "  <div class=\"goks-vue-root\" v-html=\"pageMarkup\"></div>\n"
+        "</template>\n"
+    )
+    main_js = (
+        'import { createApp } from "vue";\n'
+        'import App from "./App.vue";\n'
+        'import "./styles.css";\n\n'
+        'createApp(App).mount("#app");\n'
+    )
+    index_html = (
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\" />"
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
+        "<title>" + html.escape(doc["title"]) + "</title></head>"
+        '<body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>'
+    )
+    vite_config = (
+        'import { defineConfig } from "vite";\n'
+        'import vue from "@vitejs/plugin-vue";\n\n'
+        "export default defineConfig({ plugins: [vue()] });\n"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(package, indent=2))
+        archive.writestr("vite.config.js", vite_config)
+        archive.writestr("index.html", index_html)
+        archive.writestr("src/main.js", main_js)
+        archive.writestr("src/App.vue", app_vue)
+        archive.writestr("src/styles.css", css)
+        archive.writestr("design.json", json.dumps(doc, indent=2))
+        _write_asset_credits(archive, doc, "public/assets")
+        _write_deployment_files(archive, vite=True)
+        archive.writestr(
+            "README.md",
+            "# " + doc["title"] + "\n\n"
+            "Vue 3 + Vite project exported by WorkspaceGoks Visual Studio.\n\n"
+            "Local development: run npm install, npm run dev, npm run build and npm run preview.\n\n"
+            "Edit src/App.vue and src/styles.css. Design source data is in design.json. "
+            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\n\n"
+            "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages deployment commands.\n"
+        )
+    return buf.getvalue()
+
+
 def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
     page, css = render_document(doc)
