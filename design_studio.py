@@ -721,12 +721,12 @@ export default defineConfig({ base: "./", plugins: [react()] });
 
 def _deployment_files(vite: bool = True) -> dict[str, str]:
     """Starter hosting manifests; provider credentials stay outside the project."""
-    publish = "dist" if vite else "."
+    publish = "dist"
     redirect_path = "public/_redirects" if vite else "_redirects"
     return {
         "netlify.toml": (
             "[build]\n"
-            + ("  command = \"npm run build\"\n" if vite else "  command = \"\"\n")
+            + "  command = \"npm run build\"\n"
             + f"  publish = \"{publish}\"\n\n"
             + "[[redirects]]\n  from = \"/*\"\n  to = \"/index.html\"\n  status = 200\n"
         ),
@@ -877,8 +877,7 @@ self.addEventListener("fetch", event => {
   add_header Referrer-Policy strict-origin-when-cross-origin always;
 }
 """
-    if vite:
-        dockerfile = """FROM node:22-alpine AS build
+    dockerfile = """FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --no-audit --no-fund
@@ -888,13 +887,6 @@ RUN npm run build
 FROM nginx:alpine
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
-EXPOSE 80
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
-"""
-    else:
-        dockerfile = """FROM nginx:alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY . /usr/share/nginx/html
 EXPOSE 80
 HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
 """
@@ -983,7 +975,7 @@ jobs:
 """
     prepare_static = r"""import { cp, mkdir, rm } from "node:fs/promises";
 
-const files = ["index.html", "styles.css", "script.js", "manifest.webmanifest", "service-worker.js"];
+const files = ["index.html", "styles.css", "script.js", "manifest.webmanifest", "service-worker.js", "_redirects"];
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 for (const file of files) {
@@ -1078,13 +1070,18 @@ The website files are in dist/.
 
 ## Publish online
 
-The ZIP includes setup for Netlify, Vercel, Cloudflare Pages, GitHub Pages, Firebase Hosting and AWS Amplify. Create a site in the provider first. Use npm run build and publish the dist/ folder.
+Create a site with your hosting provider, then use these commands:
 
-For a Docker host, run:
+    npx netlify deploy --prod --dir=dist
+    npx vercel --prod
+    npx wrangler pages deploy dist --project-name your-project
+    npx firebase deploy --only hosting
+
+GitHub Pages has a ready-to-run Actions workflow. AWS Amplify has a build file for its dashboard. For Docker, run:
 
     docker compose up --build
 
-The site opens at http://localhost:8080.
+The Docker site opens at http://localhost:8080.
 
 ## Build a desktop app
 
