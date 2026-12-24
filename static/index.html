@@ -460,14 +460,19 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 
 <section id="studio" hidden aria-label="Visual design studio">
   <header class="studio-head">
-    <div class="studio-title"><strong>Visual design studio</strong><small>Compose, style, preview and export real code</small></div>
+    <div class="studio-title"><strong>Visual studio</strong><small>Design, code and preview</small></div>
     <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
-    <button class="mini" id="studio-new" type="button">New design</button>
+    <button class="mini" id="studio-new" type="button">New</button>
     <button class="mini" id="studio-save" type="button">Save</button>
-    <button class="mini" id="studio-export" type="button">HTML/CSS ZIP</button>
-    <button class="mini primary" id="studio-export-react" type="button">React/Vite ZIP</button>
-    <button class="mini" id="studio-export-vue" type="button">Vue/Vite ZIP</button>
-    <button class="mini" id="studio-ai" type="button">Continue with AI</button>
+    <details class="studio-export-menu">
+      <summary class="mini primary">Export</summary>
+      <div class="studio-export-options">
+        <button class="mini" id="studio-export" type="button">Static site ZIP</button>
+        <button class="mini" id="studio-export-react" type="button">React app ZIP</button>
+        <button class="mini" id="studio-export-vue" type="button">Vue app ZIP</button>
+        <button class="mini" id="studio-ai" type="button">Continue with AI</button>
+      </div>
+    </details>
     <button class="mini" id="studio-exit" type="button">Back to chat</button>
   </header>
   <div class="studio-layout">
@@ -496,6 +501,9 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         </div>
         <div id="studio-layers" aria-label="Layer tree"></div>
       </section>
+      <details class="studio-library-panel">
+        <summary>Library & assets</summary>
+        <div class="studio-library-body">
       <h3>Real image library</h3>
       <p class="sub">Search licensed photos or use your own.</p>
       <div class="studio-media-search">
@@ -537,6 +545,8 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       </div>
       <h3>Saved designs</h3>
       <div class="studio-doc-row"><select id="studio-documents" aria-label="Open saved design"><option value="">Open saved design…</option></select></div>
+        </div>
+      </details>
     </aside>
     <main class="studio-workspace">
       <div class="studio-toolbar" role="group" aria-label="Preview size">
@@ -596,7 +606,8 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       </div>
       <div class="studio-source-preview">
         <div class="studio-source-preview-head">
-          <strong>Live code preview</strong>
+          <strong>Live preview</strong>
+          <button class="mini" id="studio-source-preview-reload" type="button">Refresh</button>
           <div class="studio-source-preview-sizes" role="group" aria-label="Code preview viewport">
             <button class="mini" type="button" data-source-preview-width="375" aria-pressed="false">Phone</button>
             <button class="mini" type="button" data-source-preview-width="768" aria-pressed="false">Tablet</button>
@@ -680,6 +691,7 @@ Has the contract been approved?"></textarea>
     <article class="info-card"><h3>9. Tools, connections and specialist helpers</h3><p>In Skills, knowledge, settings → Tools, turn tools on or off depending on the task. Tools give the assistant ways to inspect files and carry out approved work. In Connections, set up MCP servers only when you need an external service. Keep credentials private and prefer environment variables for secrets.</p><p>Open Sub-agents to ask specialist helpers to review a task, such as planning, design, frontend, backend, testing or security. Runs appear in the Task board with each specialist's progress and results. You can reopen saved results, retry partial or failed tasks, and recover interrupted tasks after restarting Workbench. Specialists return findings for the main assistant to review; they do not write files or deploy.</p></article>
     <article class="info-card"><h3>10. Connect the Android companion</h3><ol><li>Connect the phone and laptop to the same trusted private Wi-Fi network. Open Workbench → Settings → Connections and enable phone pairing.</li><li>Enter the HTTPS address and six-digit code shown by Workbench into the companion app.</li><li>The phone first reads the laptop's public certificate fingerprint without sending the code. Compare every group with the SHA-256 fingerprint shown in Workbench. Continue only when the values match exactly.</li><li>After confirmation, the code and session are sent over the pinned HTTPS connection. The phone remembers that certificate for future connections. If the laptop's certificate changes, stop and verify the new fingerprint before pairing again.</li><li>Disable laptop access when you finish. Do not expose the companion listener to the public internet.</li></ol></article>
     <article class="info-card"><h3>11. Updates, company and support</h3><p>Open Updates to see the version installed on this computer and its release notes. To update, download the newest WorkbenchSetup.exe, close Workbench and run the installer over the existing installation. Open this page again to check the installed version.</p><p>WorkspaceGoks is developed by Oyafunke adewunmi joel and associated with <strong>Adegoke Technologies Limited</strong>. For help, email <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include the app version and the error message, but never send passwords, API keys or private signing files.</p></article>
+    <article class="info-card"><h3>12. Export websites and desktop apps</h3><p>Choose Static site for a simple website, or React/Vue for a larger app. These exports also include setup for desktop apps, Docker, GitHub Pages, Firebase, AWS Amplify, Netlify, Vercel and Cloudflare.</p><p>For a website, run <code>npm install</code> and <code>npm run build</code>, then publish the <code>dist/</code> folder or build the Docker image. For a Windows, macOS or Linux desktop app, run <code>npm run desktop:dist</code>. A signed installer needs your own signing certificate.</p><p>The exported <code>DEPLOYMENT.md</code> guide has the full steps. Keep private keys and server API keys out of the source code.</p></article>
   </div>
 </section>
 
