@@ -682,7 +682,7 @@ createRoot(document.getElementById("root")).render(
         },
         "engines": {"node": ">=22.12.0"},
     }
-    index_html = f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f7f8fa" /><link rel="manifest" href="./manifest.webmanifest" /><title>{html.escape(doc["title"])}</title></head><body><div id="root"></div><script type="module" src="./src/main.jsx"></script><script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
+    index_html = f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f7f8fa" /><link rel="manifest" href="./manifest.webmanifest" /><title>{html.escape(doc["title"])}</title></head><body><div id="root"></div><script type="module" src="./src/main.jsx"></script><script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {{scope:"./"}}).catch(() => {}));</script></body></html>'
     vite_config = """import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
