@@ -352,6 +352,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <nav class="rail-primary" aria-label="Main navigation">
     <button class="new primary" id="new" type="button">＋ New chat</button>
     <button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button>
+    <button class="new" id="learningBtn" type="button">Learning academy</button>
     <button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button>
     <button class="new" id="govBtn" type="button" aria-pressed="false">Project safety</button>
   </nav>
@@ -2264,6 +2265,9 @@ setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
 <script>
 (()=>{const b=document.getElementById("mobile-menu-toggle"),r=document.getElementById("app-rail");if(!b||!r)return;const close=()=>{r.classList.remove("mobile-open");b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Open navigation");};b.addEventListener("click",()=>{const open=r.classList.toggle("mobile-open");b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",open?"Close navigation":"Open navigation");});r.addEventListener("click",e=>{if(e.target.closest("button")&&e.target.id!=="mobile-menu-toggle")close();});document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();
+</script>
+<script>
+document.getElementById("learningBtn")?.addEventListener("click",()=>{window.location.href="/static/learning.html";});
 </script>
 <script src="/static/subagents.js"></script>
 <script src="/static/design-studio.js"></script>
