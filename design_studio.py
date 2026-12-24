@@ -731,7 +731,7 @@ def _deployment_files(vite: bool = True) -> dict[str, str]:
         "DEPLOYMENT.md": (
             "# Deployment\n\n"
             + ("Run npm install and npm run build first.\n\n" if vite else "This is a static HTML project; no build step is required.\n\n")
-            + "Sign in with your hosting provider, then deploy the output directory:\n\n"
+            + "Sign in with your hosting provider, then deploy the output directory. The archive includes Netlify, Vercel and Cloudflare Pages starter configuration:\n\n"
             + "Commands:\n\n"
             + "npx netlify deploy --prod --dir=" + publish + "\n"
             + "npx vercel --prod\n"
