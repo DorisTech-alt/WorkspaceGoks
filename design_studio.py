@@ -1107,7 +1107,7 @@ The website files are in dist/.
 
 ## Publish online
 
-Create a site with your hosting provider, then use these commands:
+Create a site with Netlify, Vercel, Cloudflare Pages or Firebase, then use the matching command:
 
     npx netlify deploy --prod --dir=dist
     npx vercel --prod
