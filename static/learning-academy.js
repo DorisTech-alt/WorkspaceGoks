@@ -177,9 +177,9 @@ const starter = {html:'<main>\n  <h1>My first project</h1>\n  <p>Change this tex
 const draftKey = "workspacegoks:academy-drafts:v1";
 function renderActivities(entry){
  const c=entry.course, quiz=quizBank[c.id]||[], projects=projectBank[c.id]||[];
- const webPractice=document.querySelector(".academy-practice"), sqlPractice=document.querySelector(".academy-sql-practice");
+ const webPractice=document.querySelector(".academy-practice"), sqlPractice=document.querySelector(".academy-sql-practice"), pythonPractice=document.querySelector(".academy-python-practice");
  if(webPractice)webPractice.hidden=!["html","css","javascript"].includes(c.id);
- if(sqlPractice)sqlPractice.hidden=c.id!=="sql";
+ if(sqlPractice)sqlPractice.hidden=c.id!=="sql";\n if(pythonPractice)pythonPractice.hidden=c.id!=="python";
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
@@ -189,6 +189,18 @@ function renderActivities(entry){
  $("academy-quiz-result").textContent="";
  $("academy-quiz").innerHTML=quiz.map((q,i)=>'<fieldset class="academy-quiz-question"><legend>'+esc((i+1)+". "+q[0])+'</legend>'+[q[1],q[2],q[3]].filter(Boolean).map((v,k)=>'<label><input type="radio" name="academy-q-'+i+'" value="'+k+'"> '+esc(v)+'</label>').join("")+'</fieldset>').join("")+'<button type="button" id="academy-check-quiz">Check answers</button>';
  $("academy-projects").replaceChildren(...renderProjectCards(c,projects,saved));
+}
+async function runPythonPractice(){
+ const button=$("academy-run-python"), output=$("academy-python-output"), status=$("academy-python-status");
+ button.disabled=true; status.textContent="Starting the isolated Python runner…"; output.textContent="";
+ try{
+  const response=await fetch("/api/academy/python/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("academy-python-editor").value})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"The exercise could not be run.");
+  output.textContent=(data.stdout||"")+(data.stderr?"\\n"+data.stderr:"")||"(No output)";
+  status.textContent="Finished · "+data.duration_ms+" ms · exit code "+data.exit_code;
+ }catch(error){output.textContent=error.message;status.textContent="Python exercise not completed.";}
+ finally{button.disabled=false;}
 }
 async function runSqlPractice(){
  const button=$("academy-run-sql"), output=$("academy-sql-results"), status=$("academy-sql-status");
@@ -217,7 +229,7 @@ function runStudentPreview(){
  localStorage.setItem(draftKey,JSON.stringify(saved));
 }
 
-function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-run-sql").addEventListener("click",runSqlPractice);$("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
+function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-run-sql").addEventListener("click",runSqlPractice);$("academy-run-python").addEventListener("click",runPythonPractice);$("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
  if(e.target.id!=="academy-check-quiz")return;
  const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
  let score=0;
