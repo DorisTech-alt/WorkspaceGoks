@@ -90,6 +90,12 @@ class LearningAcademyTests(unittest.TestCase):
         css = (ROOT / "static" / "learning-academy.css").read_text(encoding="utf-8")
         self.assertIn(".academy-rubric", css)
 
+    def test_python_practice_is_available_for_data_science_and_machine_learning(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        self.assertIn('"data-science","machine-learning"', script)
+        self.assertIn("pythonStarters", script)
+        self.assertIn('saved["python:"+c.id]', script)
+
     def test_sql_course_and_read_only_practice_are_available(self):
         script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
         html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
