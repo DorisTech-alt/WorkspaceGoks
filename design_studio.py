@@ -669,16 +669,24 @@ createRoot(document.getElementById("root")).render(
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
-        "scripts": {"dev": "vite", "build": "vite build", "preview": "vite preview"},
+        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "main": "electron-main.cjs",
+        "scripts": {
+            "dev": "vite", "build": "vite build", "preview": "vite preview",
+            "desktop": "electron .", "desktop:dist": "npm run build && electron-builder",
+        },
         "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"},
-        "devDependencies": {"@vitejs/plugin-react": "6.3.1", "vite": "8.4.4"},
-        "engines": {"node": "^20.19.0 || >=22.12.0"},
+        "devDependencies": {
+            "@vitejs/plugin-react": "6.3.1", "vite": "8.4.4",
+            "electron": "^45.8.2", "electron-builder": "^26.18.0",
+        },
+        "engines": {"node": ">=22.12.0"},
     }
-    index_html = f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f7f8fa" /><title>{html.escape(doc["title"])}</title></head><body><div id="root"></div><script type="module" src="/src/main.jsx"></script></body></html>'
+    index_html = f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f7f8fa" /><link rel="manifest" href="./manifest.webmanifest" /><title>{html.escape(doc["title"])}</title></head><body><div id="root"></div><script type="module" src="./src/main.jsx"></script><script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
     vite_config = """import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
-export default defineConfig({ plugins: [react()] });
+export default defineConfig({ base: "./", plugins: [react()] });
 """
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -690,6 +698,7 @@ export default defineConfig({ plugins: [react()] });
         archive.writestr("src/components/DesignBlocks.jsx", blocks)
         archive.writestr("src/styles.css", styles)
         _write_deployment_files(archive, vite=True)
+        _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr("design.json", json.dumps(doc, indent=2))
         credits = []
         local_names = set()
@@ -1134,10 +1143,18 @@ def export_vue_document(data: dict) -> bytes:
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
-        "scripts": {"dev": "vite", "build": "vite build", "preview": "vite preview"},
+        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "main": "electron-main.cjs",
+        "scripts": {
+            "dev": "vite", "build": "vite build", "preview": "vite preview",
+            "desktop": "electron .", "desktop:dist": "npm run build && electron-builder",
+        },
         "dependencies": {"vue": "^3.5.0"},
-        "devDependencies": {"@vitejs/plugin-vue": "^6.0.0", "vite": "8.4.4"},
-        "engines": {"node": "^20.19.0 || >=22.12.0"},
+        "devDependencies": {
+            "@vitejs/plugin-vue": "^6.0.0", "vite": "8.4.4",
+            "electron": "^45.8.2", "electron-builder": "^26.18.0",
+        },
+        "engines": {"node": ">=22.12.0"},
     }
     app_vue = (
         "<script setup>\n"
@@ -1156,13 +1173,16 @@ def export_vue_document(data: dict) -> bytes:
     index_html = (
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\" />"
         '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
+        '<meta name="theme-color" content="#f7f8fa" />'
+        '<link rel="manifest" href="./manifest.webmanifest" />'
         "<title>" + html.escape(doc["title"]) + "</title></head>"
-        '<body><div id="app"></div><script type="module" src="/src/main.js"></script></body></html>'
+        '<body><div id="app"></div><script type="module" src="./src/main.js"></script>'
+        '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
     )
     vite_config = (
         'import { defineConfig } from "vite";\n'
         'import vue from "@vitejs/plugin-vue";\n\n'
-        "export default defineConfig({ plugins: [vue()] });\n"
+        "export default defineConfig({ base: \"./\", plugins: [vue()] });\n"
     )
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -1175,6 +1195,7 @@ def export_vue_document(data: dict) -> bytes:
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
         _write_deployment_files(archive, vite=True)
+        _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr(
             "README.md",
             "# " + doc["title"] + "\n\n"
