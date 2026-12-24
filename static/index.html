@@ -2250,5 +2250,26 @@ setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
 <script src="/static/subagents.js"></script>
 <script src="/static/design-studio.js"></script>
+<script>
+(()=>{
+  const button=document.getElementById("theme-toggle");
+  if(!button)return;
+  const current=()=>document.documentElement.dataset.theme==="dark"?"dark":"light";
+  const paint=()=>{
+    const dark=current()==="dark";
+    button.textContent=dark?"Light":"Dark";
+    button.setAttribute("aria-label",dark?"Switch to light theme":"Switch to dark theme");
+    button.setAttribute("aria-pressed",String(dark));
+    button.title=dark?"Switch to light theme":"Switch to dark theme";
+  };
+  button.addEventListener("click",()=>{
+    const next=current()==="dark"?"light":"dark";
+    document.documentElement.dataset.theme=next;
+    try{localStorage.setItem("goks-theme",next);}catch(_){}
+    paint();
+  });
+  paint();
+})();
+</script>
 </body>
 </html>
