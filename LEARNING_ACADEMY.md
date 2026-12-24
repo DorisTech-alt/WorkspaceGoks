@@ -55,3 +55,8 @@ The initial catalogue is a foundation. Each course should grow into beginner, in
 - Include common mistakes and debugging tasks.
 - Teach model limits, data quality, privacy, security and responsible use.
 - Do not describe completion as an accredited qualification. Certificates, if added, must clearly be Workbench course-completion records.
+
+
+## Quality checks
+
+The quality workflow checks the Learning Academy JavaScript syntax and runs the Python regression suite, including the Learning Academy structure checks.
