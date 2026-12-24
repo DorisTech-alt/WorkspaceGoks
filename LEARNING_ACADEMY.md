@@ -61,3 +61,13 @@ The initial catalogue is a foundation. Each course should grow into beginner, in
 ## Quality checks
 
 The quality workflow checks the Learning Academy JavaScript syntax and runs the Python regression suite, including the Learning Academy structure checks.
+
+## Interactive learning stage
+
+The interactive practice stage adds:
+- A small HTML/CSS/JavaScript editor with a preview inside an iframe sandboxed with scripts only and a restrictive Content Security Policy. It does not share the app's origin or storage.
+- Short factual quizzes with answer checking for the main courses.
+- Practical project briefs with locally saved completion checklists.
+- More advanced data science lessons covering data quality, joins and aggregation, exploratory analysis, reproducibility, statistical inference, experiment design, time-series forecasting, privacy and fairness.
+
+Python, SQL and notebook execution are not enabled in this stage. The app must not execute learner Python code in its main process. A later Python runner needs a separately deployed, resource-limited sandbox with no secrets, no network access, strict CPU/memory/time limits and a disposable filesystem. The current browser preview is for HTML/CSS/JavaScript only.
