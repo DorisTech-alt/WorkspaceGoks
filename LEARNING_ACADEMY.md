@@ -1,0 +1,57 @@
+# Learning Academy
+
+## Purpose
+
+Learn a Language is the structured learning area inside Workbench. It teaches practical programming, mathematics, data science, machine learning and software engineering. The goal is to build skills a learner can demonstrate in real work and explain in interviews, not only teach someone to use AI tools.
+
+## Teaching style
+
+Every lesson should use:
+1. A plain-English explanation.
+2. Correct industry terms and their meanings.
+3. A short code or worked example.
+4. A practical task the learner must complete.
+5. Questions an interviewer, teacher or teammate may ask.
+
+Keep the real professional terms. Explain them simply instead of replacing them with vague words.
+
+## Starter course catalogue
+
+- Python programming
+- HTML
+- CSS
+- JavaScript
+- Mathematics and Wolfram Language
+- Data science with Python
+- Machine learning foundations
+- Professional developer skills: Git, APIs, testing, deployment and security basics
+
+The initial catalogue is a foundation. Each course should grow into beginner, intermediate and advanced modules with reviewed lessons, exercises, projects and assessments.
+
+## Current foundation
+
+- Course and lesson content is bundled with the app so the catalogue does not need a live AI response or an internet connection to open.
+- Learners can move between courses and lessons.
+- Lesson completion is saved in local browser storage on that device.
+- Lesson notes can be downloaded as Markdown files.
+- The UI follows the app theme and has a compact mobile layout.
+- AI should be optional help, not the source of truth for lesson content.
+
+## Next implementation stages
+
+1. Expand the lesson content and add quizzes, answer explanations, formula sheets, printable course notes and downloadable exercise packs.
+2. Connect lessons to Code Workspace and the existing live preview.
+3. Add safe code execution. Python must run in a restricted sandbox with resource limits; never execute learner code inside the main app process with unrestricted file, network or operating-system access.
+4. Run HTML, CSS and JavaScript exercises in a separate sandboxed browser frame. Do not weaken the current preview frame's sandbox policy.
+5. Add assessed projects, rubrics, portfolio evidence and progress reports.
+6. Add advanced data science and ML topics: SQL, NumPy, pandas, visualisation, probability, statistics, linear algebra, model evaluation, deep learning, deployment and monitoring.
+7. Add optional progress sync only after the app's account and sync design is clear. Keep local progress available offline.
+
+## Learning quality
+
+- Teach the concept before showing a tool command.
+- Explain what the code does, not only what to copy.
+- Use realistic but safe sample data.
+- Include common mistakes and debugging tasks.
+- Teach model limits, data quality, privacy, security and responsible use.
+- Do not describe completion as an accredited qualification. Certificates, if added, must clearly be Workbench course-completion records.
