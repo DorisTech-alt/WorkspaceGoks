@@ -92,3 +92,16 @@ The container is disposable and runs without network access, host-directory moun
 For local testing, an administrator must install and start Docker, then install the approved Python lesson image before the runner becomes available. The image can be selected with `ACADEMY_PYTHON_IMAGE`; production deployments should set this to a reviewed immutable image digest and manage image updates deliberately. If Docker or the image is unavailable, the UI reports that execution is unavailable. It does not execute code unsafely as a fallback.
 
 This is an initial isolated runner, not a claim that every Docker host configuration is safe. Production rollout still requires review of Docker daemon access, image provenance and digest pinning, Windows and Linux behaviour, container cleanup after timeouts, rate limits, and security testing with hostile code.
+
+
+## Data science and machine-learning coding practice
+
+The isolated Python practice area is available from the Python, Data Science and Machine Learning courses. Each course opens a small starter example and saves its draft on the current device. The approved lesson image includes NumPy, pandas, SciPy, Matplotlib (non-interactive Agg backend) and scikit-learn so learners can practise data analysis and model evaluation without installing packages during a lesson.
+
+Build the image from the repository root:
+
+```sh
+docker build -f docker/academy-python/Dockerfile -t workspacegoks-academy-python:3.12 .
+```
+
+The application checks for this image and keeps execution disabled if it is missing. Production deployments should pin the base image and the final lesson image by reviewed immutable digest, update dependencies deliberately, and continue to review the Docker host and sandbox limits. The runner has no network access, so learner code cannot install packages while it runs.
