@@ -539,6 +539,24 @@
     align.value = node.styles?.textAlign || "left";
     align.addEventListener("change", () => { node.styles = {...(node.styles||{}),textAlign:align.value};renderCanvas(); });
     box.append(label("Text alignment", align));
+    const spacingControls = [
+      ["Padding","padding"], ["Corner radius","borderRadius"], ["Width","width"],
+      ["Minimum height","minHeight"], ["Spacing","gap"]
+    ];
+    spacingControls.forEach(([caption,key])=>{
+      const field=input("text",node.styles?.[key]||"");
+      field.placeholder=key==="width"?"100%":key==="gap"?"16px":"e.g. 16px";
+      field.addEventListener("change",()=>{
+        const value=field.value.trim();
+        if(value&&!/^(?:-?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw)?|auto|min-content|max-content)$/i.test(value)){
+          note("Use a CSS size such as 16px, 1rem or 100%.",true);field.value=node.styles?.[key]||"";return;
+        }
+        const styles={...(node.styles||{})};
+        if(value)styles[key]=value;else delete styles[key];
+        node.styles=styles;renderCanvas();
+      });
+      box.append(label(caption,field));
+    });
     const remove = document.createElement("button");
     remove.type = "button"; remove.className = "studio-action"; remove.textContent = "Delete selected element";
     const duplicate=document.createElement("button");
