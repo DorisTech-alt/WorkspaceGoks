@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.ClipboardManager;
 import android.content.ClipData;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -641,6 +642,27 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Copied to clipboard", Toast.LENGTH_SHORT).show());
                 return true;
             } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean shareText(String value) {
+            if (value == null || value.trim().isEmpty() || value.length() > MAX_CLIPBOARD_CHARS) return false;
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, value);
+                Intent chooser = Intent.createChooser(send, "Share from WorkspaceGoks");
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(chooser);
+                    } catch (RuntimeException ignored) {
+                        Toast.makeText(MainActivity.this, "No share app is available", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return true;
+            } catch (RuntimeException ignored) {
                 return false;
             }
         }
