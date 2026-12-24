@@ -32,8 +32,8 @@ const COURSES=[
 ]}
 ];
 const $=s=>document.querySelector(s);let activeCourse=null,activeIndex=0,selectedAnswer=null;
-const progress=JSON.parse(localStorage.getItem("goks-learning-progress")||"{}");
-function save(){localStorage.setItem("goks-learning-progress",JSON.stringify(progress));updateProgress()}
+let progress={};try{const saved=JSON.parse(localStorage.getItem("goks-learning-progress")||"{}");if(saved&&typeof saved==="object"&&!Array.isArray(saved))progress=saved}catch(_){progress={}}
+function save(){try{localStorage.setItem("goks-learning-progress",JSON.stringify(progress))}catch(_){}updateProgress()}
 function key(c,i){return c+"::"+i}
 function coursePercent(c){const n=COURSES.find(x=>x.id===c);return n?Math.round(n.lessons.filter((_,i)=>progress[key(c,i)]).length/n.lessons.length*100):0}
 function updateProgress(){const all=COURSES.reduce((a,c)=>a+c.lessons.length,0),done=Object.values(progress).filter(Boolean).length;$("#progress-label").textContent="Your progress: "+Math.round(done/all*100)+"%"}
@@ -47,6 +47,6 @@ $("#prev-lesson").onclick=()=>{if(activeIndex>0){activeIndex--;renderLesson()}};
 $("#next-lesson").onclick=()=>{if(activeIndex<activeCourse.lessons.length-1){activeIndex++;renderLesson()}};
 $("#back-courses").onclick=()=>{$("#lesson-view").hidden=true;$("#course-grid").hidden=false;$(".toolbar").hidden=false;$(".intro").hidden=false;renderCourses()};
 $("#course-search").oninput=renderCourses;$("#level-filter").onchange=renderCourses;
-$("#theme-toggle").onclick=()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;localStorage.setItem("goks-learning-theme",next);$("#theme-toggle").textContent=next==="dark"?"Light mode":"Dark mode"};
-const savedTheme=localStorage.getItem("goks-learning-theme");if(savedTheme)document.documentElement.dataset.theme=savedTheme;$("#theme-toggle").textContent=document.documentElement.dataset.theme==="dark"?"Light mode":"Dark mode";
+$("#theme-toggle").onclick=()=>{const next=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=next;try{localStorage.setItem("goks-learning-theme",next)}catch(_){}$("#theme-toggle").textContent=next==="dark"?"Light mode":"Dark mode"};
+let savedTheme=null;try{savedTheme=localStorage.getItem("goks-learning-theme")}catch(_){}if(savedTheme==="dark"||savedTheme==="light")document.documentElement.dataset.theme=savedTheme;$("#theme-toggle").textContent=document.documentElement.dataset.theme==="dark"?"Light mode":"Dark mode";
 updateProgress();renderCourses();
