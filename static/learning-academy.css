@@ -39,3 +39,14 @@
 .academy-quiz-feedback li.is-correct{border-left:3px solid #2b8751}
 .academy-quiz-feedback li.is-incorrect{border-left:3px solid #b35a34}
 .academy-quiz-feedback span{color:var(--muted);line-height:1.45}
+
+.academy-sql-practice[hidden]{display:none!important}
+.academy-sql-schema{display:grid;gap:5px;padding:10px;margin:10px 0;border:1px solid var(--line);border-radius:9px;background:var(--bg);font-size:.76rem;color:var(--muted)}
+.academy-sql-schema strong{color:var(--ink)}
+.academy-sql-label{display:block;margin:10px 0 6px;font-size:.8rem;font-weight:650}
+#academy-sql-editor{width:100%;min-height:150px;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:.82rem/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical}
+.academy-sql-results{max-width:100%;overflow:auto;margin-top:12px}
+.academy-sql-results table{width:100%;border-collapse:collapse;font-size:.76rem}
+.academy-sql-results th,.academy-sql-results td{padding:8px 10px;border:1px solid var(--line);text-align:left;white-space:nowrap}
+.academy-sql-results th{background:var(--bg);color:var(--ink)}
+.academy-sql-error{padding:10px;border:1px solid var(--warn);border-radius:8px;color:var(--warn);font-size:.8rem}
