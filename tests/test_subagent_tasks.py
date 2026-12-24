@@ -97,6 +97,17 @@ class SubagentTaskBoardTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "queue is full"):
             subagent_tasks.create_task("Review another architecture and test plan.", "planner")
 
+    def test_specialist_outputs_are_redacted_before_persistence(self):
+        sample = {
+            "result": 'The provider responded with api_key="private-provider-key" and Bearer tok_123456789012345.',
+            "nested": ["AIza0123456789ABCDEFGHIJKLMNO1234567890"],
+        }
+        cleaned = subagent_tasks._redact_saved_value(sample)
+        self.assertNotIn("private-provider-key", str(cleaned))
+        self.assertNotIn("tok_123456789012345", str(cleaned))
+        self.assertNotIn("AIza0123456789ABCDEFGHIJKLMNO1234567890", str(cleaned))
+        self.assertIn("[REDACTED]", str(cleaned))
+
     def test_invalid_task_and_roles_are_rejected_before_queueing(self):
         with self.assertRaisesRegex(ValueError, "credential-like"):
             subagent_tasks.create_task('Use api_key="ghp_123456789012345678901234" safely.', "planner")

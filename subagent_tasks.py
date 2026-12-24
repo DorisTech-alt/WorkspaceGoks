@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import threading
 import time
 import uuid
@@ -11,6 +12,34 @@ from concurrent.futures import ThreadPoolExecutor
 
 from paths import DATA
 import subagents
+
+
+_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |OPENSSH |EC )?PRIVATE KEY-----", re.I),
+    re.compile(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\\s*[=:]\\s*)[\\\"']?[^\\s\\\"']+"),
+    re.compile(r"(?i)Bearer\\s+[A-Za-z0-9._~+/=-]{12,}"),
+    re.compile(r"\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})\\b"),
+)
+
+
+def _redact_saved_value(value):
+    if isinstance(value, str):
+        cleaned = value
+        for index, pattern in enumerate(_SECRET_PATTERNS):
+            if index == 1:
+                cleaned = pattern.sub(r"\\1\\2[REDACTED]", cleaned)
+            elif index == 2:
+                cleaned = pattern.sub("Bearer [REDACTED]", cleaned)
+            elif index == 3:
+                cleaned = pattern.sub("[REDACTED_TOKEN]", cleaned)
+            else:
+                cleaned = pattern.sub("[REDACTED PRIVATE KEY]", cleaned)
+        return cleaned
+    if isinstance(value, list):
+        return [_redact_saved_value(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _redact_saved_value(item) for key, item in value.items()}
+    return value
 
 
 TASK_FILE = DATA / "subagent_tasks.json"
@@ -136,17 +165,17 @@ def _run_task(task_id: str, tool_funcs, tool_specs) -> None:
                     specialist["status"] = "running"
                     specialist["model"] = event.get("model", specialist.get("model", ""))
                 elif event.get("event") == "role_finished":
-                    result = event.get("result") or {}
+                    result = _redact_saved_value(event.get("result") or {})
                     specialist.update(result)
                 break
             current["message"] = "Specialist progress updated."
         _update(task_id, apply)
 
     try:
-        result = subagents.run_subagents(
+        result = _redact_saved_value(subagents.run_subagents(
             task_text, roles, model_ref, tool_funcs, tool_specs,
             progress_callback=on_progress,
-        )
+        ))
         def finish(current):
             current.update(result)
             current["status"] = result.get("status", "failed")
