@@ -709,6 +709,61 @@ export default defineConfig({ plugins: [react()] });
     return buf.getvalue()
 
 
+def _deployment_files(vite: bool = True) -> dict[str, str]:
+    """Starter hosting manifests; provider credentials stay outside the project."""
+    publish = "dist" if vite else "."
+    redirect_path = "public/_redirects" if vite else "_redirects"
+    return {
+        "netlify.toml": (
+            "[build]\n"
+            + ("  command = \"npm run build\"\n" if vite else "  command = \"\"\n")
+            + f"  publish = \"{publish}\"\n\n"
+            + "[[redirects]]\n  from = \"/*\"\n  to = \"/index.html\"\n  status = 200\n"
+        ),
+        "vercel.json": json.dumps({"rewrites": [{"source": "/(.*)", "destination": "/index.html"}]}, indent=2) + "\n",
+        "wrangler.toml": (
+            'name = "workspacegoks-design-project"\n'
+            'compatibility_date = "2026-12-24"\n'
+            f'pages_build_output_dir = "./{publish}"\n'
+        ),
+        redirect_path: "/* /index.html 200\n",
+        "DEPLOYMENT.md": (
+            "# Deployment\n\n"
+            + ("Run npm install and npm run build first.\n\n" if vite else "This is a static HTML project; no build step is required.\n\n")
+            + "Sign in with your hosting provider, then deploy the output directory:\n\n"
+            + "Commands:\n\n"
+            + "npx netlify deploy --prod --dir=" + publish + "\n"
+            + "npx vercel --prod\n"
+            + "npx wrangler pages deploy " + publish + " --project-name workspacegoks-design-project\n\n"
+            + "Create the site/project in the provider dashboard and authenticate with its CLI first. "
+            + "Do not place API keys or deployment tokens in source files. The included redirects support client-side routes.\n"
+        ),
+    }
+
+
+def _write_deployment_files(archive, vite: bool = True) -> None:
+    for path, source in _deployment_files(vite).items():
+        archive.writestr(path, source)
+
+
+def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
+    credits = []
+    local_names = set()
+    for node in doc["nodes"]:
+        if node["provider"] == "unsplash":
+            credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
+        elif node["provider"] == "openverse" or node["attribution"]:
+            credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+            credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
+        if node["src"].startswith("/files/design-assets/"):
+            local_names.add(Path(node["src"]).name)
+    archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
+    for name in local_names:
+        local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+        if local.is_file():
+            archive.write(local, asset_prefix.rstrip("/") + "/" + name)
+
+
 def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
     page, css = render_document(doc)
