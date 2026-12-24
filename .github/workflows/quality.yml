@@ -42,6 +42,7 @@ jobs:
         run: |
           node --check static/design-studio.js
           node --check static/subagents.js
+          node --check static/learning.js
 
       - name: Install application and browser-test dependencies
         run: |
