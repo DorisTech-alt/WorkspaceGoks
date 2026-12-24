@@ -91,7 +91,7 @@ def run_student_code(source):
         "--cpus", "1", "--user", "65534:65534",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
         "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1", "--env", "MPLBACKEND=Agg", "--env", "MPLCONFIGDIR=/tmp/matplotlib", "--env", "XDG_CACHE_HOME=/tmp/cache", "--env", "HOME=/tmp", "--env", "OPENBLAS_NUM_THREADS=1", "--env", "OMP_NUM_THREADS=1", "--env", "MKL_NUM_THREADS=1", image,
-        "python", "-I", "-S", "-c", _WRAPPER
+        "python", "-I", "-c", _WRAPPER
     ]
     started = time.monotonic()
     try:
