@@ -278,7 +278,7 @@
     const patterns = {
       html: /(<!--[\s\S]*?-->|<!doctype\b[^>]*>|<\/?[A-Za-z][\w:-]*|\/?>|[A-Za-z_:][\w:.-]*(?=\s*=)|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|&(?:#\d+|#x[\da-f]+|\w+);)/gi,
       css: /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|#[0-9a-f]{3,8}\b|--[\w-]+|[A-Za-z_-][\w-]*(?=\s*:)|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|vmin|vmax|%)?\b|[{};:(),])/gi,
-      javascript: /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\b(?:const|let|var|function|return|if|else|for|while|async|await|new|class|extends|import|from|export|default|true|false|null|undefined|this|try|catch|throw|switch|case|break|continue|typeof|instanceof|of|in|void|delete|yield|static)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*(?=\s*\()/g
+      javascript: /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\b(?:const|let|var|function|return|if|else|for|while|async|await|new|class|extends|import|from|export|default|true|false|null|undefined|this|try|catch|throw|switch|case|break|continue|typeof|instanceof|of|in|void|delete|yield|static)\b|\b\d+(?:\.\d+)?\b|[A-Za-z_$][\w$]*)/g
     };
     const pattern = patterns[language] || patterns.javascript;
     let result = "", offset = 0, match;
@@ -432,7 +432,9 @@
     parsed.head.append(style);
     if (js.trim()) {
       const script = parsed.createElement("script");
-      script.textContent = js.replace(/<\/script/gi, "<\\/script");
+      // Sandboxed previews have an opaque origin. Use an in-memory storage shim.
+      const previewStorage = "(() => { const make = () => { const data = new Map(); return { get length(){return data.size;}, key(i){return [...data.keys()][i] ?? null;}, getItem(k){return data.has(String(k)) ? data.get(String(k)) : null;}, setItem(k,v){data.set(String(k),String(v));}, removeItem(k){data.delete(String(k));}, clear(){data.clear();} }; }; try { Object.defineProperty(window,'localStorage',{value:make(),configurable:true}); Object.defineProperty(window,'sessionStorage',{value:make(),configurable:true}); } catch (_) {} })();\n";
+      script.textContent = previewStorage + js.replace(/<\/script/gi, "<\\/script");
       parsed.body.append(script);
     }
     return "<!doctype html>\n" + parsed.documentElement.outerHTML;
