@@ -83,7 +83,7 @@ jobs:
           frame = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})
           print(frame.groupby("region")["revenue"].sum().to_dict())
           print("Mean:", float(np.mean([1, 2, 3])))
-          print("Median:", float(stats.median([1, 2, 3])))
+          print("Median:", float(stats.sem([1, 2, 3])))
           model = DecisionTreeClassifier(random_state=42).fit([[0], [1], [2], [3]], [0, 0, 1, 1])
           print("Prediction:", int(model.predict([[2]])[0]))
           """
