@@ -677,7 +677,7 @@ createRoot(document.getElementById("root")).render(
         },
         "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"},
         "devDependencies": {
-            "@vitejs/plugin-react": "6.3.1", "vite": "8.4.4",
+            "@vitejs/plugin-react": "6.3.1", "vite": "8.4.5",
             "electron": "^45.8.2", "electron-builder": "^26.18.0",
         },
         "engines": {"node": ">=22.12.0"},
@@ -1113,6 +1113,7 @@ The export sets up the project. It does not create provider accounts, sign insta
         ".github/workflows/build-desktop.yml": desktop_workflow,
         "SECURITY.md": "# Security\n\n- Keep private credentials on a trusted server. Never place secrets in browser code or VITE_ variables.\n- The desktop shell disables Node integration, enables context isolation and sandboxing, and opens external links in the system browser.\n- Review third-party packages and update them often.\n- Sign installers with certificates you control before public release.\n",
         ".env.example": "# Public settings only. Never put private keys or server credentials in VITE_ variables.\n",
+        ".gitignore": "node_modules/\ndist/\nrelease/\n.env\n.env.*\n!.env.example\n.DS_Store\nThumbs.db\n*.log\n",
         prefix + "manifest.webmanifest": json.dumps(manifest, indent=2) + "\n",
         prefix + "service-worker.js": service_worker,
         prefix + "icons/app.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#17232b"/><path d="M28 91 64 25l36 66H82L64 57 46 91Z" fill="#7fc7df"/><circle cx="64" cy="88" r="8" fill="#fff"/></svg>\n',
@@ -1147,7 +1148,7 @@ def export_vue_document(data: dict) -> bytes:
         },
         "dependencies": {"vue": "^3.5.0"},
         "devDependencies": {
-            "@vitejs/plugin-vue": "^6.0.0", "vite": "8.4.4",
+            "@vitejs/plugin-vue": "^6.0.0", "vite": "8.4.5",
             "electron": "^45.8.2", "electron-builder": "^26.18.0",
         },
         "engines": {"node": ">=22.12.0"},
