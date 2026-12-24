@@ -1200,6 +1200,13 @@
     $("studio-download-js")?.addEventListener("click",()=>downloadSourceFile("script.js",$("studio-js-code").value,"text/javascript;charset=utf-8"));
     $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();updateCode(true);renderCanvas();renderSourcePreview();note("Source rebuilt from the current visual design. JavaScript is preserved separately.");});
     ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>$(id)?.addEventListener("input",scheduleSourcePreview));
+    $("studio-source-preview-reload")?.addEventListener("click",renderSourcePreview);
+    $("studio-format-css")?.addEventListener("click",()=>{
+      $("studio-css-code").value=formatCSS($("studio-css-code").value);
+      refreshCodeEditor($("studio-css-code"));
+      scheduleSourcePreview();
+      note("CSS formatted and preview refreshed.");
+    });
     document.querySelectorAll("[data-source-preview-width]").forEach(button=>button.addEventListener("click",()=>setSourcePreviewWidth(button.dataset.sourcePreviewWidth)));
     enhanceSourceEditors();
     if(!restoreSourceDraft())updateCode(true);
