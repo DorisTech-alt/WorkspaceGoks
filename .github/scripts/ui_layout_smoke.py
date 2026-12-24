@@ -381,6 +381,19 @@ def main():
             page.get_by_text("Persisted assistant answer").wait_for(timeout=10000)
             if page.locator("#chats .chatrow.on").count() != 1:
                 raise AssertionError("The selected conversation did not survive a page reload.")
+            page.evaluate("localStorage.setItem('goks-theme','light');document.documentElement.dataset.theme='light';")
+            page.locator("#theme-toggle").click()
+            if page.locator("html").get_attribute("data-theme") != "dark":
+                raise AssertionError("The theme control did not switch the app to dark mode.")
+            if page.locator("#theme-toggle").get_attribute("aria-pressed") != "true":
+                raise AssertionError("The dark theme control did not announce its state.")
+            page.reload(wait_until="domcontentloaded")
+            page.get_by_text("Persisted assistant answer").wait_for(timeout=10000)
+            if page.locator("html").get_attribute("data-theme") != "dark":
+                raise AssertionError("The selected dark theme did not survive a page reload.")
+            page.locator("#theme-toggle").click()
+            if page.locator("html").get_attribute("data-theme") != "light":
+                raise AssertionError("The theme control did not switch back to light mode.")
             page.screenshot(path=str(ARTIFACTS / "main-chat-desktop.png"), full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(260)
@@ -406,7 +419,7 @@ def main():
 
             endpoints = {
                 "components": ("/api/design/components", 47),
-                "templates": ("/api/design/templates", 20),
+                "templates": ("/api/design/templates", 24),
                 "presets": ("/api/design/presets", 5),
                 "patterns": ("/api/design/patterns", 12),
                 "references": ("/api/design/references", 9),
@@ -426,10 +439,12 @@ def main():
             expected_new_templates = {
                 "wallet-card-management", "saas-project-workspace",
                 "commerce-checkout-review", "mobile-onboarding-flow",
+                "developer-console-dashboard", "desktop-app-settings",
+                "api-status-monitor", "analytics-reporting-dashboard",
             }
             present_templates = {item.get("name") for item in templates}
             if not expected_new_templates.issubset(present_templates):
-                raise AssertionError("The new responsive wallet, SaaS, checkout and onboarding templates were not all registered.")
+                raise AssertionError("The responsive software, dashboard, checkout and onboarding templates were not all registered.")
             preview_page = browser.new_page(viewport={"width": 375, "height": 900})
             for template in templates:
                 name = template.get("name")
@@ -717,6 +732,13 @@ def main():
             page.locator("#studio-html-code").fill(source_html.replace("Your next headline", "QA source heading", 1))
             source_frame = page.frame_locator("#studio-source-frame")
             source_frame.get_by_text("QA source heading").wait_for(timeout=10000)
+            page.locator("#studio-css-code").fill("body{color:#17232b;background:#ffffff;}")
+            page.locator("#studio-format-css").click()
+            if "body {" not in page.locator("#studio-css-code").input_value():
+                raise AssertionError("The CSS formatter did not format the edited stylesheet.")
+            page.locator("#studio-source-preview-reload").click()
+            if "Live preview updated" not in page.locator("#studio-source-preview-status").inner_text():
+                raise AssertionError("The live preview refresh control did not update its status.")
             page.locator("#studio-js-code").fill(
                 "document.body.insertAdjacentHTML('beforeend', \"<p id='goks-live-js-proof'>JavaScript preview executed</p>\");"
             )
