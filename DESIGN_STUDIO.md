@@ -145,3 +145,36 @@ Project ZIPs preserve local uploaded images and include asset attribution record
 These are deployment-ready project archives, not automatic publishing. Create the site in the hosting provider and authenticate with its CLI or dashboard. Provider credentials remain outside the exported source and must never be committed to the project. Payment, authentication, database and other production services still need separately configured secure backends.
 
 The browser regression workflow checks live JavaScript preview execution, source-to-layer and layer-to-source synchronisation, the offline editor, responsive canvas layouts, the approved templates and generated framework project builds.
+
+## Compact workspace and dark theme
+
+The main navigation keeps only common actions visible. Access settings, help and workspace details are grouped into expandable sections. The Design Library has one search bar, category tabs and a More menu. Visual Studio keeps secondary assets and export choices in small expandable panels.
+
+The app follows the computer's dark or light theme the first time it opens. Use the theme control in the sidebar to change it. The choice is saved for the next launch. The code workspace uses one file tab at a time, so HTML, CSS and JavaScript each get the full editor width. The live preview remains below the editor and can be checked at phone, tablet and desktop sizes.
+
+## Developer templates
+
+The approved library now includes developer-focused examples as well as common product layouts:
+
+- Developer console dashboard
+- Desktop app settings
+- API status monitor
+- Analytics reporting dashboard
+- Wallet card management
+- SaaS project workspace
+- Commerce checkout review
+- Mobile app onboarding
+
+All names, usage figures, incidents, balances and account details in the templates are sample data. They do not connect to a real service.
+
+## Software export files
+
+Static, React and Vue exports share a common project setup. Each includes build instructions and starter settings for:
+
+- Web hosting: Netlify, Vercel, Cloudflare Pages, GitHub Pages, Firebase Hosting and AWS Amplify.
+- Containers: Dockerfile, Docker Compose and Nginx settings.
+- Desktop apps: Electron and electron-builder targets for Windows NSIS/portable, macOS DMG/ZIP and Linux AppImage/DEB.
+- Installable web apps: a PWA manifest, icon and service worker.
+- Project hygiene: .gitignore, .env.example and SECURITY.md.
+
+The exported desktop workflows can build each operating system in GitHub Actions. To publish signed installers, add your own certificates and secret values to your build environment. Do not commit them to the project. Publishing still requires a site or app listing in the hosting account you choose.
