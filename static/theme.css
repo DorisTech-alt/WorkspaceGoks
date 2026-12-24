@@ -353,3 +353,35 @@ html[data-theme="dark"] .fail{color:#ff9f96}
   .studio-advanced-menu{position:static;min-width:0}
   .studio-export-options{left:0;right:auto}
 }
+
+
+/* Focus one source file at a time; keep the preview available below it. */
+.studio-code-tabs{
+  display:flex;align-items:center;gap:4px;
+  margin:12px 14px 0;padding:4px;
+  width:max-content;max-width:calc(100% - 28px);
+  overflow-x:auto;border:1px solid var(--line);border-radius:9px;background:var(--bg)
+}
+.studio-code-tabs .studio-code-tab{
+  flex:none;min-height:32px;padding:6px 12px;border:1px solid transparent;
+  border-radius:6px;background:transparent;color:var(--muted);
+  font-size:.76rem;font-weight:700
+}
+.studio-code-tabs .studio-code-tab[aria-selected="true"]{
+  background:var(--panel);border-color:var(--line);color:var(--ink);
+  box-shadow:0 1px 2px rgba(0,0,0,.08)
+}
+.studio-code-grid{display:block;margin-top:8px}
+.studio-code-grid>[hidden]{display:none!important}
+.studio-code-grid>div:not([hidden]){display:flex;flex-direction:column;gap:7px;min-width:0}
+.studio-code-grid>div>label{font-size:.75rem;font-weight:700;color:var(--muted)}
+.studio-code-grid>div>button{align-self:flex-start}
+html[data-theme="dark"] .studio-code-tabs{background:#0d1720;border-color:#344553}
+html[data-theme="dark"] .studio-code-tabs .studio-code-tab[aria-selected="true"]{
+  background:#1d2b37;border-color:#496071;color:#f0f5f8
+}
+@media(max-width:520px){
+  .studio-code-tabs{width:calc(100% - 28px)}
+  .studio-code-tabs .studio-code-tab{flex:1}
+}
+
