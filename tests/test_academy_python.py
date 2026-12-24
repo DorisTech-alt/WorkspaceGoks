@@ -20,6 +20,9 @@ class AcademyPythonRunnerTests(unittest.TestCase):
         self.assertIn("sys.addaudithook", command)
         self.assertIn("socket.", command)
         self.assertIn("subprocess.", command)
+        source = open(academy_python.__file__, encoding="utf-8").read()
+        for flag in ('"--network", "none"', '"--read-only"', '"--cap-drop", "ALL"', '"--pids-limit", "32"', '"--memory", "128m"', '"--cpus", "0.5"', '"--user", "65534:65534"'):
+            self.assertIn(flag, source)
 
     def test_output_is_bounded(self):
         self.assertEqual(academy_python.MAX_OUTPUT, 12000)
