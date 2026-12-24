@@ -31,7 +31,7 @@ class AcademyPythonRunnerTests(unittest.TestCase):
 
     def test_output_is_bounded(self):
         self.assertEqual(academy_python.MAX_OUTPUT, 12000)
-        self.assertEqual(academy_python.MAX_SECONDS, 8)
+        self.assertEqual(academy_python.MAX_SECONDS, 20)
         self.assertEqual(academy_python.DEFAULT_IMAGE, "workspacegoks-academy-python:3.12")
         self.assertIn("MPLBACKEND=Agg", open(academy_python.__file__, encoding="utf-8").read())
 
