@@ -41,7 +41,7 @@ def stop(*args):
 signal.signal(signal.SIGALRM, stop)
 signal.alarm(15)
 def audit(event, args):
-    if event.startswith(("socket.", "subprocess.", "os.system", "os.spawn", "ctypes.")):
+    if event.startswith(("socket.", "subprocess.", "os.system", "os.spawn", "os.fork", "os.exec", "os.posix_spawn", "os.kill", "pty.spawn", "ctypes.")):
         raise PermissionError("Network and operating-system access are disabled in this exercise.")
 sys.addaudithook(audit)
 source = sys.stdin.read(4001)
