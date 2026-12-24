@@ -12,6 +12,16 @@ class DesktopStartupRegressionTests(unittest.TestCase):
         self.assertIn('startup_errors[label] = f"{type(exc).__name__}: {exc}"', source)
         self.assertIn('See workbench.log for the full startup details.', source)
 
+    def test_workspace_protection_does_not_block_server_startup(self):
+        source = (ROOT / "server.py").read_text(encoding="utf-8")
+        self.assertIn("_initialize_change_protection", source)
+        self.assertIn("goks-workspace-protection-bootstrap", source)
+        self.assertIn("_PROTECTION_BOOTSTRAP_STARTED", source)
+
+    def test_companion_listener_does_not_repeat_app_lifespan(self):
+        source = (ROOT / "app.py").read_text(encoding="utf-8")
+        self.assertIn('lifespan="off"', source)
+
     def test_companion_listener_failure_does_not_crash_desktop(self):
         source = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('if not uv.started:', source)
@@ -22,3 +32,4 @@ class DesktopStartupRegressionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
