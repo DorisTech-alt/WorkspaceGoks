@@ -71,3 +71,9 @@ The interactive practice stage adds:
 - More advanced data science lessons covering data quality, joins and aggregation, exploratory analysis, reproducibility, statistical inference, experiment design, time-series forecasting, privacy and fairness.
 
 Python, SQL and notebook execution are not enabled in this stage. The app must not execute learner Python code in its main process. A later Python runner needs a separately deployed, resource-limited sandbox with no secrets, no network access, strict CPU/memory/time limits and a disposable filesystem. The current browser preview is for HTML/CSS/JavaScript only.
+
+## SQL practice sandbox
+
+The Academy includes a SQL course with a small fixed teaching dataset and a read-only query runner. Each request creates a fresh in-memory SQLite database; student SQL cannot access application files, workspace data, model credentials or user conversations. Only SELECT and read-only WITH queries are accepted. A SQLite authorizer blocks writes, schema changes, attachment, pragmas and unapproved functions. Queries are bounded by input size, execution time, column count and returned rows. This is a teaching console, not a general database console.
+
+Python execution remains disabled until a separate operating-system/container sandbox with CPU, memory, time, filesystem and network limits can be shipped and tested on each supported platform. The main application process will not execute submitted Python code.
