@@ -8,8 +8,6 @@ import re
 import threading
 import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
-
 from paths import DATA
 import subagents
 
@@ -46,7 +44,7 @@ TASK_FILE = DATA / "subagent_tasks.json"
 MAX_TASKS = 40
 MAX_PENDING_TASKS = 8
 _LOCK = threading.RLock()
-_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="goks-agent-task-board")
+_WORKER_SLOT = threading.BoundedSemaphore(1)
 
 
 def _write_items_unlocked(items) -> None:
@@ -138,6 +136,20 @@ def _update(task_id: str, updater) -> None:
         task["progress"] = {"finished": finished, "total": len(task.get("results", []))}
         _prune_unlocked()
         _write_unlocked()
+
+
+def _start_worker(task_id: str, tool_funcs, tool_specs) -> None:
+    """Run one task on a daemon thread so application shutdown is never held open."""
+    def execute():
+        with _WORKER_SLOT:
+            _run_task(task_id, tool_funcs, tool_specs)
+
+    worker = threading.Thread(
+        target=execute,
+        name="goks-agent-task-" + task_id[:8],
+        daemon=True,
+    )
+    worker.start()
 
 
 def _run_task(task_id: str, tool_funcs, tool_specs) -> None:
@@ -237,7 +249,7 @@ def create_task(task: str, roles=None, model_ref: str = "", tool_funcs=None, too
         _prune_unlocked()
         _write_unlocked()
     try:
-        _EXECUTOR.submit(_run_task, task_id, tool_funcs or {}, tool_specs or [])
+        _start_worker(task_id, tool_funcs or {}, tool_specs or [])
     except Exception as exc:
         _update(task_id, lambda current: current.update({
             "status": "failed", "message": "Could not queue specialist task: " + str(exc)[:300]

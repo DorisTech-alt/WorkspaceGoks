@@ -25,11 +25,14 @@ class SubagentTaskBoardTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.file_patch = patch.object(subagent_tasks, "TASK_FILE", Path(self.temp.name) / "tasks.json")
         self.executor = FakeExecutor()
-        self.executor_patch = patch.object(subagent_tasks, "_EXECUTOR", self.executor)
+        self.executor_patch = patch.object(subagent_tasks, "_start_worker", self._queue_worker)
         self.file_patch.start()
         self.executor_patch.start()
         with subagent_tasks._LOCK:
             subagent_tasks._TASKS.clear()
+
+    def _queue_worker(self, task_id, tool_funcs, tool_specs):
+        self.executor.submit(subagent_tasks._run_task, task_id, tool_funcs, tool_specs)
 
     def tearDown(self):
         with subagent_tasks._LOCK:
