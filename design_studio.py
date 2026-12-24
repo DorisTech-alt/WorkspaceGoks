@@ -747,6 +747,326 @@ def _write_deployment_files(archive, vite: bool = True) -> None:
         archive.writestr(path, source)
 
 
+def _software_packaging_files(title: str, vite: bool = True) -> dict[str, str]:
+    """Return web, container, PWA and desktop build files for an exported project."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", str(title or "goks-app").lower()).strip("-")[:42] or "goks-app"
+    app_id = "com.workspacegoks." + slug.replace("-", "")
+    app_title = str(title or "WorkspaceGoks app").replace('"', "")[:60]
+    manifest = {
+        "name": str(title or "WorkspaceGoks app")[:80],
+        "short_name": str(title or "WorkspaceGoks")[:24],
+        "start_url": "./", "scope": "./", "display": "standalone",
+        "background_color": "#f7f8fa", "theme_color": "#17232b",
+        "icons": [{"src": "./icons/app.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}],
+    }
+    electron_main = String.raw`const { app, BrowserWindow, shell } = require("electron");
+const path = require("node:path");
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 800, minHeight: 600,
+    backgroundColor: "#111821",
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true }
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\\\\/\\\\//i.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  window.webContents.on("will-navigate", (event, url) => {
+    const target = new URL(url);
+    const current = new URL(window.webContents.getURL());
+    if (target.origin !== current.origin) event.preventDefault();
+  });
+  const devUrl = process.env.GOKS_ELECTRON_DEV_URL;
+  if (devUrl && process.env.NODE_ENV !== "production") window.loadURL(devUrl);
+  else window.loadFile(path.join(__dirname, "dist", "index.html"));
+}
+app.whenReady().then(() => {
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+`;
+    const serviceWorker = String.raw`const CACHE_NAME = "workspacegoks-app-shell-v1";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/app.svg"];
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL).catch(() => {})));
+  self.skipWaiting();
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  if (request.mode === "navigate") {
+    event.respondWith(fetch(request).then(response => {
+      if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put("./index.html", response.clone()));
+      return response;
+    }).catch(async () => (await caches.match("./index.html")) || (await caches.match("./"))));
+    return;
+  }
+  if (["script", "style", "image", "font"].includes(request.destination)) {
+    event.respondWith(caches.match(request).then(cached => {
+      const fresh = fetch(request).then(response => {
+        if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+        return response;
+      });
+      return cached || fresh;
+    }));
+  }
+});
+`;
+    const nginx = String.raw`server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+  location / { try_files $uri $uri/ /index.html; }
+  location ~* \\\\.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$ {
+    try_files $uri =404;
+    expires 7d;
+    add_header Cache-Control "public";
+  }
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+}
+`;
+    const dockerfile = vite
+      ? String.raw`FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --no-audit --no-fund
+COPY . .
+RUN npm run build
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+`
+      : String.raw`FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY . /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+`;
+    const pagesWorkflow = String.raw`name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+`;
+    const desktopWorkflow = String.raw`name: Build desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win nsis portable
+          - os: macos-latest
+            target: --mac dmg zip
+          - os: ubuntu-latest
+            target: --linux AppImage deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.target }}
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+`;
+    const prepareStatic = String.raw`import { cp, mkdir, rm } from "node:fs/promises";
+
+const files = ["index.html", "styles.css", "script.js", "manifest.webmanifest", "service-worker.js"];
+await rm("dist", { recursive: true, force: true });
+await mkdir("dist", { recursive: true });
+for (const file of files) {
+  try { await cp(file, "dist/" + file); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+for (const directory of ["assets", "icons"]) {
+  try { await cp(directory, "dist/" + directory, { recursive: true }); }
+  catch (error) { if (error.code !== "ENOENT") throw error; }
+}
+`;
+    const firebase = {
+        "hosting": {
+            "public": "dist",
+            "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+            "rewrites": [{"source": "**", "destination": "/index.html"}],
+            "headers": [
+                {"source": "**/*.@(js|css|svg|png|jpg|webp)", "headers": [{"key": "Cache-Control", "value": "public,max-age=604800"}]},
+                {"source": "service-worker.js", "headers": [{"key": "Cache-Control", "value": "no-cache"}]},
+            ],
+        },
+    }
+    amplify = String.raw`version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm install --no-audit --no-fund
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: dist
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+`;
+    builder = String.raw`appId: "__GOKS_APP_ID__"
+productName: "__GOKS_PRODUCT_NAME__"
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron-main.cjs
+  - package.json
+asar: true
+npmRebuild: true
+win:
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.productivity
+  hardenedRuntime: true
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+  synopsis: "__GOKS_PRODUCT_NAME__"
+`;
+    builder = builder.replaceAll("__GOKS_APP_ID__", app_id).replaceAll("__GOKS_PRODUCT_NAME__", app_title);
+    const p = vite ? "public/" : "";
+    const deployDoc = [
+        "# Build and publish", "",
+        "## Run it on your computer", "",
+        "Install Node.js 22 or newer, then run:", "",
+        "    npm install", "    npm run dev", "    npm run build", "",
+        "The ready-to-publish website is in dist/.", "",
+        "## Choose where to publish", "",
+        "The ZIP includes setup for Netlify, Vercel, Cloudflare Pages, GitHub Pages, Firebase Hosting and AWS Amplify.",
+        "Create a site in the provider first. Use npm run build and publish the dist/ folder.",
+        "For a Docker host, run:", "", "    docker compose up --build", "",
+        "The site opens at http://localhost:8080.", "",
+        "## Make a desktop app", "",
+        "Build a Windows, macOS or Linux app with:", "",
+        "    npm run desktop", "    npm run desktop:dist", "",
+        "Files are written to release/. GitHub Actions can build all three systems when you run the Build desktop apps workflow or push a desktop-v1.0.0 tag.", "",
+        "## Signing and secrets", "",
+        "Unsigned apps are for testing. Public releases need your own Windows signing certificate or Apple signing and notarisation details.",
+        "Do not commit certificates, private keys, API keys or provider tokens. Values that start with VITE_ are copied into browser code; never put private server keys in them.",
+        "The export sets up the project. It does not create provider accounts, sign installers or publish without your approval."
+    ].join("\n") + "\n";
+    const files = {
+        "electron-main.cjs": electron_main,
+        "electron-builder.yml": builder,
+        "Dockerfile": dockerfile,
+        "docker-compose.yml": 'services:\n  web:\n    build: .\n    ports:\n      - "8080:80"\n    restart: unless-stopped\n',
+        "nginx.conf": nginx,
+        ".dockerignore": "node_modules\nrelease\ndist\n.git\n.env\n.env.*\n!.env.example\n",
+        "firebase.json": json.dumps(firebase, indent=2) + "\n",
+        "amplify.yml": amplify,
+        ".github/workflows/deploy-pages.yml": pagesWorkflow,
+        ".github/workflows/build-desktop.yml": desktopWorkflow,
+        "SECURITY.md": "# Security\n\n- Keep private credentials on a trusted server. Never place secrets in browser code or VITE_ variables.\n- The desktop shell disables Node integration, enables context isolation and sandboxing, and opens external links in the system browser.\n- Review third-party packages and update them often.\n- Sign installers with certificates you control before public release.\n",
+        ".env.example": "# Public settings only. Never put private keys or server credentials in VITE_ variables.\n",
+        p + "manifest.webmanifest": json.dumps(manifest, indent=2) + "\n",
+        p + "service-worker.js": serviceWorker,
+        p + "icons/app.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#17232b"/><path d="M28 91 64 25l36 66H82L64 57 46 91Z" fill="#7fc7df"/><circle cx="64" cy="88" r="8" fill="#fff"/></svg>\n',
+        "DEPLOYMENT.md": deployDoc,
+    }
+    if not vite:
+        files["scripts/prepare-static.mjs"] = prepareStatic
+    return files
+
+
+def _write_software_packaging(archive, title: str, vite: bool = True) -> None:
+    for path, source in _software_packaging_files(title, vite).items():
+        archive.writestr(path, source)
+
+
 def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
     credits = []
     local_names = set()
