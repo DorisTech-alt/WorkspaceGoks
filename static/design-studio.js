@@ -378,6 +378,7 @@
       $("studio-html-code").value=draft.html;
       $("studio-css-code").value=draft.css;
       $("studio-js-code").value=draft.js;
+      ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>{const editor=$(id);if(editor)refreshCodeEditor(editor);});
       sourceEdited=true;
       renderSourcePreview();
       return true;
@@ -390,6 +391,7 @@
     if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
     $("studio-css-code").value = formatCSS(studioCSS + "\n" + embeddedLibraryCSS());
+    ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>{const editor=$(id);if(editor)refreshCodeEditor(editor);});
     if ($("studio-source-preview-status")) $("studio-source-preview-status").textContent = "Visual changes are reflected in the source.";
     renderSourcePreview();
   }
@@ -531,6 +533,7 @@
         synced++;
       });
       $("studio-html-code").value = "<!doctype html>\n" + parsed.documentElement.outerHTML;
+      refreshCodeEditor($("studio-html-code"));
       sourceEdited = true;
       persistSourceDraft();
       renderSourcePreview();
