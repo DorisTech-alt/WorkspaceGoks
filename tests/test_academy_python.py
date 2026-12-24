@@ -37,6 +37,7 @@ class AcademyPythonRunnerTests(unittest.TestCase):
         self.assertEqual(academy_python.DEFAULT_IMAGE, "workspacegoks-academy-python:3.12")
         self.assertIn("MPLBACKEND=Agg", open(academy_python.__file__, encoding="utf-8").read())
         self.assertIn("MPLCONFIGDIR=/tmp/matplotlib", open(academy_python.__file__, encoding="utf-8").read())
+        self.assertIn("OPENBLAS_NUM_THREADS=1", open(academy_python.__file__, encoding="utf-8").read())
 
     def test_data_science_image_contains_reviewed_learning_packages(self):
         from pathlib import Path
