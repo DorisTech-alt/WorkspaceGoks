@@ -451,8 +451,31 @@ def main():
                 ],
                 "execution_boundary": "Advisory outputs only. No file or shell access."
             }
-            page.route("**/api/subagents/run", lambda route: route.fulfill(
-                status=200, content_type="application/json", body=json.dumps(mock_agents)))
+            def mock_task_route(route):
+                method = route.request.method
+                url = route.request.url.rstrip("/")
+                if method == "POST":
+                    queued = {
+                        "id": "mock-browser-task", "task": "Review the responsive storefront editor and its QA coverage.",
+                        "status": "queued", "roles_requested": ["planner", "tester"],
+                        "progress": {"finished": 0, "total": 2}, "message": "Queued for browser regression.",
+                    }
+                    route.fulfill(status=202, content_type="application/json", body=json.dumps(queued))
+                elif url.endswith("/api/subagents/tasks"):
+                    listing = [{
+                        "id": "mock-browser-task", "task": "Review the responsive storefront editor and its QA coverage.",
+                        "status": "completed", "roles_requested": ["planner", "tester"],
+                        "progress": {"finished": 2, "total": 2}, "completed": 2, "failed": 0,
+                        "message": "Browser mock task completed.",
+                    }]
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(listing))
+                else:
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                        **mock_agents, "id": "mock-browser-task",
+                        "task": "Review the responsive storefront editor and its QA coverage.",
+                        "progress": {"finished": 2, "total": 2},
+                    }))
+            page.route("**/api/subagents/tasks**", mock_task_route)
             page.locator("#brainBtn").click()
             page.locator("#tab-subagents").click()
             page.locator("#agents-task").fill("Review the responsive storefront editor and its QA coverage.")
