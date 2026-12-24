@@ -117,3 +117,31 @@ npm run build
 The browser preview and generated HTML/React projects use the same nested layer tree. Remote photo URLs remain remote and preserve creator/source/licence information; local uploads are packaged in the project. The generated storefront values remain presentation placeholders, not working inventory, checkout, payment or account logic.
 
 The browser regression workflow checks canvas-to-layer drag-and-drop, reusable component save/insert, responsive editor layout, and runs `npm install` plus `npm run build` against a generated React/Vite archive.
+
+
+## Live code workspace and source synchronisation
+
+The generated-code panel includes editable index.html, styles.css and script.js sources. The fields provide offline syntax highlighting, line numbers, tab indentation and automatic indentation for nested blocks. Edits are saved locally per design so a browser refresh does not discard an unfinished source draft.
+
+The source preview is a separate sandboxed iframe. HTML and CSS changes refresh automatically; JavaScript runs inside that preview and the frame does not receive the Workbench origin. The preview content policy blocks network connections, nested frames, objects and form submissions. Use the phone, tablet and desktop controls to inspect the same source at different viewport widths.
+
+Source and visual changes have explicit synchronisation actions:
+
+- Sync source to visual design updates supported text, image, product and allowed style properties in the design layer tree when the source element retains its data-goks-node-id marker.
+- Sync visual edits to source updates those supported elements in the editable HTML while preserving unrelated custom markup, CSS and the separate JavaScript source.
+
+Custom elements and framework-specific code stay in the source project; they are not converted into visual layers automatically. Rebuild source from the visual tree only when you intend to replace the current HTML and CSS draft.
+
+## Additional framework exports and deployment handoff
+
+The studio can export:
+
+- Static HTML/CSS/JavaScript projects.
+- React and Vite projects.
+- Vue 3 and Vite projects.
+
+Project ZIPs preserve local uploaded images and include asset attribution records. The framework and static exports include starter configuration for Netlify, Vercel and Cloudflare Pages, plus a DEPLOYMENT.md with build and CLI instructions. Vite-based projects build to dist/; static HTML projects publish from the project root.
+
+These are deployment-ready project archives, not automatic publishing. Create the site in the hosting provider and authenticate with its CLI or dashboard. Provider credentials remain outside the exported source and must never be committed to the project. Payment, authentication, database and other production services still need separately configured secure backends.
+
+The browser regression workflow checks live JavaScript preview execution, source-to-layer and layer-to-source synchronisation, the offline editor, responsive canvas layouts, the approved templates and generated framework project builds.
