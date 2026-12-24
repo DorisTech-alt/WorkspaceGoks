@@ -429,5 +429,72 @@ class DesignStudioProviderTests(unittest.TestCase):
 
 
 
+    def test_vue_vite_export_contains_deployable_project_and_local_asset(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            asset_dir = workspace / "design-assets"
+            asset_dir.mkdir(parents=True)
+            (asset_dir / "wallet.png").write_bytes(PIXEL_PNG)
+            with patch.dict(os.environ, {"WORKSPACE": str(workspace)}):
+                archive = design_studio.export_vue_document({
+                    "id": "vue-design-0001", "title": "Vue wallet concept",
+                    "nodes": [
+                        {"id": "vue-heading-0001", "type": "heading", "text": "Wallet UI"},
+                        {"id": "vue-image-00001", "type": "image", "src": "/files/design-assets/wallet.png",
+                         "alt": "Wallet illustration"},
+                    ],
+                })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            expected = {
+                "package.json", "vite.config.js", "index.html", "src/main.js",
+                "src/App.vue", "src/styles.css", "design.json", "README.md",
+                "ASSET_CREDITS.md", "DEPLOYMENT.md", "netlify.toml", "vercel.json",
+                "wrangler.toml", "public/_redirects", "public/assets/wallet.png",
+            }
+            self.assertTrue(expected.issubset(files))
+            package = json.loads(zipped.read("package.json"))
+            self.assertIn("vue", package["dependencies"])
+            self.assertEqual(package["scripts"]["build"], "vite build")
+            app = zipped.read("src/App.vue").decode()
+            self.assertIn("Wallet UI", app)
+            self.assertIn("v-html", app)
+            self.assertEqual(zipped.read("public/assets/wallet.png"), PIXEL_PNG)
+            self.assertIn("cloudflare", zipped.read("DEPLOYMENT.md").decode().lower())
+
+    def test_edited_source_export_includes_javascript_and_static_hosting_presets(self):
+        page = (
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<link rel="stylesheet" href="styles.css"></head><body><main>Demo</main></body></html>'
+        )
+        archive = design_studio.export_source_project({
+            "title": "Interactive source demo", "html": page,
+            "css": "body { color: #17232b; }",
+            "js": "document.body.dataset.ready = 'true';",
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            self.assertTrue({
+                "index.html", "styles.css", "script.js", "README.md",
+                "DEPLOYMENT.md", "netlify.toml", "vercel.json",
+                "wrangler.toml", "_redirects",
+            }.issubset(files))
+            exported_html = zipped.read("index.html").decode()
+            self.assertIn('src="script.js" defer', exported_html)
+            self.assertIn("dataset.ready", zipped.read("script.js").decode())
+            self.assertIn("publish = \".\"", zipped.read("netlify.toml").decode())
+            self.assertIn("npx netlify deploy", zipped.read("DEPLOYMENT.md").decode())
+
+    def test_react_export_contains_static_hosting_presets(self):
+        archive = design_studio.export_react_document({
+            "id": "react-deploy-0001", "title": "React deployment demo",
+            "nodes": [{"id": "react-heading-001", "type": "heading", "text": "Deploy safely"}],
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            self.assertTrue({"netlify.toml", "vercel.json", "wrangler.toml",
+                             "public/_redirects", "DEPLOYMENT.md"}.issubset(files))
+            self.assertIn("npm run build", zipped.read("DEPLOYMENT.md").decode())
+
 if __name__ == "__main__":
     unittest.main()
