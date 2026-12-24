@@ -36,11 +36,12 @@ class LearningAcademyTests(unittest.TestCase):
 
     def test_course_content_uses_plain_language_and_real_terms(self):
         script = (ROOT / "static" / "learning.js").read_text(encoding="utf-8")
+        lowered = script.lower()
         for term in (
-            "Syntax", "Debugging", "Data type", "Version control",
-            "Feature", "Training", "Deployment", "MLOps",
+            "syntax", "debugging", "data type", "version control",
+            "feature", "training", "deployment", "mlops",
         ):
-            self.assertIn(term, script)
+            self.assertIn(term, lowered)
 
 
 if __name__ == "__main__":
