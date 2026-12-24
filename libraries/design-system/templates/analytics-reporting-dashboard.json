@@ -1,0 +1,33 @@
+{
+  "name": "analytics-reporting-dashboard",
+  "title": "Analytics reporting dashboard",
+  "industry": "Data & analytics",
+  "category": "Analytics dashboard",
+  "purpose": "A clear reporting layout with key metrics, trend charts, traffic sources and a simple data table.",
+  "themePreset": "saas-indigo",
+  "tags": [
+    "analytics",
+    "reporting",
+    "data",
+    "charts",
+    "dashboard",
+    "metrics"
+  ],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 1060,
+  "responsive": "Desktop, tablet and mobile layouts.",
+  "accessibility": [
+    "Metric names are written beside values.",
+    "Charts include short descriptions and labels.",
+    "Tables can scroll on small screens."
+  ],
+  "avoid": [
+    "All analytics values are sample figures.",
+    "Charts are static illustrations and are not connected to an analytics provider."
+  ],
+  "html": "<div class=\"report-page\"><header><div><p class=\"eyebrow\">Analytics / Overview</p><h1>Website performance</h1><p class=\"muted\">A quick look at traffic and engagement.</p></div><button type=\"button\">Download report</button></header><section class=\"filters\"><span class=\"active\">Last 30 days</span><span>Last 7 days</span><span>This year</span><span class=\"date\">01 Nov — 30 Nov 2026</span></section><section class=\"metrics\"><article><small>Total visitors</small><strong>48,290</strong><span>↑ 12.4% vs last month</span></article><article><small>Page views</small><strong>126,840</strong><span>↑ 8.1% vs last month</span></article><article><small>Avg. session</small><strong>3m 42s</strong><span>↑ 4.6% vs last month</span></article><article><small>Bounce rate</small><strong>32.8%</strong><span>↓ 2.3% vs last month</span></article></section><section class=\"charts\"><article class=\"panel\"><div class=\"head\"><div><p class=\"eyebrow\">Traffic</p><h2>Visitors over time</h2></div><span class=\"muted\">Sample report</span></div><div class=\"line-chart\"><svg viewBox=\"0 0 600 180\" role=\"img\" aria-label=\"Illustrative visitor trend rising through the month\"><path d=\"M0 145 C50 133 65 145 100 112 S160 105 195 121 245 70 290 91 335 36 380 64 430 48 470 62 530 24 600 15\" fill=\"none\" stroke=\"var(--gk-color-accent)\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M0 145 C50 133 65 145 100 112 S160 105 195 121 245 70 290 91 335 36 380 64 430 48 470 62 530 24 600 15 L600 180 L0 180Z\" fill=\"var(--gk-color-accent)\" opacity=\".08\"/></svg></div><div class=\"axis\"><span>Nov 1</span><span>Nov 10</span><span>Nov 20</span><span>Nov 30</span></div></article><article class=\"panel source\"><p class=\"eyebrow\">Acquisition</p><h2>Traffic sources</h2><div class=\"source-row\"><span>Direct</span><div><i style=\"width:42%\"></i></div><b>42%</b></div><div class=\"source-row\"><span>Search</span><div><i style=\"width:31%\"></i></div><b>31%</b></div><div class=\"source-row\"><span>Social</span><div><i style=\"width:18%\"></i></div><b>18%</b></div><div class=\"source-row\"><span>Referral</span><div><i style=\"width:9%\"></i></div><b>9%</b></div></article></section><section class=\"panel table-panel\"><div class=\"head\"><div><p class=\"eyebrow\">Top pages</p><h2>Most visited pages</h2></div><a href=\"#pages\">View all</a></div><div class=\"table-wrap\"><table><thead><tr><th>Page</th><th>Views</th><th>Visitors</th><th>Avg. time</th><th>Change</th></tr></thead><tbody><tr><td>/home</td><td>28,460</td><td>19,220</td><td>2m 48s</td><td>+12%</td></tr><tr><td>/products</td><td>19,140</td><td>12,680</td><td>3m 16s</td><td>+8%</td></tr><tr><td>/pricing</td><td>12,820</td><td>9,740</td><td>1m 52s</td><td>+4%</td></tr></tbody></table></div></section><footer>Northstar Analytics <span>Sample data · Not connected to an analytics service</span></footer></div>",
+  "css": "*{box-sizing:border-box}.report-page{max-width:1180px;margin:auto;padding:clamp(16px,3vw,34px);color:var(--gk-color-ink)}header,.head,.axis,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}header h1{font-size:clamp(1.7rem,4vw,2.5rem);letter-spacing:-.05em;margin:5px 0}.eyebrow{text-transform:uppercase;font-size:.68rem;letter-spacing:.13em;font-weight:800;color:var(--gk-color-accent)}.muted{font-size:.72rem;color:var(--gk-color-inkMuted)}button{border:0;border-radius:8px;background:var(--gk-color-accent);color:var(--gk-color-onAccent);padding:10px 13px;font:inherit;font-size:.75rem;font-weight:750}.filters{display:flex;gap:7px;flex-wrap:wrap;margin:22px 0}.filters span{padding:7px 10px;border:1px solid var(--gk-color-line);border-radius:8px;font-size:.7rem;color:var(--gk-color-inkMuted)}.filters .active{background:var(--gk-color-surfaceAlt);color:var(--gk-color-accent);font-weight:750}.filters .date{margin-left:auto}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.metrics article,.panel{padding:17px;border:1px solid var(--gk-color-line);border-radius:12px;background:var(--gk-color-surface)}.metrics small,.metrics span{display:block;color:var(--gk-color-inkMuted);font-size:.7rem}.metrics strong{display:block;font-size:1.5rem;margin:9px 0 4px}.metrics span{color:var(--gk-color-success)}.charts{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-top:12px}.panel h2{font-size:.94rem;margin:4px 0}.line-chart{height:165px;margin-top:10px;background:repeating-linear-gradient(to bottom,transparent 0 40px,var(--gk-color-line) 41px 42px)}.line-chart svg{width:100%;height:100%;overflow:visible}.axis{font-size:.63rem;color:var(--gk-color-inkMuted);padding-top:7px}.source-row{display:grid;grid-template-columns:70px minmax(0,1fr) 35px;align-items:center;gap:8px;margin:18px 0;font-size:.68rem}.source-row>div{height:7px;border-radius:9px;background:var(--gk-color-surfaceAlt);overflow:hidden}.source-row i{display:block;height:100%;background:var(--gk-color-accent);border-radius:9px}.source-row b{text-align:right}.table-panel{margin-top:12px}.table-panel a{font-size:.72rem;color:var(--gk-color-accent)}.table-wrap{overflow-x:auto;margin-top:10px}table{width:100%;border-collapse:collapse;font-size:.72rem;white-space:nowrap}th,td{text-align:left;padding:12px 10px;border-top:1px solid var(--gk-color-line)}th{color:var(--gk-color-inkMuted);font-weight:650}footer{margin-top:22px;padding-top:14px;border-top:1px solid var(--gk-color-line);font-size:.68rem;color:var(--gk-color-inkMuted)}@media(max-width:800px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.charts{grid-template-columns:1fr}.filters .date{margin-left:0}}@media(max-width:520px){header,footer{align-items:flex-start;flex-direction:column}.metrics{gap:7px}.metrics article,.panel{padding:13px}.metrics strong{font-size:1.3rem}}"
+}
