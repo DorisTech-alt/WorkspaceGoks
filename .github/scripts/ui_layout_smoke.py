@@ -711,7 +711,23 @@ def main():
             canvas = page.frame_locator("#studio-frame")
             canvas_heading = canvas.locator('[data-studio-type="heading"]')
             canvas_section = canvas.locator('[data-studio-type="section"]')
-            canvas_heading.drag_to(canvas_section)
+            canvas_heading.evaluate("""source => {
+              const target = source.ownerDocument.querySelector('[data-studio-type="section"]');
+              if (!target) throw new Error("The section drop target is missing from the preview.");
+              const transfer = new DataTransfer();
+              source.dispatchEvent(new DragEvent("dragstart", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+              target.dispatchEvent(new DragEvent("dragover", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+              target.dispatchEvent(new DragEvent("drop", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+              source.dispatchEvent(new DragEvent("dragend", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+            }""")
             page.wait_for_function(
                 "() => document.querySelectorAll('#studio-layers .studio-layer-children .studio-layer-row').length >= 2",
                 timeout=10000,
