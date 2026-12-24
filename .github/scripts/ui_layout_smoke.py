@@ -701,6 +701,9 @@ def main():
             )
             if component_detail.get("html", "")[:40] not in page.locator("#studio-html-code").input_value():
                 raise AssertionError("The approved design-system component HTML was not inserted into the canvas export.")
+            export_menu = page.locator("details.studio-export-menu")
+            if not export_menu.evaluate("(node) => node.open"):
+                export_menu.locator("summary").click()
             if not page.locator("#studio-export-react").is_visible():
                 raise AssertionError("React/Vite export control is missing.")
             if page.locator("#studio-layers .studio-layer-row").count() != 5:
