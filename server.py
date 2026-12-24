@@ -774,7 +774,7 @@ def get_session(sid: str) -> list:
 
 def save_session(sid: str) -> None:
     history = sessions.get(sid)
-    if not history or len(history) < 2:
+    if not history:
         return
     first = next((m.get("content", "") for m in history if m.get("role") == "user"), "Chat")
     title = str(first).split("\n\n[Attached")[0].strip()[:50] or "Chat"
