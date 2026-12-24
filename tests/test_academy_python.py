@@ -1,0 +1,29 @@
+import unittest
+from unittest.mock import patch
+import academy_python
+
+class AcademyPythonRunnerTests(unittest.TestCase):
+    def test_rejects_empty_or_oversized_source_before_running(self):
+        with self.assertRaises(ValueError):
+            academy_python.run_student_code("  ")
+        with self.assertRaises(ValueError):
+            academy_python.run_student_code("x = 1\n" * 1000)
+
+    @patch("academy_python._docker_binary", return_value=None)
+    def test_never_falls_back_to_host_python(self, _):
+        with self.assertRaisesRegex(RuntimeError, "Docker is required"):
+            academy_python.run_student_code("print('hello')")
+
+    def test_container_command_has_required_isolation(self):
+        command = academy_python._WRAPPER
+        self.assertIn("RLIMIT_CPU", command)
+        self.assertIn("sys.addaudithook", command)
+        self.assertIn("socket.", command)
+        self.assertIn("subprocess.", command)
+
+    def test_output_is_bounded(self):
+        self.assertEqual(academy_python.MAX_OUTPUT, 12000)
+        self.assertEqual(academy_python.MAX_SECONDS, 8)
+
+if __name__ == "__main__":
+    unittest.main()
