@@ -677,6 +677,9 @@ def main():
             if not approved_template:
                 raise AssertionError("No approved page template was available for Studio insertion.")
             template_detail = page.request.get(base_url + "/api/design/templates/" + approved_template["name"]).json()
+            library_panel = page.locator("details.studio-library-panel")
+            if not library_panel.evaluate("(node) => node.open"):
+                library_panel.locator("summary").click()
             page.locator("#studio-template-select").select_option(approved_template["name"])
             page.locator("#studio-insert-template").click()
             page.wait_for_function(
