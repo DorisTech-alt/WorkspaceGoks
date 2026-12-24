@@ -21,3 +21,7 @@ governance/validation/
 
 # Local companion TLS identity (never commit private keys or runtime certificates)
 remote-companion.*
+
+# Local specialist task history
+subagent_tasks.json
+subagent_tasks.json.tmp

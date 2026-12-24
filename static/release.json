@@ -5,7 +5,7 @@
   "developer": "Oyafunke adewunmi joel",
   "publisher": "Oyafunke adewunmi joel",
   "support_email": "wunmiade69@gmail.com",
-  "summary": "Security hardening, clearer provider diagnostics, searchable chat history and verified release updates.",
+  "summary": "Security hardening, HTTPS companion pairing, provider diagnostics, searchable chats and trackable specialist tasks.",
   "changes": [
     "Protect saved online provider API keys with Windows DPAPI and migrate existing saved keys automatically.",
     "Limit failed Android companion pairing attempts and tighten WebView navigation and file access.",
@@ -14,7 +14,8 @@
     "Search saved conversations by title, message text, tool arguments and tool output.",
     "Check for newer published releases from the Updates page and open verified GitHub release downloads.",
     "Withhold common API keys, access tokens, passwords and cloud credentials from approved project subprocess environments.",
-    "Require successful Windows, signed Android and Android API compatibility workflows before publishing a release."
+    "Require successful Windows, signed Android and Android API compatibility workflows before publishing a release.",
+    "Track specialist runs in a local task board with per-role progress, saved results, restart recovery and retry."
   ],
   "company": "Adegoke Technologies Limited"
 }
