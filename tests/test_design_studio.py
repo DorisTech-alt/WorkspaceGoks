@@ -330,6 +330,9 @@ class DesignStudioProviderTests(unittest.TestCase):
             package = json.loads(zipped.read("package.json"))
             self.assertEqual(package["scripts"]["dev"], "vite")
             self.assertEqual(package["scripts"]["build"], "vite build")
+            vercel = json.loads(zipped.read("vercel.json"))
+            self.assertEqual(vercel["buildCommand"], "npm run build")
+            self.assertEqual(vercel["outputDirectory"], "dist")
             self.assertIn("react", package["dependencies"])
             app = zipped.read("src/App.jsx").decode()
             self.assertIn("<SectionBlock", app)
@@ -453,7 +456,7 @@ class DesignStudioProviderTests(unittest.TestCase):
                 "wrangler.toml", "public/_redirects", "public/assets/wallet.png",
                 "electron-main.cjs", "electron-builder.yml", "Dockerfile", "docker-compose.yml",
                 "nginx.conf", "firebase.json", "amplify.yml", "SECURITY.md", ".env.example",
-                ".github/workflows/deploy-pages.yml", ".github/workflows/build-desktop.yml",
+                ".github/workflows/deploy-pages.yml", ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
                 "public/manifest.webmanifest", "public/service-worker.js", "public/icons/app.svg",
             }
             self.assertTrue(expected.issubset(files))
@@ -490,7 +493,7 @@ class DesignStudioProviderTests(unittest.TestCase):
                 "DEPLOYMENT.md", "netlify.toml", "vercel.json",
                 "wrangler.toml", "_redirects",
                 "package.json", "electron-main.cjs", "electron-builder.yml", "Dockerfile",
-                "firebase.json", "amplify.yml", ".github/workflows/build-desktop.yml",
+                "firebase.json", "amplify.yml", ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
                 "manifest.webmanifest", "service-worker.js", "icons/app.svg", "scripts/prepare-static.mjs",
             }.issubset(files))
             exported_html = zipped.read("index.html").decode()
@@ -517,7 +520,7 @@ class DesignStudioProviderTests(unittest.TestCase):
                 "DEPLOYMENT.md", "Dockerfile", "docker-compose.yml", "electron-main.cjs",
                 "electron-builder.yml", "firebase.json", "amplify.yml",
                 "public/manifest.webmanifest", "public/service-worker.js", "public/icons/app.svg",
-                ".github/workflows/build-desktop.yml",
+                ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
             }.issubset(files))
             package = json.loads(zipped.read("package.json"))
             self.assertEqual(package["scripts"]["desktop:dist"], "npm run build && electron-builder")
@@ -535,7 +538,7 @@ class DesignStudioProviderTests(unittest.TestCase):
                 "manifest.webmanifest", "service-worker.js", "icons/app.svg",
                 "scripts/prepare-static.mjs", "electron-main.cjs", "electron-builder.yml",
                 "Dockerfile", "docker-compose.yml", "firebase.json", "amplify.yml",
-                ".github/workflows/deploy-pages.yml", ".github/workflows/build-desktop.yml",
+                ".github/workflows/deploy-pages.yml", ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
             }.issubset(files))
             package = json.loads(zipped.read("package.json"))
             self.assertEqual(package["scripts"]["build"], "node scripts/prepare-static.mjs")
