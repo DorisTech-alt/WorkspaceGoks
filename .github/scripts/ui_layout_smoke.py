@@ -320,9 +320,13 @@ def main():
                 query = request.url.split("?",1)[1] if "?" in request.url else ""
                 if request.method == "GET" and path.endswith("/api/chats"):
                     offset = 40 if "offset=40" in query else 0
-                    rows = ([{"id":saved_chat_id,"title":"Saved history regression","updated":2}]
-                            if offset == 0 else
-                            [{"id":second_chat_id,"title":"Second history page","updated":1}])
+                    rows = (
+                        [{"id":saved_chat_id,"title":"Saved history regression","updated":2}] +
+                        [{"id":f"mock-chat-{index:04d}","title":f"Older history {index}","updated":1}
+                         for index in range(39)]
+                        if offset == 0 else
+                        [{"id":second_chat_id,"title":"Second history page","updated":0}]
+                    )
                     route.fulfill(status=200,content_type="application/json",
                                   body=json.dumps({"items":rows,"has_more":offset==0,
                                                    "limit":40,"offset":offset}))
