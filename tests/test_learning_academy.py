@@ -81,6 +81,17 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn("Content-Security-Policy", script)
 
 
+    def test_advanced_machine_learning_course_covers_real_world_evaluation(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        for topic in ("Confusion matrix and classification metrics",
+                      "Cross-validation and data pipelines",
+                      "Class imbalance and decision thresholds",
+                      "Deployment, drift and model monitoring"):
+            with self.subTest(topic=topic):
+                self.assertIn(topic, script)
+        self.assertIn("precision_recall_curve", script)
+        self.assertIn("cross_val_score", script)
+
     def test_quizzes_explain_answers_and_projects_have_assessable_rubrics(self):
         script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
         for feature in ("quizExplanations", "academy-quiz-scores:v1", "academy-quiz-feedback",
