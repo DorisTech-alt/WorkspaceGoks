@@ -600,10 +600,15 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button id="studio-download-js" class="mini" type="button">Download JavaScript</button>
         <button id="studio-reset-source" class="mini" type="button">Rebuild code from visual</button>
       </div>
+      <div class="studio-code-tabs" role="tablist" aria-label="Source files">
+        <button class="studio-code-tab" type="button" role="tab" data-code-file="studio-html-code" aria-controls="studio-html-panel" aria-selected="true" aria-pressed="true">HTML</button>
+        <button class="studio-code-tab" type="button" role="tab" data-code-file="studio-css-code" aria-controls="studio-css-panel" aria-selected="false" aria-pressed="false">CSS</button>
+        <button class="studio-code-tab" type="button" role="tab" data-code-file="studio-js-code" aria-controls="studio-js-panel" aria-selected="false" aria-pressed="false">JavaScript</button>
+      </div>
       <div class="studio-code-grid">
-        <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" spellcheck="false" aria-label="Editable HTML source"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
-        <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" spellcheck="false" aria-label="Editable CSS source"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
-        <div><label for="studio-js-code">script.js</label><textarea id="studio-js-code" spellcheck="false" aria-label="Editable JavaScript source" placeholder="Add interactive behavior here…"></textarea><button id="studio-copy-js" class="mini" type="button">Copy JavaScript</button></div>
+        <div id="studio-html-panel" data-code-panel="studio-html-code" role="tabpanel"><label for="studio-html-code">index.html</label><textarea id="studio-html-code" spellcheck="false" aria-label="Editable HTML source"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
+        <div id="studio-css-panel" data-code-panel="studio-css-code" role="tabpanel" hidden><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" spellcheck="false" aria-label="Editable CSS source"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+        <div id="studio-js-panel" data-code-panel="studio-js-code" role="tabpanel" hidden><label for="studio-js-code">script.js</label><textarea id="studio-js-code" spellcheck="false" aria-label="Editable JavaScript source" placeholder="Add interactive behavior here…"></textarea><button id="studio-copy-js" class="mini" type="button">Copy JavaScript</button></div>
       </div>
       <div class="studio-source-preview">
         <div class="studio-source-preview-head">
