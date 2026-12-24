@@ -461,6 +461,16 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
           <div class="academy-actions"><button class="primary" id="academy-run-code" type="button">Run preview</button><button id="academy-reset-code" type="button">Reset example</button><span id="academy-run-status" class="academy-muted" role="status">Preview is paused.</span></div>
           <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
         </section>
+        <section class="academy-block academy-python-practice" hidden>
+          <h3>Python coding practice</h3>
+          <p class="academy-muted">Your code runs in a disposable Docker container with no network access, no access to your files and strict time and memory limits. If Docker is not installed, this exercise stays disabled.</p>
+          <label class="academy-sql-label" for="academy-python-editor">Your Python code</label>
+          <textarea id="academy-python-editor" spellcheck="false" rows="10">name = "Ada"
+for number in range(1, 4):
+    print(f"Hello, {name}! Number {number}")</textarea>
+          <div class="academy-actions"><button class="primary" id="academy-run-python" type="button">Run Python</button><span id="academy-python-status" class="academy-muted" role="status">Checking isolated runner when you run an exercise.</span></div>
+          <pre id="academy-python-output" class="academy-code" aria-live="polite"></pre>
+        </section>
         <section class="academy-block academy-sql-practice" hidden>
           <h3>SQL practice</h3>
           <p class="academy-muted">Use the sample database. Queries are read-only, limited to the sample tables and capped at 100 result rows. Changes to the app or your files are not possible here.</p>
