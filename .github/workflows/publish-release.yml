@@ -42,7 +42,7 @@ jobs:
           PY
           echo "sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
 
-      - name: Find successful Windows and Android builds for this exact commit
+      - name: Require successful Windows, Android and compatibility checks for this exact commit
         id: runs
         shell: bash
         env:
@@ -78,7 +78,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           WINDOWS_RUN_ID: ${{ steps.runs.outputs.windows_run_id }}
           ANDROID_RUN_ID: ${{ steps.runs.outputs.android_run_id }}
-          QUALITY_RUN_ID: ${{ steps.runs.outputs.quality_run_id }}
         run: |
           set -euo pipefail
           mkdir -p release-assets/windows-setup release-assets/windows-portable release-assets/android

@@ -45,12 +45,18 @@ class ReleaseUpdateTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             release_updates.format_release_check("1.3.0", self.release(draft=True))
 
-    def test_invalid_tags_and_asset_hosts_are_not_trusted(self):
+    def test_invalid_tags_hosts_and_asset_paths_are_not_trusted(self):
         with self.assertRaises(ValueError):
             release_updates.format_release_check("1.3.0", self.release(tag_name="latest"))
         bad = self.release(html_url="https://evil.example/release")
         with self.assertRaises(ValueError):
             release_updates.format_release_check("1.3.0", bad)
+        mismatched_asset = self.release(assets=[{
+            "name": "WorkspaceGoks-Setup.exe",
+            "browser_download_url": "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/unknown.exe",
+        }])
+        result = release_updates.format_release_check("1.3.0", mismatched_asset)
+        self.assertNotIn("windows_setup", result["assets"])
 
     def test_missing_release_returns_a_non_error_status(self):
         response = Mock(status_code=404)
