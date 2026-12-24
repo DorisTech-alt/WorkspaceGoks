@@ -33,7 +33,8 @@ The initial catalogue is a foundation. Each course should grow into beginner, in
 - Course and lesson content is bundled with the app so the catalogue does not need a live AI response or an internet connection to open.
 - Learners can move between courses and lessons.
 - Lesson completion is saved in local browser storage on that device.
-- Lesson notes can be downloaded as Markdown files.
+- Lesson notes and complete course packs can be downloaded as Markdown files for offline reading.
+- The mathematics course includes a downloadable starter formula sheet.
 - The UI follows the app theme and has a compact mobile layout.
 - AI should be optional help, not the source of truth for lesson content.
 
