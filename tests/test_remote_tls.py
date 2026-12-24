@@ -1,4 +1,4 @@
-import hashlib
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,7 +27,9 @@ class RemoteTlsIdentityTests(unittest.TestCase):
     def test_generates_matching_certificate_and_private_key(self):
         cert_path, key_path = remote_tls.ensure_certificate()
         certificate = x509.load_pem_x509_certificate(Path(cert_path).read_bytes())
-        private_key = serialization.load_pem_private_key(Path(key_path).read_bytes(), password=None)
+        private_key = serialization.load_pem_private_key(
+            remote_tls._unprotect_key(Path(key_path).read_bytes()), password=None
+        )
         cert_public = certificate.public_key().public_bytes(
             serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
         )
@@ -64,7 +66,7 @@ class RemoteTlsIdentityTests(unittest.TestCase):
                 serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
             )
             self.assertEqual(cert_public, key_public)
-            if hasattr(runtime_path.stat(), "st_mode"):
+            if os.name != "nt":
                 self.assertEqual(runtime_path.stat().st_mode & 0o077, 0)
         finally:
             runtime_path.unlink(missing_ok=True)
@@ -77,7 +79,9 @@ class RemoteTlsIdentityTests(unittest.TestCase):
         remote_tls.ensure_certificate()
         self.assertNotEqual(remote_tls.fingerprint(), first_fingerprint)
         certificate = x509.load_pem_x509_certificate(remote_tls.CERT_FILE.read_bytes())
-        private_key = serialization.load_pem_private_key(remote_tls.KEY_FILE.read_bytes(), password=None)
+        private_key = serialization.load_pem_private_key(
+            remote_tls._unprotect_key(remote_tls.KEY_FILE.read_bytes()), password=None
+        )
         self.assertEqual(
             certificate.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo),
             private_key.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo),
