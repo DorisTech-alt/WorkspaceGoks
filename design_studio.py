@@ -1213,10 +1213,17 @@ def export_document(data: dict) -> bytes:
     page, css = render_document(doc)
     local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
     page = page.replace('src="/files/design-assets/', 'src="assets/')
+    pwa_head = '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="manifest.webmanifest">'
+    if "</head>" in page and 'rel="manifest"' not in page:
+        page = page.replace("</head>", pwa_head + "</head>", 1)
+    pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script>'
+    if "</body>" in page and "service-worker.js" not in page:
+        page = page.replace("</body>", pwa_script + '<script src="script.js" defer></script></body>', 1)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", page)
         archive.writestr("styles.css", css)
+        archive.writestr("script.js", "")
         archive.writestr("design.json", json.dumps(doc, indent=2))
         credits = []
         local_names = set()
@@ -1234,7 +1241,8 @@ def export_document(data: dict) -> bytes:
             if local.is_file():
                 archive.write(local, "assets/" + name)
         _write_deployment_files(archive, vite=False)
-        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html, styles.css and script.js in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for static hosting commands.\n")
+        _write_software_packaging(archive, doc["title"], vite=False)
+        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html, styles.css and script.js in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for web and desktop build steps.\n")
     return buf.getvalue()
 
 
@@ -1252,10 +1260,26 @@ def export_source_project(data: dict) -> bytes:
         raise ValueError("HTML must contain a complete html and body document.")
     if js.strip() and not re.search(r"<script[^>]+src=['\"](?:\./)?script\.js['\"]", page, re.I):
         page = re.sub(r"</body\s*>", '  <script src="script.js" defer></script>\n</body>', page, flags=re.I)
+    if "</head>" in page and 'rel="manifest"' not in page:
+        page = page.replace("</head>", '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="manifest.webmanifest"></head>', 1)
+    if "</body>" in page and "service-worker.js" not in page:
+        page = page.replace("</body>", '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body>', 1)
     local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
     page = page.replace('src="/files/design-assets/', 'src="assets/')
+    static_package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", title.lower()).strip("-")[:48] or "goks-static-app",
+        "version": "1.0.0", "private": True, "main": "electron-main.cjs",
+        "description": title, "author": "WorkspaceGoks Design Export",
+        "scripts": {
+            "build": "node scripts/prepare-static.mjs",
+            "desktop": "electron .",
+            "desktop:dist": "npm run build && electron-builder",
+        },
+        "devDependencies": {"electron": "^45.8.2", "electron-builder": "^26.18.0"},
+    }
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(static_package, indent=2))
         archive.writestr("index.html", page)
         archive.writestr("styles.css", css)
         archive.writestr("script.js", js)
@@ -1273,4 +1297,5 @@ def export_source_project(data: dict) -> bytes:
             if local.is_file():
                 archive.write(local, "assets/" + name)
         _write_deployment_files(archive, vite=False)
+        _write_software_packaging(archive, title, vite=False)
     return buf.getvalue()
