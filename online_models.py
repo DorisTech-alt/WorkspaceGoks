@@ -501,6 +501,16 @@ def _preserve_gemini_tool_metadata(provider):
     return host.endswith("googleapis.com") or "gemini" in host or "gemini" in name
 
 
+def _parallel_tool_parameter_rejected(error: Exception) -> bool:
+    detail = str(error).lower()
+    if "parallel_tool_calls" not in detail:
+        return False
+    return any(token in detail for token in (
+        "unsupported", "not supported", "unknown parameter", "unrecognized",
+        "unexpected field", "extra field", "additional properties", "invalid parameter",
+    ))
+
+
 async def stream_chat(model_ref, messages, tools=None):
     """Call the selected protocol and emit one Ollama-shaped content/tool-call result."""
     provider, model = resolve_model(model_ref)
@@ -525,7 +535,16 @@ async def stream_chat(model_ref, messages, tools=None):
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
             payload["parallel_tool_calls"] = True
-        data = await _post_provider(provider, "/chat/completions", payload)
+        try:
+            data = await _post_provider(provider, "/chat/completions", payload)
+        except RuntimeError as exc:
+            if not payload.get("parallel_tool_calls") or not _parallel_tool_parameter_rejected(exc):
+                raise
+            # Some OpenAI-compatible gateways implement function calling but
+            # reject this optional parallelism hint. Keep the full tool schema.
+            compatible_payload = copy.deepcopy(payload)
+            compatible_payload.pop("parallel_tool_calls", None)
+            data = await _post_provider(provider, "/chat/completions", compatible_payload)
         message = _chat_response_message(data)
     yield {"message": message}
 
@@ -589,14 +608,27 @@ def sync_chat(model_ref, messages, tools=None):
     headers = {"Authorization": "Bearer " + provider["api_key"], "Content-Type": "application/json"}
     try:
         with httpx.Client(timeout=httpx.Timeout(connect=20, read=240, write=60, pool=30)) as client:
-            response = client.post(url, headers=headers, json=payload)
+            try:
+                response = client.post(url, headers=headers, json=payload)
+            except httpx.HTTPError:
+                raise
+            if response.status_code != 200:
+                detail = response.text[:1600]
+                error = RuntimeError(_provider_http_error_message(
+                    response.status_code, detail, provider.get("api_key", "")
+                ))
+                if not payload.get("parallel_tool_calls") or not _parallel_tool_parameter_rejected(error):
+                    raise error
+                compatible_payload = copy.deepcopy(payload)
+                compatible_payload.pop("parallel_tool_calls", None)
+                response = client.post(url, headers=headers, json=compatible_payload)
+            if response.status_code != 200:
+                detail = response.text[:1600]
+                raise RuntimeError(_provider_http_error_message(
+                    response.status_code, detail, provider.get("api_key", "")
+                ))
     except httpx.HTTPError:
         raise
-    if response.status_code != 200:
-        detail = response.text[:1600]
-        raise RuntimeError(_provider_http_error_message(
-            response.status_code, detail, provider.get("api_key", "")
-        ))
     try:
         return convert(response.json())
     except ValueError as exc:
