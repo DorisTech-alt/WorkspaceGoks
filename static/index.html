@@ -1054,6 +1054,9 @@ function addCopyAction(container,text,label='Copy'){
 }
 async function shareText(text){
   const value=String(text||'').trim();if(!value)return'Nothing to share.';
+  if(window.GoksNativeClipboard?.shareText){
+    try{if(window.GoksNativeClipboard.shareText(value))return'Share options opened.';}catch(_){}
+  }
   if(typeof navigator.share==='function'){
     try{await navigator.share({title:'WorkspaceGoks',text:value});return'Shared.';}
     catch(error){if(error?.name==='AbortError')return'Share cancelled.';}
