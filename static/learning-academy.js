@@ -114,6 +114,56 @@ javascript:[["Interactive task list","Add, complete and remove tasks. Keep the i
 math:[["Model a real pattern","Choose a real-world quantity, define a function, graph it and explain what its parameters mean."]],
 engineering:[["Tested REST API","Build a small API client with input validation, error handling and automated tests."]]
 };
+
+const quizExplanations = {
+python:["A function without an explicit return statement returns None. It does not automatically return zero or False.","bool is Python's built-in Boolean type. It stores True or False.","Python uses def to begin a function definition."],
+html:["Semantic elements describe the purpose of content, such as main, nav and article.","Useful alt text communicates the meaning of an informative image."],
+css:["CSS Grid is designed to place items in rows and columns.","Padding is the space between content and its border. Margin is outside the border."],
+javascript:["addEventListener registers a function to respond to an event such as a click.","const prevents reassignment of the variable binding, but does not deeply freeze an object."],
+"data-science":["Check missing values, duplicate records, data types and invalid values before analysis.","Correlation alone does not establish cause and effect. Confounding and study design matter.","Unexpected row multiplication can inflate totals and counts after a join."],
+"machine-learning":["Overfitting means a model learns training examples too closely and performs poorly on new data.","Data leakage occurs when information unavailable at prediction time improperly influences training or evaluation."],
+math:["A derivative measures how quickly a function changes with respect to its input.","A vector is an ordered collection of values."],
+engineering:["A commit records a snapshot of project changes in version control.","Authentication verifies identity. Authorisation determines what that identity may do."]
+};
+const projectRubrics = {
+python:[["Validate input and edge cases","Use clear functions and readable code","Add automated tests and useful errors"],["Preview file changes before applying them","Handle file errors safely","Record actions in a clear log"]],
+html:[["Use semantic page structure","Provide labels and meaningful alt text","Support keyboard navigation"]],
+css:[["Use Grid or Flexbox appropriately","Adapt to phone and desktop sizes","Keep spacing and contrast consistent"]],
+javascript:[["Validate empty and invalid input","Support add, complete and remove actions","Keep interactions keyboard accessible"]],
+"data-science":[["State the analysis question and success measure","Check missing values, duplicates and data types","Use suitable summaries and visualisations","Explain findings, limits and privacy"],["Join tables with correct keys","Check row counts and join cardinality","Compare suitable statistics and uncertainty","Write clear conclusions with caveats"],["Write a testable hypothesis","Choose a primary metric and guardrails","Plan random assignment and sample size","Interpret results without overstating certainty"]],
+"machine-learning":[["Define a useful baseline","Split data without leakage","Select suitable metrics and compare results","Discuss fairness, privacy and monitoring"],["Keep time order in training and testing","Compare against a naive baseline","Measure forecast errors on later periods","Explain seasonality and limitations"]],
+math:[["Define variables and assumptions","Choose a suitable mathematical model","Show calculations or plots","Explain what the result means"]],
+engineering:[["Validate inputs and handle errors","Add automated tests for normal and edge cases","Document API behaviour and status codes","Protect secrets and restrict access"]]
+};
+const quizScoreKey = "workspacegoks:academy-quiz-scores:v1";
+function renderProjectCards(course, projects, saved) {
+  return projects.map((project, index) => {
+    const card=document.createElement("article"); card.className="academy-project-card";
+    const completeLabel=document.createElement("label"); completeLabel.className="academy-project";
+    const complete=document.createElement("input"); complete.type="checkbox"; complete.dataset.project=String(index);
+    complete.checked=!!saved["project:"+course.id+":"+index];
+    const summary=document.createElement("span");
+    const title=document.createElement("strong"); title.textContent=project[0];
+    const description=document.createElement("small"); description.textContent=project[1];
+    summary.append(title,description); completeLabel.append(complete,summary); card.append(completeLabel);
+    const rubric=document.createElement("div"); rubric.className="academy-rubric";
+    (projectRubrics[course.id]?.[index]||[]).forEach((criterion,criterionIndex)=>{
+      const label=document.createElement("label"), box=document.createElement("input");
+      box.type="checkbox"; box.dataset.rubric=index+":"+criterionIndex;
+      box.checked=!!saved["rubric:"+course.id+":"+index+":"+criterionIndex];
+      label.append(box,document.createTextNode(criterion)); rubric.append(label);
+    });
+    card.append(rubric);
+    const evidenceLabel=document.createElement("label"); evidenceLabel.className="academy-evidence-label";
+    evidenceLabel.append(document.createTextNode("Project notes or evidence"));
+    const evidence=document.createElement("textarea"); evidence.rows=3; evidence.dataset.evidence=String(index);
+    evidence.placeholder="Record what you built, decisions you made and what you learned.";
+    evidence.value=saved["evidence:"+course.id+":"+index]||"";
+    evidenceLabel.append(evidence); card.append(evidenceLabel);
+    return card;
+  });
+}
+
 const starter = {html:'<main>\n  <h1>My first project</h1>\n  <p>Change this text and run the preview.</p>\n  <button id="hello">Say hello</button>\n  <p id="message"></p>\n</main>',css:'body { font-family: system-ui; padding: 24px; }\nmain { max-width: 520px; margin: auto; }\nbutton { padding: 10px 14px; }',js:'document.querySelector("#hello").addEventListener("click", () => {\n  document.querySelector("#message").textContent = "Great work!";\n});'};
 const draftKey = "workspacegoks:academy-drafts:v1";
 function renderActivities(entry){
@@ -126,7 +176,7 @@ function renderActivities(entry){
  $("academy-run-status").textContent="Preview is paused.";
  $("academy-quiz-result").textContent="";
  $("academy-quiz").innerHTML=quiz.map((q,i)=>'<fieldset class="academy-quiz-question"><legend>'+esc((i+1)+". "+q[0])+'</legend>'+[q[1],q[2],q[3]].filter(Boolean).map((v,k)=>'<label><input type="radio" name="academy-q-'+i+'" value="'+k+'"> '+esc(v)+'</label>').join("")+'</fieldset>').join("")+'<button type="button" id="academy-check-quiz">Check answers</button>';
- $("academy-projects").innerHTML=projects.map((p,i)=>'<label class="academy-project"><input type="checkbox" data-project="'+i+'" '+(saved["project:"+c.id+":"+i]?"checked":"")+'><span><strong>'+esc(p[0])+'</strong><small>'+esc(p[1])+'</small></span></label>').join("");
+ $("academy-projects").replaceChildren(...renderProjectCards(c,projects,saved));
 }
 function runStudentPreview(){
  const htmlCode=$("academy-editor-html").value, cssCode=$("academy-editor-css").value, jsCode=$("academy-editor-js").value;
@@ -139,6 +189,34 @@ function runStudentPreview(){
  localStorage.setItem(draftKey,JSON.stringify(saved));
 }
 
-function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{if(e.target.id!=="academy-check-quiz")return;const qs=quizBank[activeCourse]||[];let score=0;qs.forEach((q,i)=>{const selected=document.querySelector("input[name=academy-q-"+i+"]:checked");if(selected&&Number(selected.value)===q[4])score++;});$("academy-quiz-result").textContent="You scored "+score+" of "+qs.length+". Review the lesson and try again.";});$("academy-projects").addEventListener("change",e=>{if(!e.target.matches("[data-project]"))return;const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");saved["project:"+activeCourse+":"+e.target.dataset.project]=e.target.checked;localStorage.setItem(draftKey,JSON.stringify(saved));});render();}
+function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
+ if(e.target.id!=="academy-check-quiz")return;
+ const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
+ let score=0;
+ const feedback=qs.map((q,i)=>{
+  const selected=document.querySelector("input[name=academy-q-"+i+"]:checked");
+  const correct=!!selected&&Number(selected.value)===q[4];
+  if(correct)score++;
+  const answer=[q[1],q[2],q[3]].filter(Boolean)[q[4]];
+  const item=document.createElement("li"); item.className=correct?"is-correct":"is-incorrect";
+  const heading=document.createElement("strong"); heading.textContent=correct?"Correct":"Review this answer";
+  const detail=document.createElement("span"); detail.textContent=explanations[i]||("Correct answer: "+answer);
+  item.append(heading,detail); return item;
+ });
+ const scores=JSON.parse(localStorage.getItem(quizScoreKey)||"{}"), previous=scores[activeCourse];
+ scores[activeCourse]={latest:score,total:qs.length,best:Math.max(score,previous?.best||0)};
+ localStorage.setItem(quizScoreKey,JSON.stringify(scores));
+ $("academy-quiz-result").textContent="Score: "+score+" of "+qs.length+". Best: "+scores[activeCourse].best+" of "+qs.length+".";
+ let panel=$("academy-quiz-feedback");
+ if(!panel){panel=document.createElement("ol");panel.id="academy-quiz-feedback";panel.className="academy-quiz-feedback";$("academy-quiz").append(panel);}
+ panel.replaceChildren(...feedback);
+});$("academy-projects").addEventListener("change",e=>{
+ if(!e.target.matches("[data-project],[data-rubric],[data-evidence]"))return;
+ const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
+ if(e.target.matches("[data-project]"))saved["project:"+activeCourse+":"+e.target.dataset.project]=e.target.checked;
+ else if(e.target.matches("[data-rubric]")){const parts=e.target.dataset.rubric.split(":");saved["rubric:"+activeCourse+":"+parts[0]+":"+parts[1]]=e.target.checked;}
+ else saved["evidence:"+activeCourse+":"+e.target.dataset.evidence]=e.target.value;
+ localStorage.setItem(draftKey,JSON.stringify(saved));
+});render();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
