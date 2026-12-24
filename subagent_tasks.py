@@ -15,10 +15,10 @@ import subagents
 
 
 _SECRET_PATTERNS = (
-    re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----[\\s\\S]*?-----END (?:RSA |OPENSSH |EC )?PRIVATE KEY-----", re.I),
-    re.compile(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\\s*[=:]\\s*)[\\\"']?[^\\s\\\"']+"),
-    re.compile(r"(?i)Bearer\\s+[A-Za-z0-9._~+/=-]{12,}"),
-    re.compile(r"\\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})\\b"),
+    re.compile(r"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |OPENSSH |EC )?PRIVATE KEY-----", re.I),
+    re.compile(r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\s*[=:]\s*)[\"']?[^\s\"']+"),
+    re.compile(r"(?i)Bearer\s+[A-Za-z0-9._~+/=-]{12,}"),
+    re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})\b"),
 )
 
 
@@ -27,7 +27,7 @@ def _redact_saved_value(value):
         cleaned = value
         for index, pattern in enumerate(_SECRET_PATTERNS):
             if index == 1:
-                cleaned = pattern.sub(r"\\1\\2[REDACTED]", cleaned)
+                cleaned = pattern.sub(r"\1\2[REDACTED]", cleaned)
             elif index == 2:
                 cleaned = pattern.sub("Bearer [REDACTED]", cleaned)
             elif index == 3:
