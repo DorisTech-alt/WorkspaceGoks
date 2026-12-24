@@ -653,7 +653,13 @@ def main():
             page.locator("#studio-add-heading").click()
             page.locator("#studio-add-section").click()
             page.locator("#studio-add-copy").click()
-            page.locator("#studio-zoom").evaluate("(node) => { node.value = '120'; node.dispatchEvent(new Event('input', {bubbles:true})); }")
+            zoom_options = page.locator("details.studio-advanced")
+            if not zoom_options.evaluate("(node) => node.open"):
+                zoom_options.locator("summary").click()
+            zoom_slider = page.locator("#studio-zoom")
+            zoom_slider.focus()
+            zoom_slider.press("ArrowRight")
+            zoom_slider.press("ArrowRight")
             if page.locator("#studio-zoom-value").inner_text() != "120%":
                 raise AssertionError("Canvas zoom control did not update its percentage indicator.")
             page.locator("#studio-zoom-fit").click()
