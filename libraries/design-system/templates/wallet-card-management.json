@@ -1,0 +1,32 @@
+{
+  "name": "wallet-card-management",
+  "title": "Digital wallet card management",
+  "industry": "Wallet & payments",
+  "category": "Card controls",
+  "purpose": "A responsive card-management screen with clear demo labels, masked card details and safe control affordances.",
+  "themePreset": "wallet-modern",
+  "tags": [
+    "wallet",
+    "fintech",
+    "cards",
+    "virtual card",
+    "security"
+  ],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 980,
+  "responsive": "Desktop, tablet and mobile layouts.",
+  "accessibility": [
+    "Card numbers are masked in the demo.",
+    "Buttons have explicit action labels.",
+    "Card details are not represented as live account data."
+  ],
+  "avoid": [
+    "This is a static demo; card freeze, unfreeze and replacement actions do not call a bank or card processor.",
+    "Never expose full payment card numbers or CVV values in a preview."
+  ],
+  "html": "<div class=\"page wallet-cards\"><header class=\"topbar\"><a class=\"brand\" href=\"#home\">MONO WALLET</a><nav class=\"nav\" aria-label=\"Wallet navigation\"><a href=\"#overview\">Overview</a><a href=\"#cards\" aria-current=\"page\">Cards</a><a href=\"#activity\">Activity</a></nav><span class=\"demo\">DEMO · NOT CONNECTED</span></header><main><section class=\"intro\"><p class=\"eyebrow\">Cards and payments</p><h1>Your cards, under control.</h1><p class=\"muted\">Review your payment methods and security settings in one place.</p></section><section class=\"card-grid\"><article class=\"bank-card\"><div class=\"card-top\"><strong>MONO</strong><span>VISA · DEBIT</span></div><div class=\"chip\"></div><p class=\"number\">•••• &nbsp; •••• &nbsp; •••• &nbsp; 2048</p><div class=\"card-bottom\"><span>JORDAN DAVIS</span><span>12/28</span></div><small>Sample card · Not a real payment card</small></article><article class=\"panel card-meta\"><div class=\"meta-head\"><div><p class=\"eyebrow\">Primary card</p><h2>Virtual debit card</h2></div><span class=\"status\">Active · demo</span></div><div class=\"kv\"><span>Daily spending limit</span><strong>$2,500.00</strong></div><div class=\"kv\"><span>Online payments</span><strong>Enabled · sample</strong></div><div class=\"kv\"><span>Contactless payments</span><strong>Enabled · sample</strong></div><div class=\"actions\"><button type=\"button\">Freeze card</button><button type=\"button\" class=\"secondary\">View details</button></div><p class=\"hint\">These controls are visual placeholders and do not change a real card.</p></article></section><section class=\"panel\"><div class=\"section-head\"><div><p class=\"eyebrow\">Payment methods</p><h2>Saved cards</h2></div><button type=\"button\" class=\"secondary\">＋ Add demo card</button></div><div class=\"method\"><span class=\"method-icon\">V</span><div><strong>Visa ending in 2048</strong><small>Primary · Expires 12/28</small></div><span class=\"status\">Active</span></div><div class=\"method\"><span class=\"method-icon\">M</span><div><strong>Mastercard ending in 8831</strong><small>Backup · Expires 08/27</small></div><span class=\"status muted-status\">Backup</span></div></section><footer>MONO WALLET <span>Demo card management interface · No live card connection</span></footer></main></div>",
+  "css": "*{box-sizing:border-box}.page{max-width:1120px;margin:auto;padding:clamp(18px,3vw,40px);color:var(--gk-color-ink)}.topbar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:14px 0;border-bottom:1px solid var(--gk-color-line)}.brand{font-weight:850;letter-spacing:.04em;color:var(--gk-color-ink);text-decoration:none}.nav{display:flex;gap:20px}.nav a{color:var(--gk-color-inkMuted);text-decoration:none}.demo,.status{font-size:.72rem;font-weight:750;letter-spacing:.05em;border:1px solid var(--gk-color-line);border-radius:999px;padding:7px 10px;color:var(--gk-color-accent)}.intro{margin:38px 0 22px}.eyebrow{text-transform:uppercase;font-size:.72rem;letter-spacing:.13em;font-weight:800;color:var(--gk-color-accent)}h1{font-size:clamp(2rem,5vw,3.3rem);letter-spacing:-.055em;margin:8px 0}.muted,.hint{color:var(--gk-color-inkMuted)}.card-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-bottom:24px}.bank-card{min-height:280px;padding:25px;border-radius:18px;background:linear-gradient(135deg,#0c3939,#087b70);color:#fff;box-shadow:0 18px 40px var(--gk-color-shadow)}.card-top,.card-bottom,.section-head,.meta-head,.kv,.method{display:flex;align-items:center;justify-content:space-between;gap:14px}.card-top span,.bank-card small{font-size:.7rem;opacity:.72}.chip{margin:34px 0 18px;width:42px;height:30px;border-radius:7px;background:linear-gradient(135deg,#d4bc78,#f3e8be)}.number{font-size:1.2rem;letter-spacing:.12em}.card-bottom{margin-top:30px;font-size:.72rem;letter-spacing:.08em}.panel{padding:22px;border:1px solid var(--gk-color-line);border-radius:14px;background:var(--gk-color-surface);box-shadow:0 10px 28px var(--gk-color-shadow)}.panel h2{margin:5px 0}.kv{padding:13px 0;border-bottom:1px solid var(--gk-color-line);font-size:.85rem}.kv span{color:var(--gk-color-inkMuted)}.actions{display:flex;gap:8px;margin-top:18px}button{border:0;border-radius:9px;background:var(--gk-color-accent);color:var(--gk-color-onAccent);padding:11px 15px;font:inherit;font-weight:700}.secondary{background:var(--gk-color-surfaceAlt);color:var(--gk-color-ink)}.hint{font-size:.75rem;line-height:1.5}.section-head{margin-bottom:14px}.method{justify-content:flex-start;padding:14px 0;border-top:1px solid var(--gk-color-line)}.method-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--gk-color-surfaceAlt);font-weight:800}.method>div{flex:1}.method small{display:block;color:var(--gk-color-inkMuted);margin-top:4px}.muted-status{color:var(--gk-color-inkMuted)}footer{display:flex;justify-content:space-between;gap:12px;padding:25px 0;color:var(--gk-color-inkMuted);font-size:.76rem}@media(max-width:760px){.topbar{align-items:flex-start;flex-direction:column}.nav{width:100%;justify-content:space-between}.card-grid{grid-template-columns:1fr}.section-head,footer{align-items:flex-start;flex-direction:column}.actions button{flex:1}}"
+}
