@@ -584,6 +584,35 @@ def main():
                 raise AssertionError("The reusable component was not inserted into the active design.")
             if "<section" not in page.locator("#studio-html-code").input_value() or "Your next headline" not in page.locator("#studio-html-code").input_value():
                 raise AssertionError("Nested layer HTML was not generated correctly.")
+
+            code_details = page.locator(".studio-code details").first
+            if not code_details.get_attribute("open"):
+                code_details.locator("summary").click()
+            if not page.locator("#studio-js-code").is_visible():
+                raise AssertionError("The JavaScript source editor is not visible.")
+            source_html = page.locator("#studio-html-code").input_value()
+            if "data-goks-node-id" not in source_html or "Your next headline" not in source_html:
+                raise AssertionError("Generated source is missing stable visual element IDs.")
+            page.locator("#studio-html-code").fill(source_html.replace("Your next headline", "QA source heading", 1))
+            source_frame = page.frame_locator("#studio-source-frame")
+            source_frame.get_by_text("QA source heading").wait_for(timeout=10000)
+            page.locator("#studio-js-code").fill(
+                "document.body.insertAdjacentHTML('beforeend', \"<p id='goks-live-js-proof'>JavaScript preview executed</p>\");"
+            )
+            source_frame.locator("#goks-live-js-proof").wait_for(timeout=10000)
+            if source_frame.locator("#goks-live-js-proof").inner_text() != "JavaScript preview executed":
+                raise AssertionError("Edited JavaScript did not execute inside the isolated live preview.")
+            page.locator("#studio-apply-source").click()
+            canvas = page.frame_locator("#studio-frame")
+            canvas.get_by_text("QA source heading").wait_for(timeout=10000)
+            synced_heading = page.locator("#studio-layers .studio-layer-name").filter(has_text="QA source heading")
+            synced_heading.click()
+            page.locator("#studio-properties input[type=text]").first.fill("QA visual synced back")
+            page.locator("#studio-sync-visual-source").click()
+            if "QA visual synced back" not in page.locator("#studio-html-code").input_value():
+                raise AssertionError("Visual edits were not synchronised back into the source.")
+            if "JavaScript preview executed" not in page.locator("#studio-js-code").input_value() and "goks-live-js-proof" not in page.locator("#studio-js-code").input_value():
+                raise AssertionError("Visual-to-source sync unexpectedly removed the user's JavaScript.")
             page.locator("#studio-layer-up").click()
             page.locator("#studio-layer-down").click()
 
