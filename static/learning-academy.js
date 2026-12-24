@@ -72,7 +72,8 @@ dataCourse.modules.push(
 {title:"Responsible data practice and privacy",simple:"Data work can affect real people. Collect only what is needed, protect identifiers, control access, document limitations and check whether a result creates unfair outcomes. Do not publish private or identifiable records.",terms:[["Data minimisation","Collecting only the data needed for a clear purpose."],["De-identification","Reducing the ability to link data to a person; it does not guarantee anonymity."],["Access control","Limiting who can view or change data."],["Fairness assessment","Checking whether errors or outcomes differ across relevant groups."],["Data retention","How long data is kept and when it is safely deleted."]],code:"# Document purpose, lawful basis and retention\n# Remove or protect direct identifiers\n# Restrict access and log sensitive operations\n# Test error rates across relevant groups",practice:"Write a privacy and fairness checklist for a model that helps prioritise customer support requests.",questions:["Why is removing names not always enough to anonymise data?","What is data minimisation?"]}
 ]}
 );
-\nconst storageKey="workspacegoks:learning-progress:v1";
+
+const storageKey="workspacegoks:learning-progress:v1";
 let progress={},activeCourse="python",activeLesson="",searchTerm="";
 try{progress=JSON.parse(localStorage.getItem(storageKey)||"{}")||{};}catch(_){}
 const allLessons=()=>courses.flatMap(c=>c.modules.flatMap(m=>m.lessons.map(l=>({course:c,module:m,lesson:l}))));
