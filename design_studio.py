@@ -719,6 +719,44 @@ export default defineConfig({ base: "./", plugins: [react()] });
     return buf.getvalue()
 
 
+def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
+    """Write attribution notes and copy local images into an export archive."""
+    credits = []
+    local_names = set()
+    for node in doc["nodes"]:
+        provider = str(node.get("provider") or "")
+        attribution = str(node.get("attribution") or "")
+        source_url = str(node.get("source_url") or "")
+        creator_url = str(node.get("creator_url") or "")
+        license_name = str(node.get("license") or "")
+        license_url = str(node.get("license_url") or "")
+        if provider == "unsplash":
+            credits.append(
+                f"- {attribution} — {source_url} (photographer: {creator_url}; hotlinked as required by the Unsplash API)."
+            )
+        elif provider == "openverse" or attribution:
+            credit_text = attribution or (
+                "Image: " + str(node.get("alt") or "Untitled") + " by " +
+                str(node.get("creator") or "Creator not identified")
+            )
+            credits.append(
+                f"- {credit_text} — {source_url} — {provider} — {license_name} ({license_url})."
+            )
+        src = str(node.get("src") or "")
+        if src.startswith("/files/design-assets/"):
+            local_names.add(Path(src).name)
+
+    archive.writestr(
+        "ASSET_CREDITS.md",
+        "# Image and asset credits\n\n" +
+        ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded.")
+    )
+    for name in local_names:
+        local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+        if local.is_file():
+            archive.write(local, asset_prefix.rstrip("/") + "/" + name)
+
+
 def _deployment_files(vite: bool = True) -> dict[str, str]:
     """Starter hosting manifests; provider credentials stay outside the project."""
     publish = "dist"
