@@ -33,7 +33,7 @@ def _trusted_release_asset(asset: dict) -> tuple[str, str] | None:
     if not key or parsed.scheme != "https" or parsed.hostname != "github.com":
         return None
     expected_prefix = f"/{REPOSITORY}/releases/download/"
-    if not parsed.path.startswith(expected_prefix):
+    if not parsed.path.startswith(expected_prefix) or parsed.path.rsplit("/", 1)[-1] != name:
         return None
     return key, url
 
