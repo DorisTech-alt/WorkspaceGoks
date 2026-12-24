@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 import brain
 import chat_search
+import release_updates
 import design_lib
 import governance
 import model_manager
@@ -885,7 +886,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
         use_tools = True
         validation_projects = {str(WORKSPACE.resolve())}
         if model.startswith("online::"):
-            yield ev("notice", text="Online mode is active. The selected provider receives the same active Workbench tools as local models, including specialist sub-agents. File writes, shell commands, deployments and other protected actions still follow Workbench approval and permission checks.")
+            yield ev("notice", text="Online model selected. Available tools depend on the provider API and the selected model's capabilities. Workbench will use supported tools where available; file writes, shell commands, deployments and other protected actions still require approval.")
         for _ in range(MAX_ROUNDS):
             content, calls, provider_message, provider_items = "", [], None, None
             try:
@@ -1212,6 +1213,22 @@ async def remote_unpair(request: Request):
         return remote_access.unpair(token)
     except ValueError as exc:
         return JSONResponse({"error": str(exc)}, status_code=403)
+
+
+@app.get("/api/updates/check")
+async def check_for_updates():
+    """Check GitHub Releases on explicit user request; never download or install automatically."""
+    try:
+        metadata = json.loads((BUNDLE / "static" / "release.json").read_text("utf-8"))
+        current_version = str(metadata.get("version") or "0.0.0")
+        result = await asyncio.to_thread(release_updates.check_latest_release, current_version)
+        return result
+    except (OSError, ValueError, httpx.HTTPError, RuntimeError) as exc:
+        return JSONResponse({
+            "status": "unavailable",
+            "message": "Could not check published releases. Check your internet connection or open the releases page directly.",
+            "detail": redact_secrets(str(exc))[:240],
+        }, status_code=503)
 
 
 @app.get("/api/status")

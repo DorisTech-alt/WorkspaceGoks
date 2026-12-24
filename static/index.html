@@ -640,7 +640,8 @@ Has the contract been approved?"></textarea>
       <div class="version-row"><div><span class="muted">Installed application</span><h3 id="installed-version">Checking version…</h3></div><span class="version-pill" id="version-status">Bundled release</span></div>
       <p id="update-summary" class="muted">Release information is included with this installation.</p>
       <div id="release-notes"></div>
-      <div class="actions"><a class="mini" id="release-download" href="https://github.com/DorisTech-alt/WorkspaceGoks/actions/workflows/build-windows.yml" target="_blank" rel="noopener">Open Windows build downloads</a><button class="mini" id="update-refresh" type="button">Refresh release notes</button></div>
+      <div class="actions"><a class="mini" id="release-download" href="https://github.com/DorisTech-alt/WorkspaceGoks/releases/latest" target="_blank" rel="noopener">Open latest published release</a><button class="mini" id="update-check" type="button">Check for updates</button><button class="mini" id="update-refresh" type="button">Refresh release notes</button></div>
+      <p id="update-check-status" class="muted" role="status" aria-live="polite">Check GitHub when you are ready. No update is downloaded or installed automatically.</p>
     </article>
     <article class="info-card"><h3>Install an update</h3><ol><li>Download the newest <strong>WorkbenchSetup.exe</strong> from the project’s published release or verified build artifact.</li><li>Close Workbench and run the new installer. It uses the same Windows application identity and installs over the existing version.</li><li>Open Workbench and confirm the installed version on this page.</li></ol><p class="muted">Your chats, settings and downloaded data are stored separately in your Windows user profile and are not removed by a normal upgrade. Do not uninstall first unless support specifically asks you to.</p></article>
     <article class="info-card"><h3>Update status</h3><p>This page reports the version bundled into the app you are running. It does not claim an update is installed merely because a newer download exists.</p></article>
@@ -2077,6 +2078,37 @@ $('#aboutBtn').onclick=()=>openInfoPage('about');
 document.querySelectorAll('.info-back').forEach(b=>b.onclick=closeInfoPage);
 $('#welcome-guide-link').onclick=e=>{e.preventDefault();openInfoPage('guide');};
 $('#update-refresh').onclick=loadReleaseInfo;
+$('#update-check').onclick=async()=>{
+  const button=$('#update-check'),status=$('#update-check-status'),link=$('#release-download');
+  button.disabled=true;button.textContent='Checking…';status.textContent='Checking the latest published GitHub release…';
+  try{
+    const response=await fetch('/api/updates/check',{cache:'no-store'});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.message||'Could not check for updates.');
+    if(result.status==='update_available'){
+      status.textContent='Update available: '+result.latest_version+' (installed: '+result.current_version+'). Close Workbench before running the installer.';
+      const installer=result.assets?.windows_setup;
+      if(installer){link.href=installer;link.textContent='Download Windows installer '+result.latest_version;}
+      else{link.href=result.release_url;link.textContent='Open release '+result.latest_version;}
+      if(result.release_notes){
+        const box=$('#release-notes'),entry=el('div','release-entry');
+        entry.append(el('h4','',result.latest_version+' · Published '+(result.published_at||'date unavailable')));
+        entry.append(el('p','',result.release_notes.slice(0,3000)));
+        box.prepend(entry);
+      }
+    }else if(result.status==='current'){
+      status.textContent='You are using the latest published version ('+result.current_version+').';
+      link.href=result.release_url||'https://github.com/DorisTech-alt/WorkspaceGoks/releases';
+      link.textContent='View published releases';
+    }else{
+      status.textContent=result.message||'No published release is available yet.';
+      link.href='https://github.com/DorisTech-alt/WorkspaceGoks/releases';
+      link.textContent='Open project releases';
+    }
+  }catch(error){
+    status.textContent=error.message+' The installed version has not changed.';
+  }finally{button.disabled=false;button.textContent='Check for updates';}
+};
 $('#app-rail').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||['guideBtn','updatesBtn','aboutBtn'].includes(b.id))return;
   hideInfoPanels();
