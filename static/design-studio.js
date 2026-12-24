@@ -541,6 +541,42 @@
     } catch (error) { note(error.message, true); }
   }
 
+  function syncVisualInsertionToSource(node) {
+    if (!node) return;
+    if (!sourceEdited) {
+      updateCode(true);
+      return;
+    }
+    try {
+      const editor = $("studio-html-code");
+      const source = editor.value;
+      const parsed = new DOMParser().parseFromString(source, "text/html");
+      if (!/<html[\s>]/i.test(source) || !parsed.body) {
+        note("The visual image was added. Your custom source is unchanged because it is not a complete HTML document.", true);
+        return;
+      }
+      const existing = [...parsed.querySelectorAll("[data-goks-node-id]")]
+        .find(element => element.getAttribute("data-goks-node-id") === node.id &&
+                         element.getAttribute("data-goks-node-type") === node.type);
+      if (!existing) {
+        const parent = node.parent_id
+          ? [...parsed.querySelectorAll("[data-goks-node-id]")]
+              .find(element => element.getAttribute("data-goks-node-id") === node.parent_id &&
+                               element.getAttribute("data-goks-node-type") === "section")
+          : null;
+        const target = parent || parsed.querySelector(".studio-page") || parsed.body;
+        const holder = parsed.createElement("template");
+        holder.innerHTML = makeNodeHTML(node, false);
+        target.append(holder.content);
+        editor.value = "<!doctype html>\n" + parsed.documentElement.outerHTML;
+        refreshCodeEditor(editor);
+      }
+      syncVisualNodesToSource();
+    } catch (error) {
+      note("Image added to the design; source synchronisation needs attention: " + error.message, true);
+    }
+  }
+
   function applySource() {
     try {
       const html = $("studio-html-code").value;
@@ -899,7 +935,8 @@
         doc.nodes.push(node); selectedId=node.id;
       }
       render();
-      note("Image added to the selected element. Its source and creator credit are retained.");
+      syncVisualInsertionToSource(doc.nodes.find(node => node.id === selectedId));
+      note("Image added to the selected element. Its source, creator credit and editable HTML are retained.");
     };
     add().catch((error)=>note(error.message,true));
   }
