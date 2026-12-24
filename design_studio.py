@@ -768,7 +768,11 @@ def _deployment_files(vite: bool = True) -> dict[str, str]:
             + f"  publish = \"{publish}\"\n\n"
             + "[[redirects]]\n  from = \"/*\"\n  to = \"/index.html\"\n  status = 200\n"
         ),
-        "vercel.json": json.dumps({"rewrites": [{"source": "/(.*)", "destination": "/index.html"}]}, indent=2) + "\n",
+        "vercel.json": json.dumps({
+            "buildCommand": "npm run build",
+            "outputDirectory": "dist",
+            "rewrites": [{"source": "/(.*)", "destination": "/index.html"}],
+        }, indent=2) + "\\n",
         "wrangler.toml": (
             'name = "workspacegoks-design-project"\n'
             'compatibility_date = "2026-12-24"\n'
@@ -1138,6 +1142,27 @@ Do not commit certificates, private keys, API keys or provider tokens. Values th
 The export sets up the project. It does not create provider accounts, sign installers or publish without your approval.
 """
     prefix = "public/" if vite else ""
+    ci_workflow = """name: Validate exported app
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+"""
     files = {
         "electron-main.cjs": electron_main,
         "electron-builder.yml": builder,
@@ -1149,8 +1174,9 @@ The export sets up the project. It does not create provider accounts, sign insta
         "amplify.yml": amplify,
         ".github/workflows/deploy-pages.yml": pages_workflow,
         ".github/workflows/build-desktop.yml": desktop_workflow,
+        ".github/workflows/ci.yml": ci_workflow,
         "SECURITY.md": "# Security\n\n- Keep private credentials on a trusted server. Never place secrets in browser code or VITE_ variables.\n- The desktop shell disables Node integration, enables context isolation and sandboxing, and opens external links in the system browser.\n- Review third-party packages and update them often.\n- Sign installers with certificates you control before public release.\n",
-        ".env.example": "# Public settings only. Never put private keys or server credentials in VITE_ variables.\n",
+        ".env.example": "# Public settings only. Never put private keys or server credentials in VITE_ variables.\nVITE_PUBLIC_API_BASE_URL=\n",
         ".gitignore": "node_modules/\ndist/\nrelease/\n.env\n.env.*\n!.env.example\n.DS_Store\nThumbs.db\n*.log\n",
         prefix + "manifest.webmanifest": json.dumps(manifest, indent=2) + "\n",
         prefix + "service-worker.js": service_worker,
