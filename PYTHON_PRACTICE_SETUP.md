@@ -5,7 +5,7 @@ Python lessons run only inside an isolated Docker container. Workbench does not 
 ## Windows setup
 
 1. Install Docker Desktop and start it.
-2. Open PowerShell in the Workbench source project folder (the folder containing `Dockerfile.academy-python`).
+2. Open PowerShell in the installed Workbench folder (the same folder that contains `Workbench.exe` and `Dockerfile.academy-python`).
 3. Build the approved learning image:
 
 ```powershell
