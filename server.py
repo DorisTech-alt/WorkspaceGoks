@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 import brain
 import chat_search
+import command_security
 import release_updates
 import design_lib
 import governance
@@ -263,11 +264,12 @@ def run_command(command: str) -> str:
         raise ValueError("This command contains what looks like a hard-coded credential. Use an environment variable or operating-system credential store instead.")
     # Shell commands can edit many files or invoke external development tools.
     # Snapshot the active workspace before execution; if this fails, do not run.
+    child_env, withheld_env_count = command_security.sanitized_environment()
     tracking = validation_engine.begin_command_change(WORKSPACE)
     timed_out = False
     try:
         try:
-            p = subprocess.run(command, shell=True, cwd=WORKSPACE, capture_output=True,
+            p = subprocess.run(command, shell=True, cwd=WORKSPACE, env=child_env, capture_output=True,
                                text=True, errors="replace", timeout=60, creationflags=NOWIN)
             output = f"exit code {p.returncode}\n{p.stdout}{p.stderr}"
         except subprocess.TimeoutExpired as exc:
@@ -284,6 +286,8 @@ def run_command(command: str) -> str:
         raise
     suffix = (f"\nGoks detected project file changes from this approved shell command. Validation session: {validation_id}. "
               "The changed project files will now be checked.") if validation_id else "\nNo checkpoint-eligible project file changes were detected inside the active workspace."
+    if withheld_env_count:
+        suffix += f" {withheld_env_count} credential-like environment variable(s) were withheld from the child process."
     if timed_out:
         suffix += " The command timed out; review any background process or external side effects separately."
     return clip(redact_secrets(output + suffix), 4000)
@@ -337,10 +341,11 @@ SERVERS: dict = {}
 def start_server(name: str, command: str) -> str:
     if name in SERVERS and SERVERS[name]["proc"].poll() is None:
         return f"'{name}' is already running"
+    child_env, _withheld_env_count = command_security.sanitized_environment()
     tracking = validation_engine.begin_command_change(WORKSPACE)
     flags = (subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0) | NOWIN
     try:
-        proc = subprocess.Popen(command, shell=True, cwd=WORKSPACE, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(command, shell=True, cwd=WORKSPACE, env=child_env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, errors="replace", creationflags=flags)
     except Exception:
         validation_engine.finish_command_change(tracking, command)
