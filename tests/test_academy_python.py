@@ -32,6 +32,18 @@ class AcademyPythonRunnerTests(unittest.TestCase):
     def test_output_is_bounded(self):
         self.assertEqual(academy_python.MAX_OUTPUT, 12000)
         self.assertEqual(academy_python.MAX_SECONDS, 8)
+        self.assertEqual(academy_python.DEFAULT_IMAGE, "workspacegoks-academy-python:3.12")
+        self.assertIn("MPLBACKEND=Agg", open(academy_python.__file__, encoding="utf-8").read())
+
+    def test_data_science_image_contains_reviewed_learning_packages(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        dockerfile = (root / "docker" / "academy-python" / "Dockerfile").read_text(encoding="utf-8")
+        requirements = (root / "docker" / "academy-python" / "requirements.txt").read_text(encoding="utf-8")
+        for package in ("numpy", "pandas", "scipy", "matplotlib", "scikit-learn"):
+            with self.subTest(package=package):
+                self.assertIn(package, requirements)
+                self.assertIn(package, dockerfile)
 
 if __name__ == "__main__":
     unittest.main()
