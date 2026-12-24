@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import academy_sql
+import academy_python
 import threading
 import time
 import uuid
@@ -1049,6 +1050,32 @@ async def run_chat(sid: str, text: str, model: str, images: list):
 
 
 # ---------- routes ----------
+
+@app.get("/api/academy/python/status")
+async def academy_python_status():
+    return academy_python.runner_status()
+
+
+@app.post("/api/academy/python/run")
+async def academy_python_run(request: Request):
+    """Run learner code only inside a disposable, network-disabled Docker container."""
+    try:
+        raw = await request.body()
+        if len(raw) > 8192:
+            return JSONResponse({"ok": False, "error": "Request is too large."}, status_code=413)
+        payload = json.loads(raw or b"{}")
+        source = payload.get("code") if isinstance(payload, dict) else None
+        result = academy_python.run_student_code(source)
+        return {"ok": True, **result}
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    except TimeoutError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=408)
+    except RuntimeError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
+    except Exception:
+        return JSONResponse({"ok": False, "error": "The Python practice service could not complete that exercise."}, status_code=500)
+
 
 @app.post("/api/academy/sql")
 async def academy_sql_practice(request: Request):
