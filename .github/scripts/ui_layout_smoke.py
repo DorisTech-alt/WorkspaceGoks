@@ -389,7 +389,7 @@ def main():
 
             endpoints = {
                 "components": ("/api/design/components", 47),
-                "templates": ("/api/design/templates", 16),
+                "templates": ("/api/design/templates", 20),
                 "presets": ("/api/design/presets", 5),
                 "patterns": ("/api/design/patterns", 12),
                 "references": ("/api/design/references", 9),
@@ -406,6 +406,13 @@ def main():
                 print(f"{route}: {len(rows)} records.")
 
             templates = data["templates"]
+            expected_new_templates = {
+                "wallet-card-management", "saas-project-workspace",
+                "commerce-checkout-review", "mobile-onboarding-flow",
+            }
+            present_templates = {item.get("name") for item in templates}
+            if not expected_new_templates.issubset(present_templates):
+                raise AssertionError("The new responsive wallet, SaaS, checkout and onboarding templates were not all registered.")
             preview_page = browser.new_page(viewport={"width": 375, "height": 900})
             for template in templates:
                 name = template.get("name")
@@ -658,6 +665,10 @@ def main():
                 code_details.locator("summary").click()
             if not page.locator("#studio-js-code").is_visible():
                 raise AssertionError("The JavaScript source editor is not visible.")
+            if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.goks-syntax-tag')?.textContent") is None:
+                raise AssertionError("The HTML editor did not render offline syntax highlighting.")
+            if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.studio-line-numbers')?.textContent") is None:
+                raise AssertionError("The code editor is missing line numbers.")
             source_html = page.locator("#studio-html-code").input_value()
             if "data-goks-node-id" not in source_html or "Your next headline" not in source_html:
                 raise AssertionError("Generated source is missing stable visual element IDs.")
