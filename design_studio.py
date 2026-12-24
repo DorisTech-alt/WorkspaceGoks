@@ -1215,9 +1215,21 @@ def export_document(data: dict) -> bytes:
         page = page.replace("</head>", pwa_head + "</head>", 1)
     pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script>'
     if "</body>" in page and "service-worker.js" not in page:
-        page = page.replace("</body>", pwa_script + '<script src="script.js" defer></script></body>', 1)
+        page = page.replace("</body>", '<script src="script.js" defer></script>' + pwa_script + "</body>", 1)
+    static_package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-static-app",
+        "version": "1.0.0", "private": True, "main": "electron-main.cjs",
+        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "scripts": {
+            "build": "node scripts/prepare-static.mjs",
+            "desktop": "electron .",
+            "desktop:dist": "npm run build && electron-builder",
+        },
+        "devDependencies": {"electron": "^45.8.2", "electron-builder": "^26.18.0"},
+    }
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(static_package, indent=2))
         archive.writestr("index.html", page)
         archive.writestr("styles.css", css)
         archive.writestr("script.js", "")
