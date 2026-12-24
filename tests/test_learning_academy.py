@@ -56,3 +56,14 @@ class LearningAcademyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_interactive_practice_quizzes_projects_and_advanced_data_science(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        for feature in ("quizBank", "projectBank", "runStudentPreview", "sandbox=\\"allow-scripts\\"",
+                        "Statistical inference and confidence intervals", "Experiment design and A/B testing",
+                        "Time-series analysis and forecasting", "Responsible data practice and privacy"):
+            with self.subTest(feature=feature):
+                self.assertIn(feature, script if feature != "sandbox=\\"allow-scripts\\"" else html)
+        self.assertIn('id="academy-code-preview"', html)
+        self.assertIn("Content-Security-Policy", script)
