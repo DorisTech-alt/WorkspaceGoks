@@ -88,6 +88,15 @@ class SubagentTaskBoardTests(unittest.TestCase):
         self.assertEqual(loaded["old-run"]["status"], "interrupted")
         self.assertEqual(loaded["old-run"]["results"][0]["status"], "interrupted")
 
+    def test_task_queue_has_a_bounded_number_of_pending_runs(self):
+        for index in range(subagent_tasks.MAX_PENDING_TASKS):
+            subagent_tasks.create_task(
+                "Review the app architecture and test plan " + str(index) + ".",
+                "planner",
+            )
+        with self.assertRaisesRegex(ValueError, "queue is full"):
+            subagent_tasks.create_task("Review another architecture and test plan.", "planner")
+
     def test_invalid_task_and_roles_are_rejected_before_queueing(self):
         with self.assertRaisesRegex(ValueError, "credential-like"):
             subagent_tasks.create_task('Use api_key="ghp_123456789012345678901234" safely.', "planner")

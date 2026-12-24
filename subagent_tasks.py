@@ -15,14 +15,15 @@ import subagents
 
 TASK_FILE = DATA / "subagent_tasks.json"
 MAX_TASKS = 40
+MAX_PENDING_TASKS = 8
 _LOCK = threading.RLock()
 _EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="goks-agent-task-board")
 
 
-def _write_unlocked() -> None:
+def _write_items_unlocked(items) -> None:
     TASK_FILE.parent.mkdir(parents=True, exist_ok=True)
     temp = TASK_FILE.with_suffix(".tmp")
-    temp.write_text(json.dumps(list(_TASKS.values()), ensure_ascii=False, indent=2), "utf-8")
+    temp.write_text(json.dumps(list(items), ensure_ascii=False, indent=2), "utf-8")
     try:
         os.chmod(temp, 0o600)
     except OSError:
@@ -32,6 +33,10 @@ def _write_unlocked() -> None:
         os.chmod(TASK_FILE, 0o600)
     except OSError:
         pass
+
+
+def _write_unlocked() -> None:
+    _write_items_unlocked(_TASKS.values())
 
 
 def _load_unlocked() -> dict[str, dict]:
@@ -57,11 +62,8 @@ def _load_unlocked() -> dict[str, dict]:
             changed = True
         result[item["id"]] = item
     if changed:
-        global _TASKS
-        previous = _TASKS
-        _TASKS = result
-        _write_unlocked()
-        _TASKS = previous
+        # Persist interrupted statuses before the task store is assigned globally.
+        _write_items_unlocked(result.values())
     return result
 
 
@@ -199,6 +201,9 @@ def create_task(task: str, roles=None, model_ref: str = "", tool_funcs=None, too
         ),
     }
     with _LOCK:
+        pending = sum(1 for item in _TASKS.values() if item.get("status") in {"queued", "running"})
+        if pending >= MAX_PENDING_TASKS:
+            raise ValueError("The specialist task queue is full. Wait for a task to finish before adding another.")
         _TASKS[task_id] = initial
         _prune_unlocked()
         _write_unlocked()
