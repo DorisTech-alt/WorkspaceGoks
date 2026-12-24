@@ -129,7 +129,7 @@ function renderActivities(entry){
 }
 function runStudentPreview(){
  const htmlCode=$("academy-editor-html").value, cssCode=$("academy-editor-css").value, jsCode=$("academy-editor-js").value;
- const doc='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:;"><style>'+cssCode.replace(/<\\/style/gi,'<\\\\/style')+'</style></head><body>'+htmlCode+'<script>'+jsCode.replace(/<\\/script/gi,'<\\\\/script')+'<\\/script></body></html>';
+ const doc='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:;"><style>'+cssCode.replace(/<\/style/gi,'<\\/style')+'</style></head><body>'+htmlCode+'<script>'+jsCode.replace(/<\/script/gi,'<\\/script')+'<\\/script></body></html>';
  const frame=$("academy-code-preview");
  frame.srcdoc=doc;
  $("academy-run-status").textContent="Preview updated in a restricted frame.";
