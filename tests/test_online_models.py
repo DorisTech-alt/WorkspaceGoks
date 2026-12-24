@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -141,6 +142,61 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertEqual(models,["openai/gpt-oss-120b","qwen/qwen3.8-27b"])
         client.__enter__.return_value.get.assert_called_once()
         self.assertNotIn("test-secret-key",str(models))
+
+    def test_chat_completions_retry_without_optional_parallel_tool_flag_but_keep_tools(self):
+        online_models.save_provider(
+            "gateway", "Compatible Gateway", "https://gateway.example/v1",
+            "test-secret-key", "gateway-model",
+        )
+        calls = []
+
+        class Response:
+            def __init__(self, status_code, text, payload):
+                self.status_code, self.text, self.payload = status_code, text, payload
+            def json(self):
+                return self.payload
+
+        class AsyncClient:
+            def __init__(self, **kwargs): pass
+            async def __aenter__(self): return self
+            async def __aexit__(self, *args): return False
+            async def post(self, url, headers, json):
+                calls.append(json)
+                if len(calls) == 1:
+                    return Response(400, '{"message":"property parallel_tool_calls is unsupported"}', {})
+                return Response(200, "", {"choices":[{"message":{"role":"assistant","content":"ready"}}]})
+
+        tools = [{
+            "type":"function",
+            "function":{"name":"read_file","description":"Read a workspace file.",
+                        "parameters":{"type":"object","properties":{"path":{"type":"string"}}}},
+        }]
+        async def collect():
+            return [chunk async for chunk in online_models.stream_chat(
+                "online::gateway::gateway-model",
+                [{"role":"system","content":"Use tools safely."},{"role":"user","content":"Read README."}],
+                tools,
+            )]
+
+        with patch.object(online_models.httpx, "AsyncClient", AsyncClient):
+            result = asyncio.run(collect())
+        self.assertEqual(len(calls), 2)
+        self.assertIn("tools", calls[0])
+        self.assertTrue(calls[0]["parallel_tool_calls"])
+        self.assertIn("tools", calls[1])
+        self.assertNotIn("parallel_tool_calls", calls[1])
+        self.assertEqual(result[0]["message"]["content"], "ready")
+
+    def test_parallel_tool_retry_does_not_mask_other_provider_errors(self):
+        self.assertTrue(online_models._parallel_tool_parameter_rejected(
+            RuntimeError("HTTP 400: parallel_tool_calls is unsupported")
+        ))
+        self.assertFalse(online_models._parallel_tool_parameter_rejected(
+            RuntimeError("HTTP 401: invalid API key")
+        ))
+        self.assertFalse(online_models._parallel_tool_parameter_rejected(
+            RuntimeError("HTTP 400: tool schema invalid")
+        ))
 
     def test_chat_completion_tool_calls_are_normalised(self):
         result = online_models._chat_response_message({
