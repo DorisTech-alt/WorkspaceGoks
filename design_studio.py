@@ -689,6 +689,7 @@ export default defineConfig({ plugins: [react()] });
         archive.writestr("src/App.jsx", app)
         archive.writestr("src/components/DesignBlocks.jsx", blocks)
         archive.writestr("src/styles.css", styles)
+        _write_deployment_files(archive, vite=True)
         archive.writestr("design.json", json.dumps(doc, indent=2))
         credits = []
         local_names = set()
@@ -853,34 +854,38 @@ def export_document(data: dict) -> bytes:
             local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
             if local.is_file():
                 archive.write(local, "assets/" + name)
-        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html and styles.css in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md.\n")
+        _write_deployment_files(archive, vite=False)
+        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html, styles.css and script.js in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for static hosting commands.\n")
     return buf.getvalue()
 
 
 def export_source_project(data: dict) -> bytes:
-    """Package user-edited HTML/CSS as an ordinary, editable frontend project."""
+    """Package user-edited HTML/CSS/JavaScript as an editable, deployable static project."""
     if not isinstance(data, dict):
         raise ValueError("Source export must be an object.")
     title = str(data.get("title") or "WorkspaceGoks project").strip()[:120]
-    page = data.get("html")
-    css = data.get("css")
-    if not isinstance(page, str) or not isinstance(css, str):
-        raise ValueError("Both HTML and CSS source are required.")
-    if len(page.encode("utf-8")) > 2_000_000 or len(css.encode("utf-8")) > 2_000_000:
-        raise ValueError("HTML and CSS source files must each be smaller than 2 MB.")
+    page, css, js = data.get("html"), data.get("css"), data.get("js", "")
+    if not isinstance(page, str) or not isinstance(css, str) or not isinstance(js, str):
+        raise ValueError("HTML, CSS and JavaScript source must be text.")
+    if any(len(value.encode("utf-8")) > 2_000_000 for value in (page, css, js)):
+        raise ValueError("HTML, CSS and JavaScript source files must each be smaller than 2 MB.")
     if not re.search(r"<html(?:\s|>)", page, re.I) or not re.search(r"<body(?:\s|>)", page, re.I):
         raise ValueError("HTML must contain a complete html and body document.")
+    if js.strip() and not re.search(r"<script[^>]+src=['\"](?:\./)?script\.js['\"]", page, re.I):
+        page = re.sub(r"</body\s*>", '  <script src="script.js" defer></script>\n</body>', page, flags=re.I)
     local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
     page = page.replace('src="/files/design-assets/', 'src="assets/')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("index.html", page)
         archive.writestr("styles.css", css)
+        archive.writestr("script.js", js)
         archive.writestr("README.md", (
             f"# {title}\n\n"
-            "This is an editable HTML/CSS project exported from WorkspaceGoks.\n\n"
-            "Open index.html in a browser or open this folder in VS Code or another editor. "
-            "The stylesheet is styles.css; local media is stored in assets/.\n"
+            "Editable HTML, CSS and JavaScript project exported from WorkspaceGoks.\n\n"
+            "Open index.html in a browser, or open this folder in VS Code. "
+            "Edit index.html, styles.css and script.js; local media is stored in assets/.\n\n"
+            "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages hosting instructions.\n"
         ))
         for name in local_asset_names:
             if Path(name).name != name:
@@ -888,4 +893,5 @@ def export_source_project(data: dict) -> bytes:
             local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
             if local.is_file():
                 archive.write(local, "assets/" + name)
+        _write_deployment_files(archive, vite=False)
     return buf.getvalue()
