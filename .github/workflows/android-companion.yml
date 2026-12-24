@@ -68,8 +68,8 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_VERSION_CODE: "2"
-          ANDROID_VERSION_NAME: "1.1.1"
+          ANDROID_VERSION_CODE: "3"
+          ANDROID_VERSION_NAME: "1.1.2"
         run: |
           set -o pipefail
           gradle --no-daemon --stacktrace :app:assembleRelease 2>&1 | tee "$RUNNER_TEMP/android-gradle.log"
@@ -86,7 +86,7 @@ jobs:
           test -x "$AAPT"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature-verification.log"
           "$AAPT" dump badging "$APK" | tee "$RUNNER_TEMP/apk-badging.txt"
-          grep -q "package: name='com.gokstech.workspacegoks.companion' versionCode='2' versionName='1.1.1'" "$RUNNER_TEMP/apk-badging.txt"
+          grep -q "package: name='com.gokstech.workspacegoks.companion' versionCode='3' versionName='1.1.2'" "$RUNNER_TEMP/apk-badging.txt"
           sha256sum "$APK" > android-companion/app/build/outputs/apk/release/SHA256SUMS.txt
 
       - name: Upload signed Android release APK

@@ -2046,7 +2046,7 @@ $('#project-validate').onclick=async()=>{const path=$('#project-path').value.tri
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller && !dlg.open) controller.abort(); });
 
 async function loadReleaseInfo(){
-  const fallback={version:'1.3.0',published:'2026-12-23',summary:'Simpler guidance, reliable clipboard actions, conversation sharing and company attribution.',changes:['Added copy and share actions for individual messages and full conversations.','Improved clipboard support for pasting and copying in the desktop app.','Expanded the Guide with plain-language steps for the main features.','Added Adegoke Technologies Limited company details.','Removed unnecessary provider capability wording from the online provider setup page.']};
+  const fallback={version:'1.4.0',published:'2026-12-23',summary:'Simpler guidance, reliable clipboard actions, conversation sharing and company attribution.',changes:['Added copy and share actions for individual messages and full conversations.','Improved clipboard support for pasting and copying in the desktop app.','Expanded the Guide with plain-language steps for the main features.','Added Adegoke Technologies Limited company details.','Removed unnecessary provider capability wording from the online provider setup page.']};
   let data=fallback;
   try{const r=await fetch('/static/release.json?'+Date.now(),{cache:'no-store'});if(r.ok)data=await r.json();}catch(e){}
   const v='v'+(data.version||fallback.version);

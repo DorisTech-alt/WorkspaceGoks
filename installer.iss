@@ -1,5 +1,5 @@
 #define AppName "Workbench"
-#define AppVersion "1.3.0"
+#define AppVersion "1.4.0"
 
 [Setup]
 AppId={{B6E4A1F2-7C3D-4E58-9A1B-2F6D8C0E5A47}
@@ -9,7 +9,7 @@ AppPublisher=Oyafunke adewunmi joel
 VersionInfoCompany=Adegoke Technologies Limited
 VersionInfoDescription=WorkspaceGoks desktop application
 VersionInfoProductName=WorkspaceGoks
-VersionInfoProductVersion=1.3.0
+VersionInfoProductVersion=1.4.0
 VersionInfoCopyright=Copyright (C) 2026 Oyafunke adewunmi joel - Adegoke Technologies Limited
 DefaultDirName={localappdata}\Programs\{#AppName}
 DefaultGroupName={#AppName}

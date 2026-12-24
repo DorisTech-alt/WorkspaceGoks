@@ -1,17 +1,19 @@
 {
   "product": "WorkspaceGoks",
-  "version": "1.3.0",
-  "published": "2026-12-23",
+  "version": "1.4.0",
+  "published": "2026-12-24",
   "developer": "Oyafunke adewunmi joel",
   "publisher": "Oyafunke adewunmi joel",
   "support_email": "wunmiade69@gmail.com",
-  "summary": "Simpler guidance, reliable clipboard actions, conversation sharing and company attribution.",
+  "summary": "Security hardening, clearer provider diagnostics, searchable chat history and verified release updates.",
   "changes": [
-    "Added copy and share actions for individual messages and full conversations.",
-    "Improved clipboard support for pasting and copying in the desktop app.",
-    "Expanded the Guide with plain-language steps for the main features.",
-    "Added Adegoke Technologies Limited company details.",
-    "Removed unnecessary provider capability wording from the online provider setup page."
+    "Protect saved online provider API keys with Windows DPAPI and migrate existing saved keys automatically.",
+    "Limit failed Android companion pairing attempts and tighten WebView navigation and file access.",
+    "Improve provider error guidance for authentication, unsupported request fields, quota limits and service failures while redacting credentials.",
+    "Search saved conversations by title, message text, tool arguments and tool output.",
+    "Check for newer published releases from the Updates page and open verified GitHub release downloads.",
+    "Withhold common API keys, access tokens, passwords and cloud credentials from approved project subprocess environments.",
+    "Require successful Windows, signed Android and Android API compatibility workflows before publishing a release."
   ],
   "company": "Adegoke Technologies Limited"
 }
