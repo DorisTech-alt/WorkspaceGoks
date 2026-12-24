@@ -33,6 +33,7 @@ import validation_engine
 import change_protection
 import remote_recovery
 import remote_access
+import remote_tls
 import design_studio
 import subagents
 from mcp_client import McpManager
@@ -99,9 +100,16 @@ app = FastAPI()
 
 def _paired_lan_request(request: Request) -> bool:
     """Only accept the explicitly paired phone from a private LAN address to this laptop."""
-    if not remote_access.status().get("enabled"):
+    if request.url.scheme != "https" or not remote_access.status().get("enabled"):
         return False
     host_header = request.headers.get("host", "")
+    expected_port = int(os.getenv("REMOTE_PORT", "8766"))
+    try:
+        request_port = int(host_header.rsplit(":", 1)[1])
+    except (IndexError, ValueError):
+        return False
+    if request_port != expected_port:
+        return False
     host_ip_text = host_header.rsplit(":", 1)[0].strip("[]") if ":" in host_header else host_header
     try:
         host_ip = ipaddress.ip_address(host_ip_text)
@@ -1188,17 +1196,22 @@ async def online_provider_test(request: Request):
 
 @app.get("/api/remote/status")
 def remote_status():
-    return remote_access.status()
+    status = remote_access.status()
+    status["tls_fingerprint"] = remote_tls.fingerprint()
+    status["transport"] = "HTTPS with certificate pinning"
+    return status
 
 
 @app.post("/api/remote/enable")
 def remote_enable():
-    return remote_access.enable()
+    remote_access.enable()
+    return remote_status()
 
 
 @app.post("/api/remote/disable")
 def remote_disable():
-    return remote_access.disable()
+    remote_access.disable()
+    return remote_status()
 
 
 @app.post("/api/remote/pair")

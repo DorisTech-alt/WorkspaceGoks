@@ -38,7 +38,7 @@ jobs:
           --add-data "libraries;libraries" --add-data "governance;governance"
           --add-data "GOVERNANCE.md;." --add-data "mcp.example.json;."
           --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio
-          --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil
+          --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil --collect-all cryptography
           --add-data "PRODUCT-RIGHTS.md;." --version-file version_info.txt app.py
       - name: Build the setup installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'

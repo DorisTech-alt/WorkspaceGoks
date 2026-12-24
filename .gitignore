@@ -18,3 +18,6 @@ governance/checkpoints/
 
 # Local validation reports and recovery session data
 governance/validation/
+
+# Local companion TLS identity (never commit private keys or runtime certificates)
+remote-companion.*

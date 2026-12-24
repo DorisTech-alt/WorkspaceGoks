@@ -136,7 +136,7 @@ def status() -> dict:
             "pair_code": code,
             "pair_expires_in": max(0, int(expires - time.time())) if code else 0,
             "addresses": local_ipv4_addresses() if enabled else [],
-            "port": int(os.getenv("PORT", "8765")),
+            "port": int(os.getenv("REMOTE_PORT", "8766")),
             "scope": "This laptop on the same private Wi-Fi network only",
         }
 

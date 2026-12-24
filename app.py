@@ -48,6 +48,19 @@ def choose_port():
         return s.getsockname()[1], False
 
 
+def choose_companion_port(port: int) -> int:
+    """Choose a separate HTTPS listener port for the Android companion."""
+    candidate = port + 1
+    if candidate < 65536 and port_free(candidate):
+        return candidate
+    with socket.socket() as server_socket:
+        server_socket.bind(("0.0.0.0", 0))
+        selected = server_socket.getsockname()[1]
+    if selected == port:
+        raise RuntimeError("Could not choose a separate companion HTTPS port.")
+    return selected
+
+
 def ensure_ollama() -> None:
     """If Ollama is installed but not running, start it. Two models can stay loaded at once."""
     if get(f"{OLLAMA}/api/tags"):
@@ -93,19 +106,54 @@ def show_window(url: str) -> None:
 
 def main() -> None:
     port, attach = choose_port()
-    os.environ["PORT"] = str(port)          # the server's host check reads this
+    os.environ["PORT"] = str(port)
+    remote_port = choose_companion_port(port)
+    os.environ["REMOTE_PORT"] = str(remote_port)
     url = f"http://127.0.0.1:{port}"
     uv = None
+    remote_uv = None
     if not attach:
         ensure_ollama()
         import uvicorn
         import server
-        uv = uvicorn.Server(uvicorn.Config(server.app, host="0.0.0.0", port=port, log_level="warning", log_config=None))
-        threading.Thread(target=uv.run, daemon=True).start()
-        for _ in range(100):
-            if uv.started:
+        import remote_tls
+
+        certificate_path, encrypted_key_path = remote_tls.ensure_certificate()
+        runtime_key_path = remote_tls.create_runtime_key_file()
+        try:
+            desktop_config = uvicorn.Config(
+                server.app, host="127.0.0.1", port=port,
+                log_level="warning", log_config=None,
+            )
+            tls_config = uvicorn.Config(
+                server.app, host="0.0.0.0", port=remote_port,
+                log_level="warning", log_config=None,
+                ssl_certfile=certificate_path, ssl_keyfile=runtime_key_path,
+            )
+            # Load the TLS context while the temporary plaintext key exists,
+            # then remove that file. The persisted Windows key is DPAPI-protected.
+            tls_config.load()
+        finally:
+            try:
+                Path(runtime_key_path).unlink(missing_ok=True)
+            except OSError:
+                pass
+
+        uv = uvicorn.Server(desktop_config)
+        remote_uv = uvicorn.Server(tls_config)
+        threading.Thread(target=uv.run, daemon=True, name="workbench-local-http").start()
+        threading.Thread(target=remote_uv.run, daemon=True, name="workbench-companion-https").start()
+        for _ in range(150):
+            if uv.started and remote_uv.started:
                 break
             time.sleep(0.1)
+        if not uv.started or not remote_uv.started:
+            if uv:
+                uv.should_exit = True
+            if remote_uv:
+                remote_uv.should_exit = True
+            raise RuntimeError("Workbench could not start both the desktop and companion listeners.")
+
     if "--no-window" in sys.argv:
         print(url, flush=True)
         try:
@@ -116,7 +164,10 @@ def main() -> None:
     else:
         show_window(url)
     if uv:
-        uv.should_exit = True   # lets the server stop MCP servers and background processes cleanly
+        uv.should_exit = True
+    if remote_uv:
+        remote_uv.should_exit = True
+    if uv or remote_uv:
         time.sleep(1.5)
 
 
