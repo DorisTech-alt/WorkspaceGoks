@@ -773,14 +773,23 @@ def get_session(sid: str) -> list:
 
 
 def save_session(sid: str) -> None:
-    h = sessions.get(sid)
-    if not h or len(h) < 2:
+    history = sessions.get(sid)
+    if not history or len(history) < 2:
         return
-    first = next((m["content"] for m in h if m["role"] == "user"), "Chat")
-    title = first.split("\n\n[Attached")[0].strip()[:50] or "Chat"
-    safe_history = redact_payload(h)
-    sessions[sid] = safe_history
-    chat_file(sid).write_text(json.dumps({"id": sid, "title": title, "updated": time.time(), "messages": safe_history}), "utf-8")
+    first = next((m.get("content", "") for m in history if m.get("role") == "user"), "Chat")
+    title = str(first).split("\n\n[Attached")[0].strip()[:50] or "Chat"
+    safe_history = redact_payload(history)
+    # Keep the original list object alive: run_chat holds a reference while it
+    # streams tool calls and may append more messages after each durable save.
+    history[:] = safe_history
+    target = chat_file(sid)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temporary = target.with_suffix(".tmp")
+    temporary.write_text(
+        json.dumps({"id": sid, "title": redact_secrets(title), "updated": time.time(), "messages": history}),
+        "utf-8",
+    )
+    temporary.replace(target)
 
 
 def context(history: list) -> list:
@@ -896,11 +905,12 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 return
             text += f"\n\n[Attached image {i + 1}, described by the vision model: {desc}]"
         history.append({"role": "user", "content": text})
+        save_session(sid)
 
         use_tools = True
         validation_projects = {str(WORKSPACE.resolve())}
         if model.startswith("online::"):
-            yield ev("notice", text="Online model selected. Available tools depend on the provider API and the selected model's capabilities. Workbench will use supported tools where available; file writes, shell commands, deployments and other protected actions still require approval.")
+            yield ev("notice", text="Online model selected. Workbench supplies the same enabled tool set used for local models. Actual tool execution depends on the provider and model supporting function calling; unsupported requests are reported explicitly. Protected file writes, shell commands, deployments and external changes still require approval.")
         for _ in range(MAX_ROUNDS):
             content, calls, provider_message, provider_items = "", [], None, None
             try:
@@ -935,9 +945,11 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 if provider_items is not None:
                     assistant["provider_items"] = provider_items
             history.append(assistant)
+            save_session(sid)
             if not calls:
                 safe_content = validation_guarded_reply(content, validation_projects)
                 assistant["content"] = safe_content
+                save_session(sid)
                 if safe_content:
                     yield ev("token", text=safe_content)
                 break
@@ -1012,6 +1024,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                         yield ev("image", url="/files/" + m.group(1))
                 history.append({"role": "tool", "tool_name": name, "tool_call_id": call.get("id"),
                                 "content": clip(result, 9000 if name == "run_subagents" else 4000)})
+                save_session(sid)
             for validation_id in sorted(batch_validation_ids):
                 yield ev("status", text="Running automatic project checks…")
                 try:
@@ -1314,33 +1327,43 @@ async def upload(request: Request):
 
 
 @app.get("/api/chats")
-def list_chats(q: str = ""):
-    items = []
+def list_chats(q: str = "", limit: int = 40, offset: int = 0):
     query = str(q or "").strip()[:120]
+    page_size = max(1, min(int(limit or 40), 80))
+    page_offset = max(0, min(int(offset or 0), 100_000))
     try:
         files = sorted(HIST.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
     except OSError:
         files = []
-    # Search recent saved conversations instead of returning only the first 40.
-    # Bound the scan and file size so a large history cannot stall the UI.
-    scan_limit = 160 if query else 40
-    for f in files[:scan_limit]:
+    items = []
+    matched = 0
+    has_more = False
+    # Paginate matched chats instead of silently truncating history at 40.
+    # Bound each file and the number of files inspected to keep search responsive.
+    for f in files[:2000]:
         try:
             if f.stat().st_size > 1 * 1024 * 1024:
                 continue
-            d = json.loads(f.read_text("utf-8"))
-            item = {"id": d["id"], "title": redact_secrets(d["title"]), "updated": d["updated"]}
+            data = json.loads(f.read_text("utf-8"))
+            chat_id = str(data.get("id") or f.stem)
+            title = redact_secrets(str(data.get("title") or "Chat"))
+            item = {"id": chat_id, "title": title, "updated": float(data.get("updated") or f.stat().st_mtime)}
             if query:
-                snippet = chat_search.find_chat_match(d, query)
+                snippet = chat_search.find_chat_match(data, query)
                 if snippet is None:
                     continue
                 item["snippet"] = redact_secrets(snippet)
-            items.append(item)
         except (OSError, ValueError, KeyError, TypeError):
             continue
-        if len(items) >= 40:
+        if matched < page_offset:
+            matched += 1
+            continue
+        if len(items) >= page_size:
+            has_more = True
             break
-    return sorted(items, key=lambda item: -item["updated"])
+        items.append(item)
+        matched += 1
+    return {"items": items, "has_more": has_more, "limit": page_size, "offset": page_offset}
 
 
 @app.get("/api/chats/{cid}")
