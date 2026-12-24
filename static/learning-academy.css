@@ -1,3 +1,4 @@
+#academy[hidden]{display:none!important}
 #academy{display:grid;grid-template-columns:minmax(220px,270px) minmax(0,1fr);min-height:0;height:100%;background:var(--panel);color:var(--ink)}
 .academy-sidebar{min-width:0;overflow:auto;padding:20px 14px;border-right:1px solid var(--line);background:var(--bg)}
 .academy-brand{padding:4px 8px 16px}.academy-brand h2{margin:0;font-size:1.25rem;letter-spacing:-.03em}.academy-brand p{margin:5px 0 0;color:var(--muted);font-size:.82rem}
