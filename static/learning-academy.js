@@ -203,6 +203,7 @@ model = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)
 print("Accuracy:", model.score(X_test, y_test))`
 }
  const pythonEditor=$("academy-python-editor");
+  if(pythonPractice && !pythonPractice.hidden) refreshPythonStatus();
  if(pythonEditor)pythonEditor.value=saved["python:"+c.id]||pythonStarters[c.id]||pythonStarters.python;
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
@@ -213,6 +214,21 @@ print("Accuracy:", model.score(X_test, y_test))`
  $("academy-quiz").innerHTML=quiz.map((q,i)=>'<fieldset class="academy-quiz-question"><legend>'+esc((i+1)+". "+q[0])+'</legend>'+[q[1],q[2],q[3]].filter(Boolean).map((v,k)=>'<label><input type="radio" name="academy-q-'+i+'" value="'+k+'"> '+esc(v)+'</label>').join("")+'</fieldset>').join("")+'<button type="button" id="academy-check-quiz">Check answers</button>';
  $("academy-projects").replaceChildren(...renderProjectCards(c,projects,saved));
 }
+async function refreshPythonStatus(){
+ const status=$("academy-python-status"), button=$("academy-run-python");
+ if(!status||!button)return;
+ status.textContent="Checking Docker and the approved Python image…";
+ button.disabled=true;
+ try{
+  const response=await fetch("/api/academy/python/status",{cache:"no-store"});
+  const data=await response.json();
+  status.textContent=data.message||"Python setup status is unavailable.";
+  button.disabled=!data.available;
+ }catch(_){
+  status.textContent="Could not check Python setup. Make sure Workbench is running.";
+  button.disabled=true;
+ }
+}
 async function runPythonPractice(){
  const button=$("academy-run-python"), output=$("academy-python-output"), status=$("academy-python-status");
  button.disabled=true; status.textContent="Starting the isolated Python runner…"; output.textContent="";
@@ -221,7 +237,7 @@ async function runPythonPractice(){
   const response=await fetch("/api/academy/python/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("academy-python-editor").value})});
   const data=await response.json();
   if(!response.ok||!data.ok)throw new Error(data.error||"The exercise could not be run.");
-  output.textContent=(data.stdout||"")+(data.stderr?"\\n"+data.stderr:"")||"(No output)";
+  output.textContent=(data.stdout||"")+(data.stderr?"\n"+data.stderr:"")||"(No output)";
   status.textContent="Finished · "+data.duration_ms+" ms · exit code "+data.exit_code;
  }catch(error){output.textContent=error.message;status.textContent="Python exercise not completed.";}
  finally{button.disabled=false;}
@@ -254,7 +270,7 @@ function runStudentPreview(){
 }
 
 function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-run-sql").addEventListener("click",runSqlPractice);$("academy-run-python").addEventListener("click",runPythonPractice);$("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
- if(e.target.id!=="academy-check-quiz")return;
+ if(e.target.id==="academy-check-python"){refreshPythonStatus();return;}\n if(e.target.id==="academy-copy-build"){navigator.clipboard?.writeText("docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .");return;}\n if(e.target.id==="academy-reset-python"){const starters={python:`name = "Ada"\nfor number in range(1, 4):\n    print(f"Hello, {name}! Number {number}")`,"data-science":`import pandas as pd\nsales = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})\nprint(sales.groupby("region")["revenue"].sum())`,"machine-learning":`from sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier\nX = [[20], [25], [40], [45], [60], [65]]\ny = [0, 0, 0, 1, 1, 1]\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.33, random_state=42)\nmodel = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)\nprint("Accuracy:", model.score(X_test, y_test))`};$("academy-python-editor").value=starters[activeCourse]||starters.python;return;}\n if(e.target.id!=="academy-check-quiz")return;
  const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
  let score=0;
  const feedback=qs.map((q,i)=>{
