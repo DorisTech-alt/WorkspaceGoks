@@ -479,11 +479,32 @@ def main():
             page.locator("#lib-search").fill("mock product photo")
             page.locator("#lib-detail").get_by_role("button", name="Search images").click()
             page.locator("#lib-detail").get_by_role("button", name="Use in Visual Studio").wait_for(timeout=10000)
+            page.evaluate("""() => {
+              window.__goksImageInsertEvents = [];
+              document.addEventListener("goks-insert-image", event => {
+                window.__goksImageInsertEvents.push({
+                  src: event.detail?.src || "",
+                  provider: event.detail?.provider || ""
+                });
+              });
+            }""")
             page.locator("#lib-detail").get_by_role("button", name="Use in Visual Studio").click()
-            page.wait_for_function(
-                "() => document.querySelector('#studio-html-code')?.value.includes('https://images.example/mock-product.jpg')",
-                timeout=10000,
-            )
+            page.wait_for_timeout(500)
+            image_debug = page.evaluate("""() => ({
+              events: window.__goksImageInsertEvents || [],
+              studioHidden: document.querySelector("#studio")?.hidden,
+              selectedImageInCanvas: document.querySelector("#studio-frame")?.srcdoc.includes("https://images.example/mock-product.jpg"),
+              generatedHtml: document.querySelector("#studio-html-code")?.value || "",
+              sourceStatus: document.querySelector("#studio-source-preview-status")?.textContent || ""
+            })""")
+            if "https://images.example/mock-product.jpg" not in image_debug["generatedHtml"]:
+                raise AssertionError("Design-library image did not reach generated HTML: " + json.dumps({
+                    "events": image_debug["events"],
+                    "studioHidden": image_debug["studioHidden"],
+                    "selectedImageInCanvas": image_debug["selectedImageInCanvas"],
+                    "codeLength": len(image_debug["generatedHtml"]),
+                    "sourceStatus": image_debug["sourceStatus"],
+                }))
             page.locator("#libBtn").click()
             page.locator("#lib-references").click()
             page.locator("#lib-search").fill("mit")
