@@ -129,6 +129,7 @@ def main() -> None:
                 server.app, host="0.0.0.0", port=remote_port,
                 log_level="warning", log_config=None,
                 ssl_certfile=certificate_path, ssl_keyfile=runtime_key_path,
+                lifespan="off",
             )
             # Load the TLS context while the temporary plaintext key exists,
             # then remove that file. The persisted Windows key is DPAPI-protected.
