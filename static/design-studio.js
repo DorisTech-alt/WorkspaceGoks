@@ -1103,7 +1103,7 @@
   function switchStudio() {
     const studio=$("studio");studio.hidden=!studio.hidden;
     if(!studio.hidden){
-      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;
+      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;if($("academy"))$("academy").hidden=true;if($("learningBtn"))$("learningBtn").setAttribute("aria-pressed","false");
       $("studioBtn").setAttribute("aria-pressed","true");
       render();loadLocalAssets();loadDocuments();loadReusableComponents();loadTemplates();loadLibraryComponents();hydrateLibraryNodes();
       if(!lastAssets.length)searchImages();
@@ -1115,7 +1115,7 @@
     const asset=event.detail||{};
     if(!asset.src)return;
     if($("studio").hidden){
-      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;$("studio").hidden=false;
+      $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;if($("academy"))$("academy").hidden=true;if($("learningBtn"))$("learningBtn").setAttribute("aria-pressed","false");$("studio").hidden=false;
       $("studioBtn").setAttribute("aria-pressed","true");
       render();loadLocalAssets();loadDocuments();loadReusableComponents();loadTemplates();loadLibraryComponents();
     }
