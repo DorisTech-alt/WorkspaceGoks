@@ -608,6 +608,9 @@ def main():
                         "progress": {"finished": 2, "total": 2},
                     }))
             page.route("**/api/subagents/tasks**", mock_task_route)
+            help_settings = page.locator("details.rail-help")
+            if not help_settings.evaluate("(node) => node.open"):
+                help_settings.locator("summary").click()
             page.locator("#brainBtn").click()
             page.locator("#tab-subagents").click()
             page.locator("#agents-task").fill("Review the responsive storefront editor and its QA coverage.")
