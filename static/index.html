@@ -444,6 +444,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
     <button class="mini" id="studio-save" type="button">Save</button>
     <button class="mini" id="studio-export" type="button">HTML/CSS ZIP</button>
     <button class="mini primary" id="studio-export-react" type="button">React/Vite ZIP</button>
+    <button class="mini" id="studio-export-vue" type="button">Vue/Vite ZIP</button>
     <button class="mini" id="studio-ai" type="button">Continue with AI</button>
     <button class="mini" id="studio-exit" type="button">Back to chat</button>
   </header>
@@ -553,11 +554,33 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   </div>
   <div class="studio-code">
     <details>
-      <summary>Generated code — HTML and CSS ready for VS Code</summary>
-      <p class="studio-muted-link">Edit the generated source, then apply it to the preview. Download the edited HTML and CSS files to continue in VS Code or another editor.</p><div class="studio-code-actions"><button id="studio-apply-source" class="mini" type="button">Apply source to preview</button><button id="studio-download-html" class="mini" type="button">Download HTML</button><button id="studio-download-css" class="mini" type="button">Download CSS</button><button id="studio-reset-source" class="mini" type="button">Reset generated source</button></div><div class="studio-code-grid">
+      <summary>Code workspace — HTML, CSS and JavaScript with live preview</summary>
+      <p class="studio-muted-link">Visual edits regenerate the source until you start typing. Code edits update the isolated live preview automatically. Use “Sync source to visual design” to apply supported element changes back to the editable layer tree; custom code remains in the source project.</p>
+      <div class="studio-code-actions">
+        <button id="studio-apply-source" class="mini" type="button">Sync source to visual design</button>
+        <button id="studio-download-html" class="mini" type="button">Download HTML</button>
+        <button id="studio-download-css" class="mini" type="button">Download CSS</button>
+        <button id="studio-download-js" class="mini" type="button">Download JavaScript</button>
+        <button id="studio-reset-source" class="mini" type="button">Rebuild code from visual</button>
+      </div>
+      <div class="studio-code-grid">
         <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" spellcheck="false" aria-label="Editable HTML source"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
         <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" spellcheck="false" aria-label="Editable CSS source"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+        <div><label for="studio-js-code">script.js</label><textarea id="studio-js-code" spellcheck="false" aria-label="Editable JavaScript source" placeholder="Add interactive behavior here…"></textarea><button id="studio-copy-js" class="mini" type="button">Copy JavaScript</button></div>
       </div>
+      <div class="studio-source-preview">
+        <div class="studio-source-preview-head">
+          <strong>Live code preview</strong>
+          <div class="studio-source-preview-sizes" role="group" aria-label="Code preview viewport">
+            <button class="mini" type="button" data-source-preview-width="375" aria-pressed="false">Phone</button>
+            <button class="mini" type="button" data-source-preview-width="768" aria-pressed="false">Tablet</button>
+            <button class="mini" type="button" data-source-preview-width="1280" aria-pressed="true">Desktop</button>
+          </div>
+          <span id="studio-source-preview-status" role="status" aria-live="polite">Preview updates as you type.</span>
+        </div>
+        <iframe id="studio-source-frame" title="Isolated live preview of edited HTML, CSS and JavaScript" sandbox="allow-scripts"></iframe>
+      </div>
+      <p class="studio-muted-link">Project ZIPs include deployment presets for Netlify, Vercel and Cloudflare Pages. Sign in to the hosting provider separately before running its deployment CLI; API keys are never embedded in the export.</p>
     </details>
   </div>
   <div id="studio-notice" class="studio-notice" role="status" aria-live="polite"></div>
