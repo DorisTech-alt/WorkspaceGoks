@@ -192,7 +192,7 @@
   }
   function makeNodeHTML(node, preview=false) {
     const style=styleText(node.styles||{}),styleAttr=style?' style="'+esc(style)+'"':"";
-    const idAttr=preview?' data-studio-id="'+esc(node.id)+'" data-studio-type="'+esc(node.type)+'" draggable="true"':"";
+    const idAttr=' data-goks-node-id="'+esc(node.id)+'" data-goks-node-type="'+esc(node.type)+'"'+(preview?' data-studio-id="'+esc(node.id)+'" data-studio-type="'+esc(node.type)+'" draggable="true"':"");
     const selected=preview&&node.id===selectedId?" studio-selected":"";
     const nested=childrenOf(node.id).map(child=>makeNodeHTML(child,preview)).join("\n");
     if(node.type==="template"){
@@ -231,7 +231,7 @@
     const nodes = makeDocumentHTML(false);
     const wrapperTag = doc.nodes.some(node=>node.type==="template") ? "div" : "main";
     const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
-    return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <' + wrapperTag + ' class="' + wrapperClass + '">\n' + nodes + '\n  </' + wrapperTag + '>\n</body>\n</html>';
+    return '<!doctype html>\n<html lang="en">\n<head>\n  <meta charset="utf-8">\n  <meta name="viewport" content="width=device-width, initial-scale=1">\n  <title>' + esc(doc.title) + '</title>\n  <link rel="stylesheet" href="styles.css">\n</head>\n<body>\n  <' + wrapperTag + ' class="' + wrapperClass + '">\n' + nodes + '\n  </' + wrapperTag + '>\n  <script src="script.js" defer></script>\n</body>\n</html>';
   }
   function formatCSS(source) {
     let output="", line="", depth=0, quote="", escaped=false, comment=false, parens=0;
@@ -253,21 +253,120 @@
     return output.trim()+"\n";
   }
   let sourceEdited = false;
+  let sourcePreviewTimer = null;
+  let sourcePreviewWidth = 1280;
+  const sourceStyleKeys = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","maxWidth","objectFit","display","gap","gridTemplateColumns","minHeight","letterSpacing","lineHeight"];
   function updateCode(force = false) {
     if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
     $("studio-css-code").value = formatCSS(studioCSS + "\n" + embeddedLibraryCSS());
+    if ($("studio-source-preview-status")) $("studio-source-preview-status").textContent = "Visual changes are reflected in the source.";
+  }
+  function setSourcePreviewWidth(width) {
+    sourcePreviewWidth = Number(width) || 1280;
+    const frame = $("studio-source-frame");
+    if (frame) {
+      frame.style.width = sourcePreviewWidth + "px";
+      frame.style.maxWidth = "none";
+      frame.style.height = "720px";
+    }
+    document.querySelectorAll("[data-source-preview-width]").forEach(button =>
+      button.setAttribute("aria-pressed", String(Number(button.dataset.sourcePreviewWidth) === sourcePreviewWidth))
+    );
+  }
+  function buildSourcePreview() {
+    const html = $("studio-html-code").value;
+    const css = $("studio-css-code").value;
+    const js = $("studio-js-code").value;
+    if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html)) throw new Error("The HTML source must contain a complete html and body document.");
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    parsed.querySelectorAll("script,iframe,object,embed,base").forEach(node => node.remove());
+    parsed.querySelectorAll("link[rel~='stylesheet'][href='styles.css']").forEach(node => node.remove());
+    parsed.querySelectorAll("meta[http-equiv]").forEach(node => {
+      if ((node.getAttribute("http-equiv") || "").toLowerCase() === "refresh") node.remove();
+    });
+    parsed.querySelectorAll("*").forEach(node => [...node.attributes].forEach(attr => {
+      const value = String(attr.value || "").trim();
+      if (/^on/i.test(attr.name) || ["srcdoc","formaction"].includes(attr.name.toLowerCase()) ||
+          /^(?:javascript|vbscript):/i.test(value) || /^data:text\/html/i.test(value)) node.removeAttribute(attr.name);
+    }));
+    const csp = parsed.createElement("meta");
+    csp.httpEquiv = "Content-Security-Policy";
+    csp.content = "default-src 'self' https: data: blob:; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";
+    parsed.head.prepend(csp);
+    const style = parsed.createElement("style");
+    style.textContent = css;
+    parsed.head.append(style);
+    if (js.trim()) {
+      const script = parsed.createElement("script");
+      script.textContent = js.replace(/<\/script/gi, "<\\/script");
+      parsed.body.append(script);
+    }
+    return "<!doctype html>\n" + parsed.documentElement.outerHTML;
+  }
+  function renderSourcePreview() {
+    try {
+      const frame = $("studio-source-frame");
+      if (!frame) return;
+      frame.srcdoc = buildSourcePreview();
+      setSourcePreviewWidth(sourcePreviewWidth);
+      const status = $("studio-source-preview-status");
+      if (status) status.textContent = "Live preview updated · scripts isolated from Workbench.";
+    } catch (error) {
+      const status = $("studio-source-preview-status");
+      if (status) status.textContent = error.message;
+      note(error.message, true);
+    }
+  }
+  function scheduleSourcePreview() {
+    sourceEdited = true;
+    const status = $("studio-source-preview-status");
+    if (status) status.textContent = "Updating preview…";
+    clearTimeout(sourcePreviewTimer);
+    sourcePreviewTimer = setTimeout(renderSourcePreview, 280);
+  }
+  function syncSourceNodesToVisual(parsed) {
+    let updated = 0;
+    parsed.querySelectorAll("[data-goks-node-id]").forEach(element => {
+      const id = element.getAttribute("data-goks-node-id");
+      const type = element.getAttribute("data-goks-node-type");
+      const node = doc.nodes.find(item => item.id === id && item.type === type);
+      if (!node || !["heading","paragraph","button","section","image","product"].includes(type)) return;
+      if (type === "heading" || type === "paragraph" || type === "button") node.text = element.textContent.trim();
+      if (type === "section") node.text = element.querySelector(":scope > .studio-section-label")?.textContent.trim() || "";
+      if (type === "image" || type === "product") {
+        const image = element.matches("img") ? element : element.querySelector("img");
+        if (image) {
+          const src = image.getAttribute("src") || "";
+          if (!src || src.startsWith("/files/design-assets/") || /^https:\/\//i.test(src)) node.src = src;
+          node.alt = image.getAttribute("alt") || node.alt || "";
+        }
+        if (type === "product") node.alt = element.querySelector("h2")?.textContent.trim() || node.alt;
+      }
+      const styleTarget = (type === "image" || type === "product") ? (element.querySelector("img") || element) : element;
+      const styles = {...(node.styles || {})};
+      sourceStyleKeys.forEach(key => {
+        const property = key.replace(/[A-Z]/g, ch => "-" + ch.toLowerCase());
+        const value = styleTarget.style?.getPropertyValue(property)?.trim();
+        if (value) styles[key] = value;
+      });
+      node.styles = styles;
+      updated++;
+    });
+    return updated;
   }
   function applySource() {
-    const html=$("studio-html-code").value, css=$("studio-css-code").value;
-    if (!/<html[\s>]/i.test(html) || !/<body[\s>]/i.test(html)) { note("The HTML source must contain a complete document with html and body elements.",true); return; }
-    const parsed=new DOMParser().parseFromString(html,"text/html");
-    parsed.querySelectorAll("script,iframe,object,embed,base").forEach(node=>node.remove());
-    parsed.querySelectorAll("*").forEach(node=>[...node.attributes].forEach(attr=>{if(/^on/i.test(attr.name)||/^(?:javascript|vbscript):/i.test(attr.value.trim()))node.removeAttribute(attr.name);}));
-    parsed.querySelectorAll("meta[http-equiv]").forEach(node=>{if((node.getAttribute("http-equiv")||"").toLowerCase()==="refresh")node.remove();});
-    const style=parsed.createElement("style");style.textContent=css;parsed.head.append(style);
-    $("studio-frame").srcdoc="<!doctype html>\\n"+parsed.documentElement.outerHTML;
-    sourceEdited=true; note("Edited source applied to the preview. Download the files to keep these source changes.");
+    try {
+      const html = $("studio-html-code").value;
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      if (!/<html[\s>]/i.test(html) || !parsed.body) throw new Error("The HTML source must contain a complete html and body document.");
+      const synced = syncSourceNodesToVisual(parsed);
+      renderSourcePreview();
+      renderProperties();
+      renderLayers();
+      renderCanvas();
+      note(synced ? "Source applied to the visual layer tree (" + synced + " supported elements synced). Custom markup remains in the code project." : "Source preview refreshed. Custom markup stays in the code project until you rebuild it from the visual layer tree.");
+    } catch (error) { note(error.message, true); }
   }
   function downloadSourceFile(name, content, type) {
     const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -300,7 +399,6 @@
     stage.dataset.scale = String(scale);
   }
   function renderCanvas() {
-    sourceEdited = false;
     recordDocumentChange();
     const frame = $("studio-frame");
     const markup = makeDocumentHTML(true);
@@ -672,7 +770,7 @@
   }
   async function openDocument(id) {
     if(!id)return;
-    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();note("Opened "+doc.title+"."); }
+    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();note("Opened "+doc.title+"."); }
     catch(error){note(error.message,true);}
   }
   async function exportReactZip() {
@@ -720,7 +818,7 @@
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
       const endpoint=sourceEdited?"/api/design/studio/export/source":"/api/design/studio/export";
-      const payload=sourceEdited?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value}:doc;
+      const payload=sourceEdited?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value,js:$("studio-js-code").value}:doc;
       const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       if(!response.ok){const body=await response.json();throw new Error(body.error||"Export failed.");}
       const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -773,7 +871,7 @@
     $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("studio-exit")?.addEventListener("click",switchStudio);
-    $("studio-new")?.addEventListener("click",()=>{doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();note("New blank design created.");});
+    $("studio-new")?.addEventListener("click",()=>{sourceEdited=false;$("studio-js-code").value="";doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();renderSourcePreview();note("New blank design created.");});
     $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
     $("studio-add-heading")?.addEventListener("click",()=>addNode("heading"));
     $("studio-add-copy")?.addEventListener("click",()=>addNode("paragraph"));
@@ -786,6 +884,7 @@
     $("studio-save")?.addEventListener("click",saveDoc);
     $("studio-export")?.addEventListener("click",exportZip);
     $("studio-export-react")?.addEventListener("click",exportReactZip);
+    $("studio-export-vue")?.addEventListener("click",exportVueZip);
     $("studio-save-component")?.addEventListener("click",saveSelectedComponent);
     $("studio-layer-up")?.addEventListener("click",()=>{if(selectedId)moveLayer(selectedId,-1);});
     $("studio-layer-down")?.addEventListener("click",()=>{if(selectedId)moveLayer(selectedId,1);});
@@ -829,10 +928,14 @@
     updateZoomUI();
     $("studio-copy-html")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-html-code").value);note(ok?"HTML copied.":"Clipboard copy failed. Select the HTML and press Ctrl+C.",!ok);});
     $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});
+    $("studio-copy-js")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-js-code").value);note(ok?"JavaScript copied.":"Clipboard copy failed. Select the JavaScript and press Ctrl+C.",!ok);});
     $("studio-apply-source")?.addEventListener("click",applySource);
     $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));
     $("studio-download-css")?.addEventListener("click",()=>downloadSourceFile("styles.css",$("studio-css-code").value,"text/css;charset=utf-8"));
-    $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;updateCode(true);renderCanvas();note("Generated source restored from the visual design.");});
-    ["studio-html-code","studio-css-code"].forEach(id=>$(id)?.addEventListener("input",()=>{sourceEdited=true;}));
+    $("studio-download-js")?.addEventListener("click",()=>downloadSourceFile("script.js",$("studio-js-code").value,"text/javascript;charset=utf-8"));
+    $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;updateCode(true);renderCanvas();renderSourcePreview();note("Source rebuilt from the current visual design. JavaScript is preserved separately.");});
+    ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>$(id)?.addEventListener("input",scheduleSourcePreview));
+    document.querySelectorAll("[data-source-preview-width]").forEach(button=>button.addEventListener("click",()=>setSourcePreviewWidth(button.dataset.sourcePreviewWidth)));
+    updateCode(true);renderSourcePreview();setSourcePreviewWidth(sourcePreviewWidth);
   });
 })();
