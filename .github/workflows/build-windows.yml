@@ -40,7 +40,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico
           --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge"
           --add-data "libraries;libraries" --add-data "governance;governance"
-          --add-data "GOVERNANCE.md;." --add-data "mcp.example.json;."
+          --add-data "GOVERNANCE.md;." --add-data "mcp.example.json;." --add-data "Dockerfile.academy-python;."
           --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio
           --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil --collect-all cryptography
           --add-data "PRODUCT-RIGHTS.md;." --version-file version_info.txt app.py
