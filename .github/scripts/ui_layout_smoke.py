@@ -293,7 +293,13 @@ def main():
             browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             page_errors = []
+            console_errors = []
+            request_failures = []
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
+            page.on("requestfailed", lambda request: request_failures.append({
+                "url": request.url, "failure": request.failure
+            }))
             saved_chat_id = "123e4567-e89b-12d3-a456-426614174000"
             second_chat_id = "123e4567-e89b-12d3-a456-426614174001"
             saved_messages = [
@@ -504,6 +510,10 @@ def main():
                     "selectedImageInCanvas": image_debug["selectedImageInCanvas"],
                     "codeLength": len(image_debug["generatedHtml"]),
                     "sourceStatus": image_debug["sourceStatus"],
+                    "pageErrors": page_errors,
+                    "consoleErrors": console_errors[-15:],
+                    "requestFailures": request_failures[-15:],
+                    "scriptSources": page.locator("script[src]").evaluate_all("(nodes) => nodes.map(node => node.src)"),
                 }))
             page.locator("#libBtn").click()
             page.locator("#lib-references").click()
