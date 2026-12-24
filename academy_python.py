@@ -27,7 +27,7 @@ sys.addaudithook(audit)
 source = sys.stdin.read(4001)
 if len(source) > 4000:
     raise ValueError("Code is too long (maximum 4,000 characters).")
-exec(compile(source, "<academy-exercise>", "exec"), {"__name__": "__main__"})
+exec(compile(source, "<academy-exercise>", "exec"), {"__name__": "__main__"})\nsys.__stdout__.write("".join(out.parts))\nsys.__stderr__.write("".join(err.parts))
 """
 
 def _docker_binary():
