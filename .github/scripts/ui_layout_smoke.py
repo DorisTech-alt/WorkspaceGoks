@@ -294,8 +294,76 @@ def main():
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             page_errors = []
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+            saved_chat_id = "123e4567-e89b-12d3-a456-426614174000"
+            second_chat_id = "123e4567-e89b-12d3-a456-426614174001"
+            saved_messages = [
+                {"role":"user","content":"Persisted user message"},
+                {"role":"assistant","content":"","tool_calls":[
+                    {"id":"call_seed_1","type":"function",
+                     "function":{"name":"read_file","arguments":{"path":"README.md"}}}
+                ]},
+                {"role":"tool","tool_name":"read_file","tool_call_id":"call_seed_1",
+                 "content":"Important tool output included in saved history"},
+                {"role":"assistant","content":"Persisted assistant answer"},
+            ]
+            page.add_init_script(
+                "localStorage.setItem('goks-current-chat', " + json.dumps(saved_chat_id) + ");"
+                "window.__goksClipboard='';"
+                "window.GoksNativeClipboard={"
+                "copyText:(value)=>{window.__goksClipboard=String(value);return true;},"
+                "readText:()=>window.__goksClipboard||''"
+                "};"
+            )
+            def mock_chat_history(route):
+                request = route.request
+                path = request.url.split("?",1)[0].rstrip("/")
+                query = request.url.split("?",1)[1] if "?" in request.url else ""
+                if request.method == "GET" and path.endswith("/api/chats"):
+                    offset = 40 if "offset=40" in query else 0
+                    rows = ([{"id":saved_chat_id,"title":"Saved history regression","updated":2}]
+                            if offset == 0 else
+                            [{"id":second_chat_id,"title":"Second history page","updated":1}])
+                    route.fulfill(status=200,content_type="application/json",
+                                  body=json.dumps({"items":rows,"has_more":offset==0,
+                                                   "limit":40,"offset":offset}))
+                elif request.method == "GET" and path.endswith("/api/chats/"+saved_chat_id):
+                    route.fulfill(status=200,content_type="application/json",body=json.dumps(saved_messages))
+                elif request.method == "GET" and path.endswith("/api/chats/"+second_chat_id):
+                    route.fulfill(status=200,content_type="application/json",body=json.dumps([
+                        {"role":"user","content":"Second saved conversation"}
+                    ]))
+                elif request.method == "DELETE":
+                    route.fulfill(status=200,content_type="application/json",body="{}")
+                else:
+                    route.fulfill(status=404,content_type="application/json",body=json.dumps({"error":"Mock chat not found"}))
+            page.route("**/api/chats**",mock_chat_history)
 
             page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
+            page.get_by_text("Persisted user message").wait_for(timeout=10000)
+            if not page.locator("#chats .chat-load-more").is_visible():
+                raise AssertionError("Saved conversation history did not expose its next page.")
+            page.locator("#chats .chat-load-more").click()
+            page.get_by_role("button",name="Second history page").wait_for(timeout=10000)
+            page.locator(".msg.user .msg-actions button").first.click()
+            if page.evaluate("window.__goksClipboard").find("Persisted user message") < 0:
+                raise AssertionError("Copy message did not use the clipboard bridge.")
+            page.locator("#copy-chat").click()
+            copied_chat = page.evaluate("window.__goksClipboard")
+            if not all(value in copied_chat for value in (
+                "Persisted user message","Persisted assistant answer","Important tool output included in saved history"
+            )):
+                raise AssertionError("Copy chat omitted messages or tool output.")
+            page.locator("#share-chat").click()
+            if page.evaluate("window.__goksClipboard").find("Important tool output included in saved history") < 0:
+                raise AssertionError("Share chat fallback did not copy the complete conversation.")
+            page.evaluate("window.__goksClipboard='Pasted clipboard regression text';")
+            page.locator("#paste").click()
+            if "Pasted clipboard regression text" not in page.locator("#input").input_value():
+                raise AssertionError("Paste did not read text through the clipboard bridge.")
+            page.reload(wait_until="domcontentloaded")
+            page.get_by_text("Persisted assistant answer").wait_for(timeout=10000)
+            if page.locator("#chats .chatrow.on").count() != 1:
+                raise AssertionError("The selected conversation did not survive a page reload.")
             page.screenshot(path=str(ARTIFACTS / "main-chat-desktop.png"), full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(260)
