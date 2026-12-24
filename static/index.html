@@ -339,6 +339,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   <link rel="stylesheet" href="/static/design-studio.css">
   <link rel="stylesheet" href="/static/subagents.css">
   <link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/learning-academy.css">
 </head>
 <body>
 <a class="skip" href="#input">Skip to the message box</a>
@@ -351,6 +352,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
   </header>
   <nav class="rail-primary" aria-label="Main navigation">
     <button class="new primary" id="new" type="button">＋ New chat</button>
+    <button class="new" id="learningBtn" type="button" aria-pressed="false">Learn a Language</button>
     <button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button>
     <button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button>
     <button class="new" id="govBtn" type="button" aria-pressed="false">Project safety</button>
@@ -424,6 +426,35 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
     <input type="file" id="file" aria-label="Files to attach" multiple hidden>
   </div></div>
 </main>
+
+
+<section id="academy" hidden aria-label="Learning Academy">
+  <aside class="academy-sidebar">
+    <div class="academy-brand"><h2>Learn a Language</h2><p>Structured lessons for real-world skills.</p></div>
+    <div class="academy-total"><strong>Your learning progress</strong><span id="academy-overall-progress">0 lessons completed</span><div class="academy-progress"><i id="academy-overall-bar" style="width:0%"></i></div></div>
+    <label class="sr-only" for="academy-search">Search courses</label>
+    <input class="academy-search" id="academy-search" type="search" placeholder="Search courses…" autocomplete="off">
+    <nav class="academy-course-list" id="academy-course-list" aria-label="Courses"></nav>
+  </aside>
+  <div class="academy-main">
+    <div class="academy-heading">
+      <div><h1 id="academy-course-title">Python programming</h1><p id="academy-course-summary"></p><p class="academy-muted" id="academy-course-count"></p></div>
+      <button class="mini" id="academy-back" type="button">Back to chat</button>
+    </div>
+    <div class="academy-skills" id="academy-skills"></div>
+    <div class="academy-layout">
+      <div class="academy-modules" id="academy-modules" aria-label="Course modules"></div>
+      <article class="academy-lesson-panel" id="academy-lesson">
+        <header><div><p class="academy-module-label" id="academy-lesson-module"></p><h2 id="academy-lesson-title"></h2></div><div class="academy-actions"><button id="academy-download-notes" type="button">Download lesson notes</button><button id="academy-download-pack" type="button">Download course pack</button><button id="academy-download-formulas" type="button" hidden>Formula sheet</button><button class="primary" id="academy-mark-done" type="button">Mark lesson complete</button></div></header>
+        <section class="academy-block"><h3>In simple English</h3><p id="academy-lesson-simple"></p></section>
+        <section class="academy-block"><h3>Industry words you should know</h3><div class="academy-terms" id="academy-lesson-terms"></div></section>
+        <section class="academy-block"><h3>Code or worked example</h3><pre class="academy-code"><code id="academy-lesson-code"></code></pre></section>
+        <section class="academy-block"><h3>Practice this</h3><p id="academy-lesson-practice"></p></section>
+        <section class="academy-block"><h3>Questions people may ask you</h3><ul class="academy-question-list" id="academy-lesson-questions"></ul></section>
+      </article>
+    </div>
+  </div>
+</section>
 
 <section id="lib" hidden aria-label="Design library">
   <header class="lib-head">
@@ -1812,7 +1843,7 @@ async function loadTools(){
 // ----- design library -----
 const lib = $('#lib'), chatMain = document.querySelector('main');
 let libReady = false, libItems = [], libCur = 'tokens', pvTheme = 'light', pvSize = null;
-function openLib(){ chatMain.hidden = true; gov.hidden = true; $('#govBtn').setAttribute('aria-pressed','false'); lib.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'true'); if (!libReady) loadLib(); }
+function openLib(){ chatMain.hidden = true; $('#academy').hidden=true; $('#learningBtn').setAttribute('aria-pressed','false'); gov.hidden = true; $('#govBtn').setAttribute('aria-pressed','false'); lib.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'true'); if (!libReady) loadLib(); }
 function closeLib(){ lib.hidden = true; chatMain.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'false'); input.focus(); }
 $('#libBtn').onclick = () => lib.hidden ? openLib() : closeLib();
 $('#lib-back').onclick = closeLib;
@@ -2147,7 +2178,7 @@ $('#lib-export').onclick = async () => {
 };
 // ----- Goks rules, research and project safety centre -----
 const gov = $('#gov');
-function openGov(){ chatMain.hidden=true; lib.hidden=true; $('#libBtn').setAttribute('aria-pressed','false'); gov.hidden=false; $('#govBtn').setAttribute('aria-pressed','true'); refreshGovernance(); }
+function openGov(){ chatMain.hidden=true; $('#academy').hidden=true; $('#learningBtn').setAttribute('aria-pressed','false'); lib.hidden=true; $('#libBtn').setAttribute('aria-pressed','false'); gov.hidden=false; $('#govBtn').setAttribute('aria-pressed','true'); refreshGovernance(); }
 function closeGov(){ gov.hidden=true; chatMain.hidden=false; $('#govBtn').setAttribute('aria-pressed','false'); input.focus(); }
 $('#govBtn').onclick=openGov; $('#gov-back').onclick=closeGov; $('#gov-refresh').onclick=refreshGovernance;
 function govItem(parent,title,meta,body){const w=el('div','gov-item');w.append(el('strong','',title));if(meta)w.append(el('div','gov-meta',meta));if(body)w.append(el('div','gov-output',body));parent.append(w);return w;}
@@ -2191,7 +2222,7 @@ async function loadReleaseInfo(){
 }
 function openInfoPage(id){
   const pages=['guide','updates','about'];
-  document.querySelector('main').hidden=true;$('#lib').hidden=true;$('#studio').hidden=true;$('#gov').hidden=true;
+  document.querySelector('main').hidden=true;$('#lib').hidden=true;$('#studio').hidden=true;$('#gov').hidden=true;$('#academy').hidden=true;$('#learningBtn').setAttribute('aria-pressed','false');
   pages.forEach(name=>{const node=$('#'+name);if(node)node.hidden=name!==id;});
   ['guideBtn','updatesBtn','aboutBtn'].forEach(name=>$('#'+name).setAttribute('aria-pressed',name.toLowerCase().startsWith(id)?'true':'false'));
   $('#libBtn').setAttribute('aria-pressed','false');$('#govBtn').setAttribute('aria-pressed','false');
@@ -2204,6 +2235,10 @@ function hideInfoPanels(){
 function closeInfoPage(){
   hideInfoPanels();document.querySelector('main').hidden=false;input.focus();
 }
+function openAcademy(){document.querySelector('main').hidden=true;$('#lib').hidden=true;$('#studio').hidden=true;$('#gov').hidden=true;['guide','updates','about'].forEach(id=>$('#'+id).hidden=true);$('#academy').hidden=false;$('#learningBtn').setAttribute('aria-pressed','true');['libBtn','studioBtn','govBtn','guideBtn','updatesBtn','aboutBtn'].forEach(id=>$('#'+id).setAttribute('aria-pressed','false'));}
+function closeAcademy(){ $('#academy').hidden=true;$('#learningBtn').setAttribute('aria-pressed','false');document.querySelector('main').hidden=false;input.focus(); }
+$('#learningBtn').onclick=()=>$('#academy').hidden?openAcademy():closeAcademy();
+$('#academy-back').onclick=closeAcademy;
 $('#guideBtn').onclick=()=>openInfoPage('guide');
 $('#updatesBtn').onclick=()=>openInfoPage('updates');
 $('#aboutBtn').onclick=()=>openInfoPage('about');
@@ -2244,7 +2279,8 @@ $('#update-check').onclick=async()=>{
 $('#app-rail').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||['guideBtn','updatesBtn','aboutBtn'].includes(b.id))return;
   hideInfoPanels();
-  if(b.id==='brainBtn')document.querySelector('main').hidden=false;
+  if(b.id==='new'||b.id==='brainBtn'){ $('#academy').hidden=true;$('#learningBtn').setAttribute('aria-pressed','false');document.querySelector('main').hidden=false; }
+
 });
 async function restoreCurrentChat(){
   const savedId=sid;
@@ -2266,6 +2302,7 @@ setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 (()=>{const b=document.getElementById("mobile-menu-toggle"),r=document.getElementById("app-rail");if(!b||!r)return;const close=()=>{r.classList.remove("mobile-open");b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Open navigation");};b.addEventListener("click",()=>{const open=r.classList.toggle("mobile-open");b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",open?"Close navigation":"Open navigation");});r.addEventListener("click",e=>{if(e.target.closest("button")&&e.target.id!=="mobile-menu-toggle")close();});document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();
 </script>
 <script src="/static/subagents.js"></script>
+<script src="/static/learning-academy.js"></script>
 <script src="/static/design-studio.js"></script>
 <script>
 (()=>{
