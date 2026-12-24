@@ -256,6 +256,110 @@
   let sourcePreviewTimer = null;
   let sourcePreviewWidth = 1280;
   const sourceStyleKeys = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","maxWidth","objectFit","display","gap","gridTemplateColumns","minHeight","letterSpacing","lineHeight"];
+  function syntaxTokenClass(token, language) {
+    if (language === "html") {
+      if (/^<!--/.test(token)) return "goks-syntax-comment";
+      if (/^<!doctype/i.test(token)) return "goks-syntax-keyword";
+      if (/^</.test(token) || /^\/?>$/.test(token)) return "goks-syntax-tag";
+      if (/^(["']).*\1$/s.test(token)) return "goks-syntax-string";
+      if (/^&/.test(token)) return "goks-syntax-number";
+      return "goks-syntax-attribute";
+    }
+    if (/^(?:\/\*|\/\/)/.test(token)) return "goks-syntax-comment";
+    if (/^["']/.test(token)) return "goks-syntax-string";
+    if (language === "css" && /^(?:--)?[A-Za-z_-][\w-]*$/.test(token)) return "goks-syntax-property";
+    if (/^#/.test(token)) return "goks-syntax-number";
+    if (/^\d/.test(token)) return "goks-syntax-number";
+    if (/^(?:const|let|var|function|return|if|else|for|while|async|await|new|class|extends|import|from|export|default|true|false|null|undefined|this|try|catch|throw|switch|case|break|continue|typeof|instanceof|of|in|void|delete|yield|static)$/i.test(token)) return "goks-syntax-keyword";
+    if (/^[A-Za-z_$][\w$]*$/.test(token)) return "goks-syntax-function";
+    return "goks-syntax-punctuation";
+  }
+  function highlightSource(source, language) {
+    const patterns = {
+      html: /(<!--[\s\S]*?-->|<!doctype\b[^>]*>|<\/?[A-Za-z][\w:-]*|\/?>|[A-Za-z_:][\w:.-]*(?=\s*=)|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|&(?:#\d+|#x[\da-f]+|\w+);)/gi,
+      css: /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|#[0-9a-f]{3,8}\b|--[\w-]+|[A-Za-z_-][\w-]*(?=\s*:)|\b\d+(?:\.\d+)?(?:px|rem|em|vh|vw|vmin|vmax|%)?\b|[{};:(),])/gi,
+      javascript: /(\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"])*"|'(?:\\.|[^'])*'|\b(?:const|let|var|function|return|if|else|for|while|async|await|new|class|extends|import|from|export|default|true|false|null|undefined|this|try|catch|throw|switch|case|break|continue|typeof|instanceof|of|in|void|delete|yield|static)\b|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*(?=\s*\()/g
+    };
+    const pattern = patterns[language] || patterns.javascript;
+    let result = "", offset = 0, match;
+    while ((match = pattern.exec(source)) !== null) {
+      result += esc(source.slice(offset, match.index));
+      const token = match[0];
+      result += '<span class="' + syntaxTokenClass(token, language) + '">' + esc(token) + '</span>';
+      offset = match.index + token.length;
+      if (!token.length) pattern.lastIndex++;
+    }
+    result += esc(source.slice(offset));
+    return result || " ";
+  }
+  function refreshCodeEditor(textarea) {
+    const shell = textarea.closest(".studio-editor-shell");
+    if (!shell) return;
+    const highlight = shell.querySelector(".studio-code-highlight");
+    const gutter = shell.querySelector(".studio-line-numbers");
+    const source = textarea.value || "";
+    highlight.innerHTML = highlightSource(source, textarea.dataset.language || "javascript") + (source.endsWith("\n") ? " " : "\n");
+    const count = Math.max(1, source.split("\n").length);
+    gutter.textContent = Array.from({length:count}, (_,index) => String(index + 1)).join("\n");
+    highlight.scrollTop = textarea.scrollTop;
+    highlight.scrollLeft = textarea.scrollLeft;
+    gutter.scrollTop = textarea.scrollTop;
+  }
+  function enhanceSourceEditors() {
+    [["studio-html-code","html"],["studio-css-code","css"],["studio-js-code","javascript"]].forEach(([id,language]) => {
+      const textarea = $(id);
+      if (!textarea || textarea.closest(".studio-editor-shell")) return;
+      textarea.dataset.language = language;
+      textarea.setAttribute("wrap","off");
+      textarea.setAttribute("autocomplete","off");
+      textarea.setAttribute("autocapitalize","off");
+      textarea.setAttribute("autocorrect","off");
+      textarea.spellcheck = false;
+      const shell = document.createElement("div");
+      shell.className = "studio-editor-shell";
+      const highlight = document.createElement("pre");
+      highlight.className = "studio-code-highlight";
+      highlight.setAttribute("aria-hidden","true");
+      const gutter = document.createElement("pre");
+      gutter.className = "studio-line-numbers";
+      gutter.setAttribute("aria-hidden","true");
+      textarea.parentNode.insertBefore(shell,textarea);
+      shell.append(highlight,gutter,textarea);
+      textarea.classList.add("studio-code-input");
+      textarea.addEventListener("input",()=>refreshCodeEditor(textarea));
+      textarea.addEventListener("scroll",()=>refreshCodeEditor(textarea),{passive:true});
+      textarea.addEventListener("keydown",event=>{
+        if(event.key==="Tab"){
+          event.preventDefault();
+          const start=textarea.selectionStart,end=textarea.selectionEnd;
+          const value=textarea.value;
+          if(event.shiftKey){
+            const lineStart=value.lastIndexOf("\n",Math.max(0,start-1))+1;
+            const selected=value.slice(lineStart,end);
+            const adjusted=selected.replace(/^ {1,2}/gm,"");
+            textarea.setRangeText(adjusted,lineStart,end,"select");
+          }else if(start!==end&&value.slice(start,end).includes("\n")){
+            const lineStart=value.lastIndexOf("\n",Math.max(0,start-1))+1;
+            const selection=value.slice(lineStart,end);
+            const indented=selection.split("\n").map(line=>"  "+line).join("\n");
+            textarea.setRangeText(indented,lineStart,end,"select");
+          }else textarea.setRangeText("  ",start,end,"end");
+          textarea.dispatchEvent(new Event("input",{bubbles:true}));
+        }else if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey){
+          const before=textarea.value.slice(0,textarea.selectionStart);
+          const line=before.split("\n").pop()||"";
+          const indent=(line.match(/^\s*/)||[""])[0]+(/[{\[(]\s*$/.test(line)?"  ":"");
+          if(indent){
+            event.preventDefault();
+            textarea.setRangeText("\n"+indent,textarea.selectionStart,textarea.selectionEnd,"end");
+            textarea.dispatchEvent(new Event("input",{bubbles:true}));
+          }
+        }
+      });
+      refreshCodeEditor(textarea);
+    });
+  }
+
   function sourceDraftKey() { return "workspacegoks:studio-source:" + String(doc.id || "draft"); }
   function persistSourceDraft() {
     try {
@@ -1055,6 +1159,7 @@
     $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();updateCode(true);renderCanvas();renderSourcePreview();note("Source rebuilt from the current visual design. JavaScript is preserved separately.");});
     ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>$(id)?.addEventListener("input",scheduleSourcePreview));
     document.querySelectorAll("[data-source-preview-width]").forEach(button=>button.addEventListener("click",()=>setSourcePreviewWidth(button.dataset.sourcePreviewWidth)));
+    enhanceSourceEditors();
     if(!restoreSourceDraft())updateCode(true);
     renderSourcePreview();setSourcePreviewWidth(sourcePreviewWidth);
   });
