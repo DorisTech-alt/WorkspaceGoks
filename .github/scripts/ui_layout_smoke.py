@@ -308,10 +308,11 @@ def main():
             ]
             page.add_init_script(
                 "localStorage.setItem('goks-current-chat', " + json.dumps(saved_chat_id) + ");"
-                "window.__goksClipboard='';"
+                "window.__goksClipboard='';window.__goksShared='';"
                 "window.GoksNativeClipboard={"
                 "copyText:(value)=>{window.__goksClipboard=String(value);return true;},"
-                "readText:()=>window.__goksClipboard||''"
+                "readText:()=>window.__goksClipboard||'',"
+                "shareText:(value)=>{window.__goksShared=String(value);return true;}"
                 "};"
             )
             def mock_chat_history(route):
@@ -357,9 +358,15 @@ def main():
                 "Persisted user message","Persisted assistant answer","Important tool output included in saved history"
             )):
                 raise AssertionError("Copy chat omitted messages or tool output.")
+            page.locator(".msg.user .msg-actions .share-message").first.click()
+            if page.evaluate("window.__goksShared").find("Persisted user message") < 0:
+                raise AssertionError("Share message did not use the native sharing bridge.")
             page.locator("#share-chat").click()
-            if page.evaluate("window.__goksClipboard").find("Important tool output included in saved history") < 0:
-                raise AssertionError("Share chat fallback did not copy the complete conversation.")
+            shared_chat = page.evaluate("window.__goksShared")
+            if not all(value in shared_chat for value in (
+                "Persisted user message","Persisted assistant answer","Important tool output included in saved history"
+            )):
+                raise AssertionError("Share chat omitted messages or tool output.")
             page.evaluate("window.__goksClipboard='Pasted clipboard regression text';")
             page.locator("#paste").click()
             if "Pasted clipboard regression text" not in page.locator("#input").input_value():
