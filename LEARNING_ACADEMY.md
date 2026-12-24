@@ -81,3 +81,14 @@ Quizzes now explain why an answer is correct and keep the learner's latest and b
 The Academy includes a SQL course with a small fixed teaching dataset and a read-only query runner. Each request creates a fresh in-memory SQLite database; student SQL cannot access application files, workspace data, model credentials or user conversations. Only SELECT and read-only WITH queries are accepted. A SQLite authorizer blocks writes, schema changes, attachment, pragmas and unapproved functions. Queries are bounded by input size, execution time, column count and returned rows. This is a teaching console, not a general database console.
 
 Python execution remains disabled until a separate operating-system/container sandbox with CPU, memory, time, filesystem and network limits can be shipped and tested on each supported platform. The main application process will not execute submitted Python code.
+
+
+## Isolated Python practice (first implementation)
+
+The Academy now includes a Python editor and a backend runner that refuses to execute code unless Docker is available and the approved lesson image is already installed. It never falls back to running learner code in the Workbench process.
+
+The container is disposable and runs without network access, host-directory mounts or write access to its root filesystem. It drops Linux capabilities, enables no-new-privileges, runs as an unprivileged user and has process, memory, CPU, file-size, output and time limits. The Python wrapper also blocks network, subprocess and operating-system process audit events.
+
+For local testing, an administrator must install and start Docker, then install the approved Python lesson image before the runner becomes available. The image can be selected with `ACADEMY_PYTHON_IMAGE`; production deployments should set this to a reviewed immutable image digest and manage image updates deliberately. If Docker or the image is unavailable, the UI reports that execution is unavailable. It does not execute code unsafely as a fallback.
+
+This is an initial isolated runner, not a claim that every Docker host configuration is safe. Production rollout still requires review of Docker daemon access, image provenance and digest pinning, Windows and Linux behaviour, container cleanup after timeouts, rate limits, and security testing with hostile code.
