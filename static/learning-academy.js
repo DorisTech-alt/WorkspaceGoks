@@ -180,8 +180,11 @@ function renderActivities(entry){
  const webPractice=document.querySelector(".academy-practice"), sqlPractice=document.querySelector(".academy-sql-practice"), pythonPractice=document.querySelector(".academy-python-practice");
  if(webPractice)webPractice.hidden=!["html","css","javascript"].includes(c.id);
  if(sqlPractice)sqlPractice.hidden=c.id!=="sql";
- if(pythonPractice)pythonPractice.hidden=c.id!=="python";
+ if(pythonPractice)pythonPractice.hidden=!["python","data-science","machine-learning"].includes(c.id);
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
+ const pythonStarters={python:"name = \\"Ada\\"\\nfor number in range(1, 4):\\n    print(f\\\"Hello, {name}! Number {number}\\\")", "data-science":"import pandas as pd\\nsales = pd.DataFrame({\\\"region\\\": [\\\"North\\\", \\\"South\\\", \\\"North\\\"], \\\"revenue\\\": [120, 90, 80]})\\nprint(sales.groupby(\\\"region\\\")[\\\"revenue\\\"].sum())", "machine-learning":"from sklearn.model_selection import train_test_split\\nfrom sklearn.tree import DecisionTreeClassifier\\nX = [[20], [25], [40], [45], [60], [65]]\\ny = [0, 0, 0, 1, 1, 1]\\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.33, random_state=42)\\nmodel = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)\\nprint(\\\"Accuracy:\\\", model.score(X_test, y_test))"};
+ const pythonEditor=$("academy-python-editor");
+ if(pythonEditor)pythonEditor.value=saved["python:"+c.id]||pythonStarters[c.id]||pythonStarters.python;
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
  $("academy-editor-html").value=draft.html; $("academy-editor-css").value=draft.css; $("academy-editor-js").value=draft.js;
@@ -194,6 +197,7 @@ function renderActivities(entry){
 async function runPythonPractice(){
  const button=$("academy-run-python"), output=$("academy-python-output"), status=$("academy-python-status");
  button.disabled=true; status.textContent="Starting the isolated Python runner…"; output.textContent="";
+ const saved=JSON.parse(localStorage.getItem(draftKey)||"{}"); saved["python:"+activeCourse]=$("academy-python-editor").value; localStorage.setItem(draftKey,JSON.stringify(saved));
  try{
   const response=await fetch("/api/academy/python/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("academy-python-editor").value})});
   const data=await response.json();
