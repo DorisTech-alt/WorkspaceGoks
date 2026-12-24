@@ -7,7 +7,7 @@ import time
 
 MAX_SOURCE = 4000
 MAX_OUTPUT = 12000
-MAX_SECONDS = 8
+MAX_SECONDS = 20
 DEFAULT_IMAGE = "workspacegoks-academy-python:3.12"
 
 _WRAPPER = r"""
@@ -32,14 +32,14 @@ out = LimitedWriter()
 err = LimitedWriter()
 sys.stdout = out
 sys.stderr = err
-resource.setrlimit(resource.RLIMIT_CPU, (4, 4))
+resource.setrlimit(resource.RLIMIT_CPU, (12, 12))
 resource.setrlimit(resource.RLIMIT_FSIZE, (1048576, 1048576))
 resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))
-resource.setrlimit(resource.RLIMIT_AS, (100663296, 100663296))
+resource.setrlimit(resource.RLIMIT_AS, (805306368, 805306368))
 def stop(*args):
     raise TimeoutError("Your code ran for too long.")
 signal.signal(signal.SIGALRM, stop)
-signal.alarm(5)
+signal.alarm(15)
 def audit(event, args):
     if event.startswith(("socket.", "subprocess.", "os.system", "os.spawn", "ctypes.")):
         raise PermissionError("Network and operating-system access are disabled in this exercise.")
@@ -87,8 +87,8 @@ def run_student_code(source):
     command = [
         binary, "run", "--rm", "-i", "--network", "none", "--read-only",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-        "--pids-limit", "32", "--memory", "128m", "--memory-swap", "128m",
-        "--cpus", "0.5", "--user", "65534:65534",
+        "--pids-limit", "32", "--memory", "768m", "--memory-swap", "768m",
+        "--cpus", "1", "--user", "65534:65534",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
         "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1", "--env", "MPLBACKEND=Agg", image,
         "python", "-I", "-S", "-c", _WRAPPER
