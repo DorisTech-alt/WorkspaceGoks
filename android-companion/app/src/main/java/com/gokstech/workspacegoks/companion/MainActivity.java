@@ -207,7 +207,7 @@ public final class MainActivity extends Activity {
         laptopLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         card.addView(laptopLabel);
 
-        ipInput = input("Example: 192.168.1.20:8765", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        ipInput = input("https://192.168.1.20:8766", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         String savedIp = preferences.getString(IP_KEY, "");
         if (!savedIp.isEmpty()) ipInput.setText(savedIp);
         LinearLayout.LayoutParams fieldParams = params(-1, -2);
@@ -281,11 +281,27 @@ public final class MainActivity extends Activity {
         String rawAddress = ipInput.getText().toString().trim();
         String ip = rawAddress;
         int port = DEFAULT_PORT;
-        int separator = rawAddress.lastIndexOf(':');
-        if (separator > 0) {
-            ip = rawAddress.substring(0, separator).trim();
-            try { port = Integer.parseInt(rawAddress.substring(separator + 1).trim()); }
-            catch (NumberFormatException ignored) { port = -1; }
+        try {
+            if (rawAddress.contains("://")) {
+                Uri parsed = Uri.parse(rawAddress);
+                if (!"https".equalsIgnoreCase(parsed.getScheme())
+                    || parsed.getUserInfo() != null
+                    || (parsed.getPath() != null && !parsed.getPath().isEmpty() && !"/".equals(parsed.getPath()))
+                    || parsed.getQuery() != null || parsed.getFragment() != null) {
+                    throw new IllegalArgumentException("Enter the HTTPS address shown by Workbench, without a path or query.");
+                }
+                ip = parsed.getHost();
+                port = parsed.getPort() > 0 ? parsed.getPort() : DEFAULT_PORT;
+            } else {
+                int separator = rawAddress.lastIndexOf(':');
+                if (separator > 0) {
+                    ip = rawAddress.substring(0, separator).trim();
+                    port = Integer.parseInt(rawAddress.substring(separator + 1).trim());
+                }
+            }
+        } catch (Exception ignored) {
+            ip = "";
+            port = -1;
         }
         String code = pinInput.getText().toString().trim();
         if (!isPrivateIpv4(ip) || port < 1 || port > 65535) {
