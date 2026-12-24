@@ -22,6 +22,7 @@ class AcademyPythonRunnerTests(unittest.TestCase):
         self.assertIn("subprocess.", command)
         self.assertIn("os.fork", command)
         self.assertIn("os.posix_spawn", command)
+        self.assertNotIn("ctypes.", command)
         self.assertIn("class LimitedWriter:", command)
         self.assertIn("out = LimitedWriter()", command)
         self.assertIn("err = LimitedWriter()", command)
