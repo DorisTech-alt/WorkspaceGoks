@@ -179,7 +179,8 @@ function renderActivities(entry){
  const c=entry.course, quiz=quizBank[c.id]||[], projects=projectBank[c.id]||[];
  const webPractice=document.querySelector(".academy-practice"), sqlPractice=document.querySelector(".academy-sql-practice"), pythonPractice=document.querySelector(".academy-python-practice");
  if(webPractice)webPractice.hidden=!["html","css","javascript"].includes(c.id);
- if(sqlPractice)sqlPractice.hidden=c.id!=="sql";\n if(pythonPractice)pythonPractice.hidden=c.id!=="python";
+ if(sqlPractice)sqlPractice.hidden=c.id!=="sql";
+ if(pythonPractice)pythonPractice.hidden=c.id!=="python";
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
