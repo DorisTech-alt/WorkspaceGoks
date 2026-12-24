@@ -256,6 +256,32 @@
   let sourcePreviewTimer = null;
   let sourcePreviewWidth = 1280;
   const sourceStyleKeys = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","maxWidth","objectFit","display","gap","gridTemplateColumns","minHeight","letterSpacing","lineHeight"];
+  function sourceDraftKey() { return "workspacegoks:studio-source:" + String(doc.id || "draft"); }
+  function persistSourceDraft() {
+    try {
+      localStorage.setItem(sourceDraftKey(), JSON.stringify({
+        html:$("studio-html-code").value, css:$("studio-css-code").value, js:$("studio-js-code").value
+      }));
+    } catch (_) {}
+  }
+  function restoreSourceDraft() {
+    try {
+      const saved=localStorage.getItem(sourceDraftKey());
+      if(!saved)return false;
+      const draft=JSON.parse(saved);
+      if(!draft||typeof draft.html!=="string"||typeof draft.css!=="string"||typeof draft.js!=="string")return false;
+      if(draft.html.length>2000000||draft.css.length>2000000||draft.js.length>2000000)return false;
+      $("studio-html-code").value=draft.html;
+      $("studio-css-code").value=draft.css;
+      $("studio-js-code").value=draft.js;
+      sourceEdited=true;
+      renderSourcePreview();
+      return true;
+    } catch (_) { return false; }
+  }
+  function clearSourceDraft() {
+    try { localStorage.removeItem(sourceDraftKey()); } catch (_) {}
+  }
   function updateCode(force = false) {
     if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
@@ -321,6 +347,7 @@
   }
   function scheduleSourcePreview() {
     sourceEdited = true;
+    persistSourceDraft();
     const status = $("studio-source-preview-status");
     if (status) status.textContent = "Updating preview…";
     clearTimeout(sourcePreviewTimer);
@@ -366,6 +393,7 @@
       renderProperties();
       renderLayers();
       renderCanvas();
+      persistSourceDraft();
       note(synced ? "Source applied to the visual layer tree (" + synced + " supported elements synced). Custom markup remains in the code project." : "Source preview refreshed. Custom markup stays in the code project until you rebuild it from the visual layer tree.");
     } catch (error) { note(error.message, true); }
   }
@@ -789,7 +817,7 @@
   }
   async function openDocument(id) {
     if(!id)return;
-    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();note("Opened "+doc.title+"."); }
+    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();restoreSourceDraft();note("Opened "+doc.title+"."); }
     catch(error){note(error.message,true);}
   }
   async function exportReactZip() {
@@ -972,9 +1000,10 @@
     $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));
     $("studio-download-css")?.addEventListener("click",()=>downloadSourceFile("styles.css",$("studio-css-code").value,"text/css;charset=utf-8"));
     $("studio-download-js")?.addEventListener("click",()=>downloadSourceFile("script.js",$("studio-js-code").value,"text/javascript;charset=utf-8"));
-    $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;updateCode(true);renderCanvas();renderSourcePreview();note("Source rebuilt from the current visual design. JavaScript is preserved separately.");});
+    $("studio-reset-source")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();updateCode(true);renderCanvas();renderSourcePreview();note("Source rebuilt from the current visual design. JavaScript is preserved separately.");});
     ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>$(id)?.addEventListener("input",scheduleSourcePreview));
     document.querySelectorAll("[data-source-preview-width]").forEach(button=>button.addEventListener("click",()=>setSourcePreviewWidth(button.dataset.sourcePreviewWidth)));
-    updateCode(true);renderSourcePreview();setSourcePreviewWidth(sourcePreviewWidth);
+    if(!restoreSourceDraft())updateCode(true);
+    renderSourcePreview();setSourcePreviewWidth(sourcePreviewWidth);
   });
 })();
