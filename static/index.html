@@ -451,6 +451,18 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <section class="academy-block"><h3>Code or worked example</h3><pre class="academy-code"><code id="academy-lesson-code"></code></pre></section>
         <section class="academy-block"><h3>Practice this</h3><p id="academy-lesson-practice"></p></section>
         <section class="academy-block"><h3>Questions people may ask you</h3><ul class="academy-question-list" id="academy-lesson-questions"></ul></section>
+
+        <section class="academy-block academy-practice"><h3>Try it yourself</h3><p class="academy-muted">Edit the HTML, CSS or JavaScript. Run it in an isolated preview. The preview cannot access the app's files or login data.</p>
+          <div class="academy-editor-grid">
+            <label>HTML<textarea id="academy-editor-html" spellcheck="false" rows="7"></textarea></label>
+            <label>CSS<textarea id="academy-editor-css" spellcheck="false" rows="7"></textarea></label>
+            <label>JavaScript<textarea id="academy-editor-js" spellcheck="false" rows="7"></textarea></label>
+          </div>
+          <div class="academy-actions"><button class="primary" id="academy-run-code" type="button">Run preview</button><button id="academy-reset-code" type="button">Reset example</button><span id="academy-run-status" class="academy-muted" role="status">Preview is paused.</span></div>
+          <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+        </section>
+        <section class="academy-block"><h3>Quick knowledge check</h3><div id="academy-quiz" class="academy-quiz"></div><p id="academy-quiz-result" class="academy-muted" role="status"></p></section>
+        <section class="academy-block"><h3>Practical projects</h3><p class="academy-muted">Build something real, then use the checklist to track your work.</p><div id="academy-projects" class="academy-projects"></div></section>
       </article>
     </div>
   </div>
