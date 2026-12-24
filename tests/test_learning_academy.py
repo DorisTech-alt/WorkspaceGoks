@@ -80,5 +80,14 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn('id="academy-code-preview"', html)
         self.assertIn("Content-Security-Policy", script)
 
+    def test_sql_course_and_read_only_practice_are_available(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id:"sql",title:"SQL and databases"', script)
+        self.assertIn('id="academy-sql-editor"', html)
+        self.assertIn('id="academy-run-sql"', html)
+        self.assertIn('fetch("/api/academy/sql"', script)
+        self.assertIn("Only SELECT queries", (ROOT / "academy_sql.py").read_text(encoding="utf-8"))
+
 if __name__ == "__main__":
     unittest.main()
