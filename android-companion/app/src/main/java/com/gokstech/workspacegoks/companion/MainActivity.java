@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.graphics.Typeface;
 import android.graphics.Insets;
 import android.net.Uri;
@@ -21,6 +23,7 @@ import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.JavascriptInterface;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -584,6 +587,10 @@ public final class MainActivity extends Activity {
             webSettings.setSafeBrowsingEnabled(true);
         }
         webView.setWebChromeClient(new WebChromeClient());
+        // The WebView only keeps the pinned, paired laptop origin in-app.
+        // Expose the phone clipboard there so its Paste/Copy controls work
+        // even when Android WebView denies the browser clipboard API.
+        webView.addJavascriptInterface(new CompanionClipboardBridge(), "GoksNativeClipboard");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -619,6 +626,41 @@ public final class MainActivity extends Activity {
         applySafeAreaInsets(root);
         disconnect.setOnClickListener(v -> disconnectFromLaptop(ip, port, readToken(), fingerprint));
         webView.loadUrl(baseUrl + "/");
+    }
+
+    private final class CompanionClipboardBridge {
+        private static final int MAX_CLIPBOARD_CHARS = 2 * 1024 * 1024;
+
+        @JavascriptInterface
+        public boolean copyText(String value) {
+            if (value == null || value.length() > MAX_CLIPBOARD_CHARS) return false;
+            try {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard == null) return false;
+                clipboard.setPrimaryClip(ClipData.newPlainText("WorkspaceGoks", value));
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Copied to clipboard", Toast.LENGTH_SHORT).show());
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String readText() {
+            try {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard == null || !clipboard.hasPrimaryClip()) return "";
+                ClipData clip = clipboard.getPrimaryClip();
+                if (clip == null || clip.getItemCount() == 0) return "";
+                CharSequence value = clip.getItemAt(0).coerceToText(MainActivity.this);
+                if (value == null) return "";
+                return value.length() > MAX_CLIPBOARD_CHARS
+                    ? value.subSequence(0, MAX_CLIPBOARD_CHARS).toString()
+                    : value.toString();
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
     }
 
     private void disconnectFromLaptop(String ip, int port, String token, String fingerprint) {
