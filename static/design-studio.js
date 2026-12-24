@@ -383,6 +383,57 @@
     });
     return updated;
   }
+  function syncVisualNodesToSource() {
+    try {
+      const parsed = new DOMParser().parseFromString($("studio-html-code").value, "text/html");
+      if (!/<html[\s>]/i.test($("studio-html-code").value) || !parsed.body) {
+        throw new Error("The HTML source must contain a complete html and body document.");
+      }
+      let synced = 0;
+      doc.nodes.forEach(node => {
+        const element = [...parsed.querySelectorAll("[data-goks-node-id]")]
+          .find(item => item.getAttribute("data-goks-node-id") === node.id &&
+                        item.getAttribute("data-goks-node-type") === node.type);
+        if (!element || !["heading","paragraph","button","section","image","product"].includes(node.type)) return;
+        if (["heading","paragraph","button"].includes(node.type)) element.textContent = node.text || "";
+        if (node.type === "section") {
+          let label = element.querySelector(":scope > .studio-section-label");
+          if (node.text) {
+            if (!label) {
+              label = parsed.createElement("h2");
+              label.className = "studio-section-label";
+              element.prepend(label);
+            }
+            label.textContent = node.text;
+          } else if (label) label.remove();
+        }
+        if (node.type === "image" || node.type === "product") {
+          const target = element.matches("img") ? element : (element.querySelector("img") || null);
+          if (target) {
+            if (node.src && (/^https:\/\//i.test(node.src) || node.src.startsWith("/files/design-assets/"))) {
+              target.setAttribute("src", node.src);
+            }
+            target.setAttribute("alt", node.alt || "");
+          }
+          if (node.type === "product") {
+            const heading = element.querySelector("h2");
+            if (heading) heading.textContent = node.alt || "Product name";
+          }
+        }
+        const styleTarget = (node.type === "image" || node.type === "product")
+          ? (element.querySelector("img") || element)
+          : element;
+        styleTarget.setAttribute("style", styleText(node.styles || {}));
+        synced++;
+      });
+      $("studio-html-code").value = "<!doctype html>\n" + parsed.documentElement.outerHTML;
+      sourceEdited = true;
+      persistSourceDraft();
+      renderSourcePreview();
+      note("Visual edits synced into " + synced + " source elements. Custom markup and JavaScript were preserved.");
+    } catch (error) { note(error.message, true); }
+  }
+
   function applySource() {
     try {
       const html = $("studio-html-code").value;
@@ -997,6 +1048,7 @@
     $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});
     $("studio-copy-js")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-js-code").value);note(ok?"JavaScript copied.":"Clipboard copy failed. Select the JavaScript and press Ctrl+C.",!ok);});
     $("studio-apply-source")?.addEventListener("click",applySource);
+    $("studio-sync-visual-source")?.addEventListener("click",syncVisualNodesToSource);
     $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));
     $("studio-download-css")?.addEventListener("click",()=>downloadSourceFile("styles.css",$("studio-css-code").value,"text/css;charset=utf-8"));
     $("studio-download-js")?.addEventListener("click",()=>downloadSourceFile("script.js",$("studio-js-code").value,"text/javascript;charset=utf-8"));
