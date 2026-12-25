@@ -809,24 +809,24 @@ def export_react_document(data: dict) -> bytes:
                 if css:
                     responsive_rules.append(f'@media {query} {{[data-goks-node-id="{node["id"]}"] {{{css}}}}}')
     nav_state = (
-        "import { useState } from \\"react\\";\\n"
-        "const websitePages = [\\n  " + ",\\n  ".join(page_entries) + "\\n];\\n"
+        'import { useState } from "react";\n'
+        'const websitePages = [\n  ' + ",\n  ".join(page_entries) + "\n];\n"
     )
     app = (
-        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\\n' +
-        nav_state +
-        "export default function App() {\\n"
-        "  const [activePageId, setActivePageId] = useState(websitePages[0]?.id);\\n"
-        "  const activePage = websitePages.find((page) => page.id === activePageId) || websitePages[0];\\n"
-        "  return (\\n"
-        "    <>\\n"
-        "      {websitePages.length > 1 ? <nav className=\\"studio-site-nav\\" aria-label=\\"Main navigation\\">\\n"
-        "        {websitePages.map((page) => <button key={page.id} type=\\"button\\" aria-current={page.id === activePage.id ? \\"page\\" : undefined} onClick={() => setActivePageId(page.id)}>{page.title}</button>)}\\n"
-        "      </nav> : null}\\n"
-        "      {activePage?.content}\\n"
-        "    </>\\n"
-        "  );\\n"
-        "}\\n"
+        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n'
+        + nav_state
+        + 'export default function App() {\n'
+        + '  const [activePageId, setActivePageId] = useState(websitePages[0]?.id);\n'
+        + '  const activePage = websitePages.find((page) => page.id === activePageId) || websitePages[0];\n'
+        + '  return (\n'
+        + '    <>\n'
+        + '      {websitePages.length > 1 ? <nav className="studio-site-nav" aria-label="Main navigation">\n'
+        + '        {websitePages.map((page) => <button key={page.id} type="button" aria-current={page.id === activePage.id ? "page" : undefined} onClick={() => setActivePageId(page.id)}>{page.title}</button>)}\n'
+        + '      </nav> : null}\n'
+        + '      {activePage?.content}\n'
+        + '    </>\n'
+        + '  );\n'
+        + '}\n'
     )
     blocks = """import React from "react";
 
