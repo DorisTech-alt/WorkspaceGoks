@@ -2218,9 +2218,13 @@ async def update_media_config(request: Request):
 @app.get("/api/media/status")
 def media_status():
     config = media_services.public_config()
+    public_service_state = {
+        kind: {key: value for key, value in item.items() if key != "url"}
+        for kind, item in config.items()
+    }
     return {
-        "image_generation": config["image"],
-        "video_generation": config["video"],
+        "image_generation": public_service_state["image"],
+        "video_generation": public_service_state["video"],
         "image_search": {"openverse": True, "unsplash": bool(os.getenv("UNSPLASH_ACCESS_KEY"))},
         "web_search": {"configured": DDGS is not None},
     }
