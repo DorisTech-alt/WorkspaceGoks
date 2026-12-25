@@ -789,7 +789,8 @@ def main():
             canvas.get_by_text("QA source heading").wait_for(timeout=10000)
             synced_heading = page.locator("#studio-layers .studio-layer-name").filter(has_text="QA source heading")
             synced_heading.click()
-            page.locator("#studio-properties input[type=text]").first.fill("QA visual synced back")
+            content_field = page.locator("#studio-properties textarea, #studio-properties input[type=text]").first
+            content_field.fill("QA visual synced back")
             page.locator("#studio-sync-visual-source").click()
             page.locator('[data-code-file="studio-html-code"]').click()
             synced_html = page.locator("#studio-html-code").input_value()
