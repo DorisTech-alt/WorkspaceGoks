@@ -83,7 +83,7 @@ def _search_provider_get(client, url: str, **kwargs):
             time.sleep(0.35 * (attempt + 1))
     if last_error:
         raise last_error
-    raise httpx.RequestError("Image provider request did not complete.")
+    raise RuntimeError("Image provider request did not complete.")
 
 
 def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
@@ -140,7 +140,7 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
                 return {"provider": provider, "query": query, "results": results, "configured": True, "total": payload.get("total", len(results))}
             if provider != "openverse":
                 raise ValueError("Choose Openverse or Unsplash as the image source.")
-            response = client.get(
+            response = _search_provider_get(client,
                 "https://api.openverse.org/v1/images/",
                 params={
                     "q": query, "page": page, "page_size": 18,
