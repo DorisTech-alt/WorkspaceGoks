@@ -19,7 +19,10 @@ void main() {
 
     await tester.tap(find.text('Shop').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add Cloud Cleanser to bag'));
+    final addCloudCleanser = find.byTooltip('Add Cloud Cleanser to bag');
+    await tester.ensureVisible(addCloudCleanser);
+    await tester.pumpAndSettle();
+    await tester.tap(addCloudCleanser);
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Bag').last);
