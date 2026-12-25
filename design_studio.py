@@ -1386,13 +1386,30 @@ def _write_software_packaging(archive, title: str, vite: bool = True) -> None:
 
 
 def export_vue_document(data: dict) -> bytes:
-    """Export a runnable Vue 3 + Vite application with design media and hosting presets."""
+    """Export a runnable Vue 3 + Vite website with all pages and assets."""
     doc = _safe_document(data)
-    page, css = render_document(doc)
-    body_match = re.search(r"<body[^>]*>(.*?)</body>", page, re.I | re.S)
-    if not body_match:
-        raise ValueError("The rendered design did not contain a document body.")
-    markup = body_match.group(1).strip().replace("/files/design-assets/", "/assets/")
+    pages = doc.get("pages") or [{"id": uuid.uuid4().hex, "title": doc["title"], "slug": "index", "nodes": doc["nodes"]}]
+    page_views = []
+    page_styles = []
+    responsive_rules = []
+    for page in pages:
+        page_doc = {**doc, "title": page["title"], "nodes": page["nodes"], "pages": [page]}
+        children = _children_by_parent(page_doc)
+        markup = "\n".join(_html_node(node, children, local_assets=True) for node in children.get(None, []))
+        page_views.append({
+            "id": page["id"],
+            "title": page["title"],
+            "slug": page["slug"],
+            "markup": markup,
+        })
+        page_styles.append(_library_stylesheet(page_doc))
+        for node in page["nodes"]:
+            for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
+                                      ("mobile", "(max-width: 640px)")):
+                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                if css:
+                    selector = f'[data-goks-style-id="{node["id"]}"]' if node["type"] in {"image", "product"} else f'[data-goks-node-id="{node["id"]}"]'
+                    responsive_rules.append(f"@media {query} {{{selector} {{{css}}}}}")
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
@@ -1409,22 +1426,31 @@ def export_vue_document(data: dict) -> bytes:
         },
         "engines": {"node": ">=22.12.0"},
     }
+    pages_json = json.dumps(page_views, ensure_ascii=True)
     app_vue = (
-        "<script setup>\n"
-        "const pageMarkup = " + json.dumps(markup, ensure_ascii=True) + ";\n"
-        "</script>\n\n"
-        "<template>\n"
-        "  <div class=\"goks-vue-root\" v-html=\"pageMarkup\"></div>\n"
-        "</template>\n"
+        "<script setup>\\n"
+        "import { computed, ref } from 'vue';\\n"
+        "const pages = " + pages_json + ";\\n"
+        "const activePageId = ref(pages[0]?.id);\\n"
+        "const activePage = computed(() => pages.find(page => page.id === activePageId.value) || pages[0]);\\n"
+        "</script>\\n\\n"
+        "<template>\\n"
+        "  <div class=\\"goks-vue-root\\">\\n"
+        "    <nav v-if=\\"pages.length > 1\\" class=\\"studio-site-nav\\" aria-label=\\"Main navigation\\">\\n"
+        "      <button v-for=\\"page in pages\\" :key=\\"page.id\\" type=\\"button\\" :aria-current=\\"page.id === activePageId ? 'page' : undefined\\" @click=\\"activePageId = page.id\\">{{ page.title }}</button>\\n"
+        "    </nav>\\n"
+        "    <main class=\\"studio-page\\" v-if=\\"activePage\\" v-html=\\"activePage.markup\\"></main>\\n"
+        "  </div>\\n"
+        "</template>\\n"
     )
     main_js = (
-        'import { createApp } from "vue";\n'
-        'import App from "./App.vue";\n'
-        'import "./styles.css";\n\n'
-        'createApp(App).mount("#app");\n'
+        "import { createApp } from 'vue';\\n"
+        "import App from './App.vue';\\n"
+        "import './styles.css';\\n\\n"
+        "createApp(App).mount('#app');\\n"
     )
     index_html = (
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\" />"
+        "<!doctype html>\\n<html lang=\\"en\\"><head><meta charset=\\"UTF-8\\" />"
         '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
         '<meta name="theme-color" content="#f7f8fa" />'
         '<link rel="manifest" href="./manifest.webmanifest" />'
@@ -1433,32 +1459,33 @@ def export_vue_document(data: dict) -> bytes:
         '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
     )
     vite_config = (
-        'import { defineConfig } from "vite";\n'
-        'import vue from "@vitejs/plugin-vue";\n\n'
-        "export default defineConfig({ base: \"./\", plugins: [vue()] });\n"
+        'import { defineConfig } from "vite";\\n'
+        'import vue from "@vitejs/plugin-vue";\\n\\n'
+        'export default defineConfig({ base: "./", plugins: [vue()] });\\n'
     )
     buf = io.BytesIO()
+    all_nodes = _document_all_nodes(doc)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("package.json", json.dumps(package, indent=2))
         archive.writestr("vite.config.js", vite_config)
         archive.writestr("index.html", index_html)
         archive.writestr("src/main.js", main_js)
         archive.writestr("src/App.vue", app_vue)
-        archive.writestr("src/styles.css", css)
+        archive.writestr("src/styles.css", "/* Shared styles for every page */\\n" + "\\n".join(dict.fromkeys(page_styles)) + "\\n" + "\\n".join(responsive_rules))
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
         _write_deployment_files(archive, vite=True)
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr(
             "README.md",
-            "# " + doc["title"] + "\n\n"
-            "Vue 3 + Vite project exported by WorkspaceGoks Visual Studio.\n\n"
-            "Local development: run npm install, npm run dev, npm run build and npm run preview.\n\n"
+            "# " + doc["title"] + "\\n\\n"
+            f"Vue 3 + Vite website with {len(pages)} page(s). Use the in-app navigation to move between pages.\\n\\n"
+            "Local development: run npm install, npm run dev, npm run build and npm run preview.\\n\\n"
             "Edit src/App.vue and src/styles.css. Design source data is in design.json. "
-            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\n\n"
-            "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages deployment commands.\n"
+            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\\n"
         )
     return buf.getvalue()
+
 
 
 def _document_all_nodes(doc: dict) -> list[dict]:
