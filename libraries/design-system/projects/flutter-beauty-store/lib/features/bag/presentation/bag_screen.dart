@@ -13,7 +13,7 @@ class BagScreen extends StatelessWidget {
     final total = items.fold<double>(0, (sum, product) => sum + product.price);
 
     if (items.isEmpty) {
-      return Center(
+      return const Center(
         child: Padding(
           padding: const EdgeInsets.all(28),
           child: Column(
