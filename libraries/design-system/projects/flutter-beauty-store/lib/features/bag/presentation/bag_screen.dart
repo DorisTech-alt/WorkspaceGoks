@@ -15,15 +15,15 @@ class BagScreen extends StatelessWidget {
     if (items.isEmpty) {
       return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(28),
+          padding: EdgeInsets.all(28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              const Icon(Icons.shopping_bag_outlined, size: 48, color: AppTheme.rose),
-              const SizedBox(height: 14),
-              const Text('Your bag is waiting', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 7),
-              const Text('Add something you love from the shop.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted)),
+              Icon(Icons.shopping_bag_outlined, size: 48, color: AppTheme.rose),
+              SizedBox(height: 14),
+              Text('Your bag is waiting', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+              SizedBox(height: 7),
+              Text('Add something you love from the shop.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted)),
             ],
           ),
         ),
