@@ -120,6 +120,34 @@ jobs:
             ${{ runner.temp }}/unittest.log
           if-no-files-found: ignore
 
+  flutter-starter:
+    name: Flutter starter analysis and widget tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.29.0"
+          channel: stable
+          cache: true
+          cache-key: flutter-starter
+
+      - name: Resolve Flutter dependencies
+        working-directory: libraries/design-system/projects/flutter-beauty-store
+        run: flutter pub get
+
+      - name: Analyze Flutter source
+        working-directory: libraries/design-system/projects/flutter-beauty-store
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter widget tests
+        working-directory: libraries/design-system/projects/flutter-beauty-store
+        run: flutter test --no-pub
+
   android-debug-apk:
     name: Android compatibility build
     runs-on: ubuntu-latest
