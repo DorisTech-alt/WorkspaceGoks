@@ -81,7 +81,10 @@
     ensureDocumentPages();if(doc.pages.length>=20){note("A website can contain at most 20 pages.",true);return;}syncActivePage();
     const source=currentPage(),copies=JSON.parse(JSON.stringify(source.nodes||[])),remap=new Map(copies.map(node=>[node.id,uid()]));
     copies.forEach(node=>{node.id=remap.get(node.id);node.parent_id=remap.get(node.parent_id)||null;});
-    const title=source.title+" copy",pageId=uid();doc.pages.push({id:pageId,title,slug:uniquePageSlug(source.slug+"-copy"),nodes:copies});activatePage(pageId);note("Page duplicated with all its layers.");
+    const title=source.title+" copy",pageId=uid();
+    const copiedSource=source.source&&typeof source.source==="object"?JSON.parse(JSON.stringify(source.source)):{};
+    doc.pages.push({id:pageId,title,slug:uniquePageSlug(source.slug+"-copy"),nodes:copies,source:copiedSource});
+    activatePage(pageId);note("Page duplicated with its layers and saved source files.");
   }
   function renamePage(){
     const page=currentPage();if(!page)return;const next=window.prompt("Page name",page.title);if(next===null)return;
