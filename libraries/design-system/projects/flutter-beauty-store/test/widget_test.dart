@@ -11,7 +11,7 @@ void main() {
     expect(find.text('Bag'), findsOneWidget);
     expect(find.text('Profile'), findsOneWidget);
     expect(find.text('Feel good in\nyour own skin.'), findsOneWidget);
-    expect(find.text('Cloud Cleanser'), findsOneWidget);
+    expect(find.text('Everyday favourites'), findsOneWidget);
   });
 
   testWidgets('shop navigation adds a product to the bag', (tester) async {
