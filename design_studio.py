@@ -1537,11 +1537,12 @@ def _write_saved_page_sources(archive, pages: list[dict], asset_root: str = "../
             html_source = html_source.replace("/files/design-assets/", asset_path)
             archive.writestr(html_path, html_source)
             written += 1
+        style_asset_path = "../../" + asset_root.removeprefix("../")
         if css_source:
-            archive.writestr(css_path, css_source.replace("/files/design-assets/", asset_path))
+            archive.writestr(css_path, css_source.replace("/files/design-assets/", style_asset_path))
             written += 1
         if js_source:
-            archive.writestr(js_path, js_source.replace("/files/design-assets/", asset_path))
+            archive.writestr(js_path, js_source.replace("/files/design-assets/", style_asset_path))
             written += 1
     if written:
         archive.writestr(
