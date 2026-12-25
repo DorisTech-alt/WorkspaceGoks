@@ -620,8 +620,7 @@
       let synced = 0;
       doc.nodes.forEach(node => {
         const element = [...parsed.querySelectorAll("[data-goks-node-id]")]
-          .find(item => item.getAttribute("data-goks-node-id") === node.id &&
-                        item.getAttribute("data-goks-node-type") === node.type);
+          .find(item => item.getAttribute("data-goks-node-id") === node.id);
         if (!element || !["heading","paragraph","button","section","image","product"].includes(node.type)) return;
         if (["heading","paragraph","button"].includes(node.type)) element.textContent = node.text || "";
         if (node.type === "section") {
