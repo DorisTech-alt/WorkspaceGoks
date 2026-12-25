@@ -411,10 +411,18 @@ def _safe_document(data: dict) -> dict:
                 suffix += 1
             seen_slugs.add(slug)
             page_nodes = _safe_nodes(item.get("nodes"))
+            raw_source = item.get("source") if isinstance(item.get("source"), dict) else {}
+            page_source = {
+                "html": str(raw_source.get("html") or "")[:700_000],
+                "css": str(raw_source.get("css") or "")[:250_000],
+                "js": str(raw_source.get("js") or "")[:250_000],
+            }
+            if not any(page_source.values()):
+                page_source = {}
             total_elements += len(page_nodes)
             if total_elements > 1000:
                 raise ValueError("A website design can contain at most 1,000 elements across all pages.")
-            pages.append({"id": page_id, "title": page_title, "slug": slug, "nodes": page_nodes})
+            pages.append({"id": page_id, "title": page_title, "slug": slug, "nodes": page_nodes, "source": page_source})
         if not pages:
             pages = [{"id": uuid.uuid4().hex, "title": "Home", "slug": "index", "nodes": clean_nodes}]
     else:
