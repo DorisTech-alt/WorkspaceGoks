@@ -755,7 +755,7 @@
       const frameHeight=input("text",node.styles?.height||"320px");
       frameHeight.placeholder="e.g. 320px or auto";
       frameHeight.addEventListener("change",()=>{
-        if(!/^(auto|\\d+(?:\\.\\d+)?(?:px|rem|vh|vw|%))$/.test(frameHeight.value.trim())){note("Use auto, px, rem, vh, vw or % for image height.",true);return;}
+        if(!/^(auto|\d+(?:\.\d+)?(?:px|rem|vh|vw|%))$/.test(frameHeight.value.trim())){note("Use auto, px, rem, vh, vw or % for image height.",true);return;}
         node.styles={...(node.styles||{}),height:frameHeight.value.trim()};renderCanvas();
       });
       box.append(label("Image frame height",frameHeight));
