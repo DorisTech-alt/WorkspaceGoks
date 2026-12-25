@@ -2159,6 +2159,14 @@ def design_starter_projects():
     return design_lib.list_projects()
 
 
+@app.get("/api/design/projects/{name}")
+def design_starter_project(name: str):
+    project = design_lib.get_project(name)
+    if not project:
+        return JSONResponse({"error": "Starter project not found."}, status_code=404)
+    return project
+
+
 @app.get("/api/design/projects/{name}/export")
 def design_starter_project_export(name: str):
     try:
