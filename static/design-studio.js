@@ -75,9 +75,19 @@
   function deletePage(){
     ensureDocumentPages();if(doc.pages.length<=1){note("Keep at least one page in your website.",true);return;}
     const page=currentPage();if(!page||!window.confirm("Delete the page \""+page.title+"\" and all its layers?"))return;
+    if(sourceEdited&&!applySource())return;
+    persistSourceDraft();
     syncActivePage();doc.pages=doc.pages.filter(item=>item.id!==page.id);
-    if(doc.active_page_id===page.id){const next=doc.pages[0];doc.active_page_id=next.id;doc.nodes=JSON.parse(JSON.stringify(next.nodes||[]));selectedId=doc.nodes[0]?.id||null;sourceEdited=false;render();if(!restoreSourceDraft())updateCode(true);renderSourcePreview();}
-    else{renderPageTabs();recordDocumentChange();}note("Page deleted.");
+    if(doc.pages.length){
+      doc.pages[0].slug="index";
+      for(let i=1;i<doc.pages.length;i++)doc.pages[i].slug=uniquePageSlug(doc.pages[i].slug||doc.pages[i].title,doc.pages[i].id);
+    }
+    if(doc.active_page_id===page.id){
+      const next=doc.pages[0];doc.active_page_id=next.id;doc.nodes=JSON.parse(JSON.stringify(next.nodes||[]));
+      selectedId=doc.nodes[0]?.id||null;sourceEdited=false;render();
+      if(!restoreSourceDraft())updateCode(true);renderSourcePreview();
+    }else{renderPageTabs();recordDocumentChange();}
+    note("Page deleted.");
   }
   function styleSet(node,mode=responsiveMode){if(mode==="desktop")return node.styles||(node.styles={});node.responsive ||= {};return node.responsive[mode]||(node.responsive[mode]={});}
   function styleValue(node,key,fallback=""){return styleSet(node)[key]??node.styles?.[key]??fallback;}
@@ -1156,7 +1166,7 @@
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
       const saved=await request("/api/design/studio/documents",{method:"POST",body:JSON.stringify(doc)});
-      doc=saved;note("Design saved on this device. "+doc.nodes.length+" elements stored.");
+      doc=saved;ensureDocumentPages();const totalElements=doc.pages.reduce((total,page)=>total+(page.nodes||[]).length,0);note("Design saved on this device. "+doc.pages.length+" pages · "+totalElements+" elements stored.");
       await loadDocuments();
     } catch(error){note(error.message,true);}
   }
@@ -1165,7 +1175,7 @@
       const docs=await request("/api/design/studio/documents");
       const select=$("studio-documents");select.innerHTML="";
       const first=document.createElement("option");first.value="";first.textContent="Open saved design…";select.append(first);
-      docs.forEach((item)=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.title+" · "+item.elements+" elements";select.append(option);});
+      docs.forEach((item)=>{const option=document.createElement("option");option.value=item.id;option.textContent=item.title+" · "+(item.pages||1)+" pages · "+item.elements+" elements";select.append(option);});
     } catch(error){note(error.message,true);}
   }
   async function openDocument(id) {
@@ -1183,7 +1193,7 @@
       const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
       a.href=url;a.download=(doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"")||"goks-design")+"-react-vite.zip";
       document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
-      note("React/Vite project downloaded. Extract it, run npm install, then npm run dev.");
+      note(sourceEdited?"React/Vite project downloaded from synced visual elements. Custom HTML outside the visual layer tree is not included.":"React/Vite project downloaded. Extract it, run npm install, then npm run dev.");
     }catch(error){note(error.message,true);}
   }
   async function exportVueZip() {
@@ -1204,7 +1214,7 @@
       link.href = url;
       link.download = (doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"") || "goks-design") + "-vue-vite.zip";
       document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-      note("Vue/Vite project downloaded. Extract it, run npm install, then npm run dev. Hosting presets are included.");
+      note(sourceEdited?"Vue/Vite project downloaded from synced visual elements. Custom HTML outside the visual layer tree is not included.":"Vue/Vite project downloaded. Extract it, run npm install, then npm run dev. Hosting presets are included.");
     } catch (error) { note(error.message, true); }
   }
 
