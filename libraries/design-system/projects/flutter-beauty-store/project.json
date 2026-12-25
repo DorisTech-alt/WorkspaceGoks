@@ -1,0 +1,21 @@
+{
+  "name": "flutter-beauty-store",
+  "title": "Luma Beauty Flutter storefront",
+  "category": "Flutter / mobile app",
+  "purpose": "A real Flutter multi-screen storefront starter with Home, Shop, Bag and Profile screens, a mobile navigation bar, theme files and widget tests. Open the extracted folder in VS Code or Android Studio.",
+  "files": [
+    "pubspec.yaml",
+    "analysis_options.yaml",
+    "README.md",
+    "lib/main.dart",
+    "lib/app.dart",
+    "lib/core/theme/app_theme.dart",
+    "lib/core/models/product.dart",
+    "lib/features/home/presentation/home_screen.dart",
+    "lib/features/shop/presentation/shop_screen.dart",
+    "lib/features/bag/presentation/bag_screen.dart",
+    "lib/features/profile/presentation/profile_screen.dart",
+    "lib/shared/widgets/product_card.dart",
+    "test/widget_test.dart"
+  ]
+}
