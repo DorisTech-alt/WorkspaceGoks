@@ -822,6 +822,9 @@ def main():
             layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
             if "Shape" not in layer_names or "Divider" not in layer_names:
                 raise AssertionError("Switching pages discarded the previous page's visual layers.")
+            reopened_page_source = page.locator("#studio-html-code").input_value()
+            if "studio-shape" not in reopened_page_source or "studio-divider" not in reopened_page_source:
+                raise AssertionError("Switching pages did not restore that page's saved HTML source.")
             page.locator("#studio-page-duplicate").click()
             page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 3")
             page.once("dialog", lambda dialog: dialog.accept())
