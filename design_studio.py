@@ -573,6 +573,46 @@ def _css(styles: dict) -> str:
     return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
 
 
+def _responsive_css(doc: dict) -> str:
+    """Compile only validated tablet/mobile overrides into scoped media queries."""
+    rules = []
+    pages = doc.get("pages") or [{"nodes": doc.get("nodes", [])}]
+    for page in pages:
+        for node in page.get("nodes", []):
+            responsive = node.get("responsive") or {}
+            selector = (f'[data-goks-style-id="{node["id"]}"]'
+                        if node.get("type") in {"image", "product"}
+                        else f'[data-goks-node-id="{node["id"]}"]')
+            for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
+                                      ("mobile", "(max-width: 640px)")):
+                css = _css(responsive.get(breakpoint) or {})
+                if css:
+                    rules.append(f"@media {query} {{{selector} {{{css}}}}}")
+    return "\\n".join(rules)
+
+
+def _page_navigation_html(pages: list[dict], current_slug: str) -> str:
+    if len(pages) < 2:
+        return ""
+    items = []
+    for page in pages:
+        slug = page["slug"]
+        if current_slug == "index":
+            href = "index.html" if slug == "index" else "pages/" + slug + ".html"
+        else:
+            href = "../index.html" if slug == "index" else slug + ".html"
+        current = ' aria-current="page"' if slug == current_slug else ""
+        items.append(f'<a href="{html.escape(href, quote=True)}"{current}>{html.escape(page["title"])}</a>')
+    return '<nav class="studio-site-nav" aria-label="Main navigation">' + "".join(items) + "</nav>"
+
+
+def _inject_page_navigation(page_html: str, pages: list[dict], current_slug: str) -> str:
+    navigation = _page_navigation_html(pages, current_slug)
+    if not navigation:
+        return page_html
+    return re.sub(r"(<body[^>]*>)", lambda match: match.group(1) + navigation, page_html, count=1, flags=re.I)
+
+
 def _library_stylesheet(doc: dict) -> str:
     """Return CSS only for approved first-party templates referenced by the document."""
     styles = []
@@ -615,6 +655,8 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
     kind = node["type"]
     style = _css(node["styles"])
     style_attr = f' style="{html.escape(style, quote=True)}"' if style else ""
+    node_attr = f' data-goks-node-id="{html.escape(node["id"], quote=True)}"'
+    style_id_attr = f' data-goks-style-id="{html.escape(node["id"], quote=True)}"'
     nested = "".join(_html_node(child, children, local_assets) for child in children.get(node["id"], []))
     src = node["src"]
     if local_assets and src.startswith("/files/design-assets/"):
@@ -623,29 +665,35 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return '<div class="studio-library-template"' + style_attr + '>' + str(template.get("html", "")) + "</div>"
+        return '<div class="studio-library-template"' + node_attr + style_attr + '>' + str(template.get("html", "")) + "</div>"
     if kind == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
             return ""
-        return '<div class="studio-library-component"' + style_attr + '>' + str(component.get("html", "")) + "</div>"
+        return '<div class="studio-library-component"' + node_attr + style_attr + '>' + str(component.get("html", "")) + "</div>"
     if kind == "heading":
-        return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
+        return f'<h1 class="studio-heading"{node_attr}{style_attr}>{html.escape(node["text"])}</h1>'
     if kind == "paragraph":
-        return f'<p class="studio-copy"{style_attr}>{html.escape(node["text"])}</p>'
+        return f'<p class="studio-copy"{node_attr}{style_attr}>{html.escape(node["text"])}</p>'
     if kind == "button":
-        return f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>'
+        href = html.escape(node.get("href") or "#", quote=True)
+        return f'<a class="studio-button" href="{href}" role="button"{node_attr}{style_attr}>{html.escape(node["text"] or "Learn more")}</a>'
     if kind == "image":
-        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_id_attr}{style_attr}>'
                  if src else f'<div class="studio-image-empty">{html.escape(node["alt"] or "Add an image from the library")}</div>')
-        return f'<figure class="studio-image">{image}{_html_credit(node)}</figure>'
+        return f'<figure class="studio-image"{node_attr}>{image}{_html_credit(node)}</figure>'
     if kind == "product":
-        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_id_attr}{style_attr}>'
                  if src else f'<div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div>')
-        return f'<article class="studio-product"><figure>{image}{_html_credit(node)}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>'
+        return f'<article class="studio-product"{node_attr}><figure>{image}{_html_credit(node)}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>'
     if kind == "section":
         label = f'<h2 class="studio-section-label">{html.escape(node["text"])}</h2>' if node["text"] else ""
-        return f'<section class="studio-section"{style_attr}>{label}{nested}</section>'
+        return f'<section class="studio-section"{node_attr}{style_attr}>{label}{nested}</section>'
+    if kind == "shape":
+        shape_class = "studio-shape studio-shape-" + node.get("shape_kind", "rectangle")
+        return f'<div class="{shape_class}" aria-hidden="true"{node_attr}{style_attr}></div>'
+    if kind == "divider":
+        return f'<hr class="studio-divider"{node_attr}{style_attr}>'
     return ""
 
 
@@ -659,7 +707,7 @@ def render_document(doc: dict) -> tuple[str, str]:
     wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
     page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><{wrapper_tag} class="{wrapper_class}">\n{markup}\n</{wrapper_tag}></body></html>'
     css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
-    css += "\n" + _library_stylesheet(doc)
+    css += "\n" + _library_stylesheet(doc) + "\n" + _responsive_css(doc)
     return page, css
 
 
