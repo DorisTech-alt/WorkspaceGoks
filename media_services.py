@@ -69,9 +69,12 @@ def validate_endpoint(value: str) -> str:
     value = str(value or "").strip()
     if not value:
         return ""
-    if len(value) > 1200 or re.search(r"\\s", value):
+    if len(value) > 1200 or re.search(r"\s", value):
         raise ValueError("Enter a valid media API endpoint URL.")
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+    except ValueError as exc:
+        raise ValueError("Enter a valid media API endpoint URL.") from exc
     local = (parsed.hostname or "").lower() in {"localhost", "127.0.0.1", "::1"}
     if parsed.scheme != "https" and not (parsed.scheme == "http" and local):
         raise ValueError("Use an HTTPS endpoint. HTTP is allowed only for localhost media services.")
@@ -112,11 +115,18 @@ def public_config() -> dict:
         env_local = os.getenv("LOCAL_" + kind.upper() + "_API_URL", "")
         env_hosted = os.getenv(kind.upper() + "_API_URL", "")
         url = env_local or env_hosted or item.get("url", "")
+        managed_by_environment = bool(env_local or env_hosted)
+        if env_local:
+            has_api_key = bool(os.getenv("LOCAL_" + kind.upper() + "_API_KEY"))
+        elif env_hosted:
+            has_api_key = bool(os.getenv(kind.upper() + "_API_KEY"))
+        else:
+            has_api_key = bool(item.get("api_key"))
         result[kind] = {
             "url": url,
             "configured": bool(url),
             "mode": "local" if (env_local or (not env_hosted and item.get("url", "").startswith(("http://localhost", "http://127.0.0.1", "http://[::1]")))) else ("hosted" if url else "not connected"),
-            "has_api_key": bool(os.getenv("LOCAL_" + kind.upper() + "_API_KEY") or os.getenv(kind.upper() + "_API_KEY") or item.get("api_key")),
-            "managed_by_environment": bool(env_local or env_hosted),
+            "has_api_key": has_api_key,
+            "managed_by_environment": managed_by_environment,
         }
     return result
