@@ -1198,7 +1198,7 @@
   }
   async function openDocument(id) {
     if(!id)return;
-    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));ensureDocumentPages();sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();restoreSourceDraft();note("Opened "+doc.title+" · "+doc.pages.length+" pages."); }
+    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));ensureDocumentPages();sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();if(!restoreSourceDraft())updateCode(true);note("Opened "+doc.title+" · "+doc.pages.length+" pages."); }
     catch(error){note(error.message,true);}
   }
   async function exportReactZip() {
