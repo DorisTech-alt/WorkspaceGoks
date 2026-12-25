@@ -45,7 +45,23 @@
   }
   function renderPageTabs(){
     const box=$("studio-page-tabs");if(!box)return;ensureDocumentPages();box.innerHTML="";
-    doc.pages.forEach(page=>{const button=document.createElement("button");button.type="button";button.className="studio-page-tab";button.setAttribute("role","tab");button.setAttribute("aria-selected",String(page.id===doc.active_page_id));button.textContent=page.title;button.title=page.title;button.onclick=()=>activatePage(page.id);box.append(button);});
+    doc.pages.forEach((page,index)=>{
+      const button=document.createElement("button");button.type="button";button.className="studio-page-tab";
+      button.id="studio-page-tab-"+page.id;button.setAttribute("role","tab");
+      button.setAttribute("aria-selected",String(page.id===doc.active_page_id));button.setAttribute("aria-controls","studio-frame");
+      button.tabIndex=page.id===doc.active_page_id?0:-1;
+      button.textContent=page.title;button.title=page.title;button.onclick=()=>activatePage(page.id);
+      button.onkeydown=event=>{
+        if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
+        event.preventDefault();
+        const index=doc.pages.findIndex(item=>item.id===page.id);
+        const next=event.key==="Home"?0:event.key==="End"?doc.pages.length-1:
+          (index+(event.key==="ArrowRight"?1:doc.pages.length-1))%doc.pages.length;
+        activatePage(doc.pages[next].id);renderPageTabs();
+        box.querySelectorAll(".studio-page-tab")[next]?.focus();
+      };
+      box.append(button);
+    });
     $("studio-page-duplicate")?.toggleAttribute("disabled",doc.pages.length>=20);
     $("studio-page-delete")?.toggleAttribute("disabled",doc.pages.length<=1);
   }
@@ -455,17 +471,16 @@
 
   function sourceDraftKey() { return "workspacegoks:studio-source:" + String(doc.id || "draft") + ":" + String(doc.active_page_id || "home"); }
   function persistSourceDraft() {
-    try {
-      localStorage.setItem(sourceDraftKey(), JSON.stringify({
-        html:$("studio-html-code").value, css:$("studio-css-code").value, js:$("studio-js-code").value
-      }));
-    } catch (_) {}
+    const draft={html:$("studio-html-code").value,css:$("studio-css-code").value,js:$("studio-js-code").value};
+    const page=currentPage();if(page)page.source=draft;
+    try { localStorage.setItem(sourceDraftKey(),JSON.stringify(draft)); } catch (_) {}
   }
   function restoreSourceDraft() {
     try {
       const saved=localStorage.getItem(sourceDraftKey());
-      if(!saved)return false;
-      const draft=JSON.parse(saved);
+      const pageSource=currentPage()?.source;
+      const draft=saved?JSON.parse(saved):(pageSource&&typeof pageSource==="object"?pageSource:null);
+      if(!draft)return false;
       if(!draft||typeof draft.html!=="string"||typeof draft.css!=="string"||typeof draft.js!=="string")return false;
       if(draft.html.length>2000000||draft.css.length>2000000||draft.js.length>2000000)return false;
       $("studio-html-code").value=draft.html;
@@ -479,12 +494,15 @@
   }
   function clearSourceDraft() {
     try { localStorage.removeItem(sourceDraftKey()); } catch (_) {}
+    const page=currentPage();if(page)page.source={};
   }
   function updateCode(force = false) {
     if (sourceEdited && !force) return;
     $("studio-html-code").value = htmlCode();
     $("studio-css-code").value = formatCSS(studioCSS + "\n" + embeddedLibraryCSS() + "\n" + responsivePreviewCSS());
     ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>{const editor=$(id);if(editor)refreshCodeEditor(editor);});
+    const page=currentPage();
+    if(page)page.source={html:$("studio-html-code").value,css:$("studio-css-code").value,js:$("studio-js-code").value};
     if ($("studio-source-preview-status")) $("studio-source-preview-status").textContent = "Visual changes are reflected in the source.";
     renderSourcePreview();
   }
