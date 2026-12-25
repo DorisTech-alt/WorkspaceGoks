@@ -1422,17 +1422,50 @@ def export_vue_document(data: dict) -> bytes:
     return buf.getvalue()
 
 
+def _document_all_nodes(doc: dict) -> list[dict]:
+    pages = doc.get("pages") or []
+    if pages:
+        return [node for page in pages for node in page.get("nodes", [])]
+    return list(doc.get("nodes", []))
+
+
+def _render_export_page(doc: dict, page_record: dict, pages: list[dict], is_root: bool) -> tuple[str, str]:
+    page_doc = {
+        **doc, "title": page_record["title"], "nodes": page_record["nodes"],
+        "pages": [page_record],
+    }
+    page_html, css = render_document(page_doc)
+    page_html = _inject_page_navigation(page_html, pages, page_record["slug"])
+    if not is_root:
+        page_html = page_html.replace('href="styles.css"', 'href="../styles.css"')
+        page_html = page_html.replace('src="script.js"', 'src="../script.js"')
+        page_html = page_html.replace('href="manifest.webmanifest"', 'href="../manifest.webmanifest"')
+        page_html = page_html.replace('src="/files/design-assets/', 'src="../assets/')
+    else:
+        page_html = page_html.replace('src="/files/design-assets/', 'src="assets/')
+    pwa_head = '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="' + ("../" if not is_root else "") + 'manifest.webmanifest">'
+    if "</head>" in page_html and 'rel="manifest"' not in page_html:
+        page_html = page_html.replace("</head>", pwa_head + "</head>", 1)
+    worker_path = "../service-worker.js" if not is_root else "./service-worker.js"
+    if "</body>" in page_html and "service-worker.js" not in page_html:
+        pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("' + worker_path + '", {scope:"/"}).catch(() => {}));</script>'
+        script_path = "../script.js" if not is_root else "script.js"
+        page_html = page_html.replace("</body>", '<script src="' + script_path + '" defer></script>' + pwa_script + "</body>")
+    return page_html, css
+
+
 def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
-    page, css = render_document(doc)
-    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
-    page = page.replace('src="/files/design-assets/', 'src="assets/')
-    pwa_head = '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="manifest.webmanifest">'
-    if "</head>" in page and 'rel="manifest"' not in page:
-        page = page.replace("</head>", pwa_head + "</head>", 1)
-    pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script>'
-    if "</body>" in page and "service-worker.js" not in page:
-        page = page.replace("</body>", '<script src="script.js" defer></script>' + pwa_script + "</body>", 1)
+    pages = doc.get("pages") or [{"id": uuid.uuid4().hex, "title": doc["title"], "slug": "index", "nodes": doc["nodes"]}]
+    rendered_pages, stylesheets = [], []
+    for index, page_record in enumerate(pages):
+        page_html, css = _render_export_page(doc, page_record, pages, index == 0)
+        rendered_pages.append((index, page_record, page_html))
+        stylesheets.append(css)
+    css = "\n".join(dict.fromkeys(stylesheets))
+    all_nodes = _document_all_nodes(doc)
+    local_asset_names = sorted({Path(node["src"]).name for node in all_nodes
+                                if node.get("src", "").startswith("/files/design-assets/")})
     static_package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-static-app",
         "version": "1.0.0", "private": True, "main": "electron-main.cjs",
@@ -1447,28 +1480,34 @@ def export_document(data: dict) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("package.json", json.dumps(static_package, indent=2))
-        archive.writestr("index.html", page)
+        for index, page_record, page_html in rendered_pages:
+            target = "index.html" if index == 0 else "pages/" + page_record["slug"] + ".html"
+            archive.writestr(target, page_html)
         archive.writestr("styles.css", css)
         archive.writestr("script.js", "")
         archive.writestr("design.json", json.dumps(doc, indent=2))
         credits = []
-        local_names = set()
-        for node in doc["nodes"]:
-            if node["provider"] == "unsplash":
+        for node in all_nodes:
+            if node.get("provider") == "unsplash":
                 credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
-            elif node["provider"] == "openverse" or node["attribution"]:
+            elif node.get("provider") == "openverse" or node.get("attribution"):
                 credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
                 credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
-            if node["src"].startswith("/files/design-assets/"):
-                local_names.add(Path(node["src"]).name)
         archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
-        for name in local_names:
+        for name in local_asset_names:
             local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
             if local.is_file():
                 archive.write(local, "assets/" + name)
         _write_deployment_files(archive, vite=False)
         _write_software_packaging(archive, doc["title"], vite=False)
-        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html, styles.css and script.js in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for web and desktop build steps.\n")
+        page_count = len(pages)
+        readme = (
+            f"# {doc['title']}\n\n"
+            f"This website contains {page_count} page(s). The first page is index.html; additional pages are in pages/.\n\n"
+            "Edit the HTML files, styles.css and script.js in VS Code. Original design data is in design.json. "
+            "Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for web and desktop build steps.\n"
+        )
+        archive.writestr("README.md", readme)
     return buf.getvalue()
 
 
