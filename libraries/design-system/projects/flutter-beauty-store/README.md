@@ -1,6 +1,6 @@
 # Luma Beauty Flutter storefront
 
-A real Flutter starter app with separate Dart files and mobile screens.
+A real Flutter starter app with separate Dart files and mobile screens. Use Flutter 3.27 or newer.
 
 ## Included screens
 - Home — campaign hero and featured products.
