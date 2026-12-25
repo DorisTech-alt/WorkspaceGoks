@@ -554,7 +554,11 @@ def list_documents() -> list[dict]:
     for path in sorted(DOCS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:50]:
         try:
             doc = json.loads(path.read_text("utf-8"))
-            items.append({"id": doc.get("id"), "title": doc.get("title"), "updated_at": doc.get("updated_at"), "elements": len(doc.get("nodes", []))})
+            pages = doc.get("pages") if isinstance(doc.get("pages"), list) else []
+            all_nodes = [node for page in pages for node in (page.get("nodes") or []) if isinstance(node, dict)]
+            items.append({"id": doc.get("id"), "title": doc.get("title"), "updated_at": doc.get("updated_at"),
+                          "elements": len(all_nodes) if pages else len(doc.get("nodes", [])),
+                          "pages": len(pages) if pages else 1})
         except (OSError, ValueError):
             continue
     return items
@@ -616,7 +620,9 @@ def _inject_page_navigation(page_html: str, pages: list[dict], current_slug: str
 def _library_stylesheet(doc: dict) -> str:
     """Return CSS only for approved first-party templates referenced by the document."""
     styles = []
-    for node in doc.get("nodes", []):
+    page_records = doc.get("pages") if isinstance(doc.get("pages"), list) else []
+    nodes = [node for page in page_records for node in (page.get("nodes") or [])] if page_records else doc.get("nodes", [])
+    for node in nodes:
         if node.get("type") == "template":
             template = design_lib.get_template(node.get("template_id", ""))
             if not template or template.get("status") != "approved":
