@@ -2067,25 +2067,31 @@ async function renderStarterProject(name){
   d.append(section('Included source files',bullets(project.files||[])));
   d.append(el('div','template-notice','This is a real multi-file starter folder, not one long HTML document. Extract it and open the folder in VS Code or another code editor. Replace sample text, images, prices and contact information before publishing.'));
   const actions=el('div','template-actions');
-  const openButton=el('button','mini','Open home page in Visual Studio');openButton.type='button';
-  openButton.onclick=async()=>{
-    openButton.disabled=true;openButton.textContent='Opening…';
-    try{
-      const response=await fetch('/api/design/projects/'+encodeURIComponent(name));
-      const payload=await response.json();
-      if(!response.ok)throw new Error(payload.error||'Starter project could not be opened.');
-      const files=payload.files||{};
-      const htmlName=files['index.html']?'index.html':(files['Birthday.html']?'Birthday.html':Object.keys(files).find(file=>file.endsWith('.html')));
-      const cssName=files['styles.css']?'styles.css':(files['Birthday.css']?'Birthday.css':Object.keys(files).find(file=>file.endsWith('.css')));
-      const jsName=files['script.js']?'script.js':(files['Birthday.js']?'Birthday.js':Object.keys(files).find(file=>file.endsWith('.js')));
-      if(!htmlName)throw new Error('This starter has no HTML page to preview.');
-      $('#studioBtn').click();
-      document.dispatchEvent(new CustomEvent('goks-load-starter-project',{detail:{
-        title:payload.title||project.title,html:files[htmlName]||'',css:cssName?files[cssName]:'',js:jsName?files[jsName]:''
-      }}));
-    }catch(error){note(error.message,true);}
-    finally{openButton.disabled=false;openButton.textContent='Open home page in Visual Studio';}
-  };
+  const hasWebPreview=(project.files||[]).some(file=>/\.html?$/i.test(file));
+  const openButton=el('button','mini',hasWebPreview?'Open home page in Visual Studio':'Flutter source · download to open');openButton.type='button';
+  if(!hasWebPreview){
+    openButton.disabled=true;
+    actions.append(el('div','template-notice','This is a Flutter/Dart mobile app, not an HTML website. Download the project ZIP, extract it, then open the folder in VS Code or Android Studio. Run flutter pub get, flutter analyze and flutter test before building.'));
+  }else{
+    openButton.onclick=async()=>{
+      openButton.disabled=true;openButton.textContent='Opening…';
+      try{
+        const response=await fetch('/api/design/projects/'+encodeURIComponent(name));
+        const payload=await response.json();
+        if(!response.ok)throw new Error(payload.error||'Starter project could not be opened.');
+        const files=payload.files||{};
+        const htmlName=files['index.html']?'index.html':(files['Birthday.html']?'Birthday.html':Object.keys(files).find(file=>file.endsWith('.html')));
+        const cssName=files['styles.css']?'styles.css':(files['Birthday.css']?'Birthday.css':Object.keys(files).find(file=>file.endsWith('.css')));
+        const jsName=files['script.js']?'script.js':(files['Birthday.js']?'Birthday.js':Object.keys(files).find(file=>file.endsWith('.js')));
+        if(!htmlName)throw new Error('This starter has no HTML page to preview.');
+        $('#studioBtn').click();
+        document.dispatchEvent(new CustomEvent('goks-load-starter-project',{detail:{
+          title:payload.title||project.title,html:files[htmlName]||'',css:cssName?files[cssName]:'',js:jsName?files[jsName]:''
+        }}));
+      }catch(error){note(error.message,true);}
+      finally{openButton.disabled=false;openButton.textContent='Open home page in Visual Studio';}
+    };
+  }
   actions.append(openButton);
   const button=el('button','mini primary','Download project ZIP');button.type='button';
   button.onclick=async()=>{
