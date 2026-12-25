@@ -600,7 +600,7 @@ def _responsive_css(doc: dict) -> str:
                 css = _css(responsive.get(breakpoint) or {})
                 if css:
                     rules.append(f"@media {query} {{{selector} {{{css}}}}}")
-    return "\\n".join(rules)
+    return "\n".join(rules)
 
 
 def _page_navigation_html(pages: list[dict], current_slug: str) -> str:
@@ -1468,9 +1468,9 @@ createApp(App).mount('#app');
         '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
     )
     vite_config = (
-        'import { defineConfig } from "vite";\\n'
-        'import vue from "@vitejs/plugin-vue";\\n\\n'
-        'export default defineConfig({ base: "./", plugins: [vue()] });\\n'
+        'import { defineConfig } from "vite";\n'
+        'import vue from "@vitejs/plugin-vue";\n\n'
+        'export default defineConfig({ base: "./", plugins: [vue()] });\n'
     )
     buf = io.BytesIO()
     all_nodes = _document_all_nodes(doc)
@@ -1480,7 +1480,7 @@ createApp(App).mount('#app');
         archive.writestr("index.html", index_html)
         archive.writestr("src/main.js", main_js)
         archive.writestr("src/App.vue", app_vue)
-        archive.writestr("src/styles.css", "/* Shared styles for every page */\\n" + "\\n".join(dict.fromkeys(page_styles)) + "\\n" + "\\n".join(responsive_rules))
+        archive.writestr("src/styles.css", "/* Shared styles for every page */\n" + "\n".join(dict.fromkeys(page_styles)) + "\n" + "\n".join(responsive_rules))
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
         _write_saved_page_sources(archive, pages, "../public/assets/")
@@ -1488,11 +1488,11 @@ createApp(App).mount('#app');
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr(
             "README.md",
-            "# " + doc["title"] + "\\n\\n"
-            f"Vue 3 + Vite website with {len(pages)} page(s). Use the in-app navigation to move between pages.\\n\\n"
-            "Local development: run npm install, npm run dev, npm run build and npm run preview.\\n\\n"
+            "# " + doc["title"] + "\n\n"
+            f"Vue 3 + Vite website with {len(pages)} page(s). Use the in-app navigation to move between pages.\n\n"
+            "Local development: run npm install, npm run dev, npm run build and npm run preview.\n\n"
             "Edit src/App.vue and src/styles.css. Design source data is in design.json. "
-            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\\n"
+            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\n"
         )
     return buf.getvalue()
 
