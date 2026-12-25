@@ -305,6 +305,7 @@
       if(node.type==="template")styles.push(templateCache.get(node.template_id)?.preview_css||"");
       if(node.type==="library_component")styles.push(libraryComponentCache.get(node.library_component_id)?.preview_css||"");
     });
+    styles.push(".studio-site-nav{display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,3vw,28px);flex-wrap:wrap;padding:12px 0 22px;margin:0 0 18px;border-bottom:1px solid #e5e9eb}.studio-site-nav a{color:#42525a;text-decoration:none;padding:5px 0}.studio-site-nav a[aria-current=page]{color:#1d6f96;border-bottom:2px solid #1d6f96}.studio-shape{width:160px;height:100px;min-width:20px;min-height:20px;background:#b6c7ce;border-radius:8px}.studio-shape-ellipse{border-radius:50%}.studio-divider{width:100%;height:1px;border:0;border-top:1px solid #cbd5d9;margin:18px 0}.studio-node.studio-selected{position:relative}.studio-node.studio-selected::after{content:'';position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;border:2px solid #fff;border-radius:3px;background:#1d6f96;box-shadow:0 0 0 1px #1d6f96;cursor:nwse-resize;z-index:9999}");
     return [...new Set(styles.filter(Boolean))].join("\n");
   }
   function htmlCode() {
@@ -797,7 +798,7 @@
     const row=document.createElement("div");row.className="studio-layer-row"+(node.id===selectedId?" selected":"");row.draggable=true;row.dataset.id=node.id;
     const grip=document.createElement("span");grip.className="studio-layer-grip";grip.textContent="⠿";grip.setAttribute("aria-hidden","true");
     const choose=document.createElement("button");choose.type="button";choose.className="studio-layer-name";
-    choose.textContent=node.type==="heading"||node.type==="paragraph"||node.type==="button"?node.text||node.type:node.type==="product"?(node.alt||"Product card"):node.type==="image"?(node.alt||"Image"):node.type==="template"?(node.template_title||"Page template"):node.type==="library_component"?(node.library_component_title||"Design-system component"):node.text||"Section";
+    choose.textContent=node.type==="heading"||node.type==="paragraph"||node.type==="button"?node.text||node.type:node.type==="product"?(node.alt||"Product card"):node.type==="image"?(node.alt||"Image"):node.type==="template"?(node.template_title||"Page template"):node.type==="library_component"?(node.library_component_title||"Design-system component"):node.type==="shape"?"Shape":node.type==="divider"?"Divider":node.text||"Section";
     choose.title=node.type+" · "+(node.text||node.alt||node.type);choose.setAttribute("aria-pressed",String(node.id===selectedId));choose.onclick=()=>selectNode(node.id);
     const count=descendantsOf(node.id).length;const meta=document.createElement("small");meta.className="studio-layer-count";meta.textContent=count?String(count):"";
     row.append(grip,choose,meta);
@@ -1056,7 +1057,9 @@
       paragraph:{text:"Add a short, useful description to help people understand this section.",styles:{fontSize:"16px",color:"#64727a"}},
       button:{text:"Shop now",styles:{backgroundColor:"#17232b",color:"#ffffff",padding:"13px 20px",borderRadius:"999px"}},
       image:{text:"",alt:"Describe this image",src:"",styles:{width:"100%",height:"320px",borderRadius:"14px",objectFit:"contain"}},
-      product:{text:"",alt:"Product name",src:"",styles:{width:"100%",height:"300px",borderRadius:"14px",objectFit:"contain"}}
+      product:{text:"",alt:"Product name",src:"",styles:{width:"100%",height:"300px",borderRadius:"14px",objectFit:"contain"}},
+      shape:{text:"",shape_kind:"rectangle",styles:{width:"160px",height:"100px",backgroundColor:"#b6c7ce",borderRadius:"8px"}},
+      divider:{text:"",styles:{width:"100%",height:"1px",borderColor:"#cbd5d9"}}
     };
     const selected=currentNode();
     const parent_id=selected?.type==="section"?selected.id:(selected?.parent_id||null);
@@ -1163,10 +1166,11 @@
   }
   async function openDocument(id) {
     if(!id)return;
-    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();restoreSourceDraft();note("Opened "+doc.title+"."); }
+    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));ensureDocumentPages();sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();restoreSourceDraft();note("Opened "+doc.title+" · "+doc.pages.length+" pages."); }
     catch(error){note(error.message,true);}
   }
   async function exportReactZip() {
+    syncActivePage();
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
       const response=await fetch("/api/design/studio/export/react",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(doc)});
@@ -1178,6 +1182,7 @@
     }catch(error){note(error.message,true);}
   }
   async function exportVueZip() {
+    syncActivePage();
     doc.title = $("studio-doc-title").value.trim() || "Untitled design";
     try {
       const response = await fetch("/api/design/studio/export/vue", {
@@ -1228,7 +1233,9 @@
     }catch(error){note(error.message,true);}
   }
   async function exportZip() {
+    syncActivePage();
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
+    if(sourceEdited && doc.pages.length>1){note("Sync the active page to visual design before exporting the whole website. The multi-page ZIP must include every page.",true);return;}
     try {
       const endpoint=sourceEdited?"/api/design/studio/export/source":"/api/design/studio/export";
       const payload=sourceEdited?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value,js:$("studio-js-code").value}:doc;
