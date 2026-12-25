@@ -800,6 +800,41 @@ def main():
             page.locator("#studio-layer-up").click()
             page.locator("#studio-layer-down").click()
 
+            # Exercise the multi-page website model, page navigation and per-device editing.
+            page.locator("#studio-page-add").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 2")
+            if page.locator("#studio-page-tabs .studio-page-tab").nth(1).inner_text() != "Page 2":
+                raise AssertionError("A newly added Studio page did not receive its own page tab.")
+            page.locator("#studio-add-shape").click()
+            page.locator("#studio-add-divider").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-layers .studio-layer-row').length >= 2")
+            layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
+            if "Shape" not in layer_names or "Divider" not in layer_names:
+                raise AssertionError("The new shape and divider blocks were not added to the page layers.")
+            page.locator('[data-studio-width="375"]').click()
+            if page.locator(".studio-breakpoint-select").input_value() != "mobile":
+                raise AssertionError("Phone preview did not switch Properties to phone-specific styles.")
+            page.locator('[data-studio-width="768"]').click()
+            if page.locator(".studio-breakpoint-select").input_value() != "tablet":
+                raise AssertionError("Tablet preview did not switch Properties to tablet-specific styles.")
+            page.get_by_role("tab", name="Home").click()
+            page.get_by_role("tab", name="Page 2").click()
+            layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
+            if "Shape" not in layer_names or "Divider" not in layer_names:
+                raise AssertionError("Switching pages discarded the previous page's visual layers.")
+            page.locator("#studio-page-duplicate").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 3")
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#studio-page-delete").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 2")
+            page.locator('[data-studio-width="1280"]').click()
+            check_studio_geometry(page, "Visual studio multi-page desktop")
+            page.set_viewport_size({"width": 375, "height": 900})
+            check_studio_geometry(page, "Visual studio multi-page phone")
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-multipage-phone.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator('[data-studio-width="1280"]').click()
+
             react_design = {
                 "id": "qa-react-design-0001",
                 "title": "QA React storefront",
