@@ -178,3 +178,24 @@ Static, React and Vue exports share a common project setup. Each includes build 
 - Project hygiene: .gitignore, .env.example and SECURITY.md.
 
 The exported desktop workflows can build each operating system in GitHub Actions. To publish signed installers, add your own certificates and secret values to your build environment. Do not commit them to the project. Publishing still requires a site or app listing in the hosting account you choose.
+
+
+## Multi-page website design and responsive editing
+
+A saved Studio design can contain up to 20 pages, for example Home, Shop, About, Contact and FAQ. Use the page bar above the canvas to add a blank page, duplicate a page, rename it or delete it. Each page has its own layer tree and saved HTML, CSS and JavaScript source.
+
+The page navigation is included in the preview and in Static, React/Vite and Vue/Vite exports. Additional static HTML pages are placed in `pages/`; React and Vue exports use an in-app page switcher. Page links are generated from the page names and kept within the exported project.
+
+Use the Desktop, Tablet and Phone preview controls, then select an element and change **Edit for screen size** in Properties. Desktop styles are the default. Tablet and phone values are saved as overrides and are emitted as media queries in the exported CSS. Use **Reset phone overrides** or **Reset tablet overrides** to return that element to its desktop values for that screen size.
+
+The canvas includes image/product fit controls, element frame sizes, a resize handle on selected elements, shape blocks and dividers. Button elements can have safe HTTPS links, email/phone links, page links or section anchors. Website navigation, image credits and page source are preserved when the design is saved or exported.
+
+A multi-page project ZIP includes the ready-to-preview website plus a `source/` folder containing the saved per-page HTML, CSS and JavaScript snapshots. This keeps custom code available alongside the generated visual project. The source snapshots are not automatically merged into React/Vue components; those exporters create framework code from the visual layer tree and include the saved source folder for continued code-first editing.
+
+## Flutter starter project
+
+The Design Library also includes **Luma Beauty Flutter storefront**, a separate Flutter/Dart mobile-app starter. It contains `pubspec.yaml`, a Material 3 theme, shared product cards, Home, Shop, Bag and Profile screens, and a widget test.
+
+It is a real Dart project, not an HTML page. Download its ZIP, extract it, open the folder in VS Code or Android Studio, then run `flutter pub get`, `flutter analyze` and `flutter test`. It is a front-end sample only: product data and the bag are local demo state. Add a backend, accounts, catalogue, delivery and payment services before using it with customers.
+
+The repository's quality workflow runs Flutter analysis and widget tests for this starter.
