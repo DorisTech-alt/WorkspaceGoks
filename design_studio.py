@@ -26,11 +26,12 @@ MANIFEST = ROOT / "assets.json"
 MAX_ASSET_BYTES = 15 * 1024 * 1024
 ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
 ALLOWED_STYLE_KEYS = {
-    "color", "backgroundColor", "fontSize", "fontWeight", "textAlign", "padding",
-    "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
-    "borderRadius", "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth",
-    "objectFit", "objectPosition", "aspectRatio", "display", "gap",
-    "gridTemplateColumns", "letterSpacing", "lineHeight",
+    "color", "backgroundColor", "fontSize", "fontWeight", "fontFamily", "fontStyle", "textDecoration",
+    "textAlign", "padding", "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
+    "borderRadius", "border", "borderWidth", "borderStyle", "borderColor", "boxShadow", "opacity",
+    "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth", "objectFit", "objectPosition",
+    "aspectRatio", "display", "gap", "alignItems", "justifyContent", "flexDirection", "flexWrap",
+    "gridTemplateColumns", "letterSpacing", "lineHeight", "overflow",
 }
 IMAGE_SIGNATURES = {
     "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
@@ -253,19 +254,31 @@ def upload_asset(filename: str, mime_type: str, encoded: str, alt: str = "") -> 
     return asset
 
 
-def _safe_document(data: dict) -> dict:
-    if not isinstance(data, dict):
-        raise ValueError("Design document must be an object.")
-    title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
-    nodes = data.get("nodes") if isinstance(data.get("nodes"), list) else []
+def _safe_link(value: str) -> str:
+    value = str(value or "").strip()[:600]
+    if not value:
+        return ""
+    if value.startswith(("#", "mailto:", "tel:")):
+        return value if not re.search(r"[\r\n<>]", value) else ""
+    if re.match(r"^https://", value, re.I):
+        return _https_url(value)
+    if re.fullmatch(r"(?:pages/)?[a-z0-9]+(?:-[a-z0-9]+)*\.html", value, re.I):
+        return value
+    return ""
+
+
+def _safe_nodes(nodes) -> list[dict]:
+    if not isinstance(nodes, list):
+        return []
     if len(nodes) > 250:
-        raise ValueError("A design can contain at most 250 elements.")
+        raise ValueError("A page can contain at most 250 design elements.")
     clean_nodes, seen_ids = [], set()
     for item in nodes:
         if not isinstance(item, dict):
             continue
         kind = item.get("type")
-        if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template", "library_component"}:
+        if kind not in {"section", "heading", "paragraph", "button", "image", "product",
+                        "template", "library_component", "shape", "divider"}:
             continue
         template_id = ""
         template_title = ""
@@ -291,9 +304,25 @@ def _safe_document(data: dict) -> dict:
             if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
                 continue
             value = str(value).strip()[:80]
-            if re.search(r"[;{}]|url\s*\(|expression|javascript", value, re.I):
+            if re.search(r"[;{}]|url\s*\(|expression|javascript|<|>", value, re.I):
                 continue
             safe_styles[key] = value
+        responsive = {}
+        raw_responsive = item.get("responsive") if isinstance(item.get("responsive"), dict) else {}
+        for breakpoint in ("tablet", "mobile"):
+            source = raw_responsive.get(breakpoint)
+            if not isinstance(source, dict):
+                continue
+            responsive_styles = {}
+            for key, value in source.items():
+                if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
+                    continue
+                value = str(value).strip()[:80]
+                if re.search(r"[;{}]|url\s*\(|expression|javascript|<|>", value, re.I):
+                    continue
+                responsive_styles[key] = value
+            if responsive_styles:
+                responsive[breakpoint] = responsive_styles
         requested_id = str(item.get("id") or "")
         node_id = requested_id if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", requested_id) and requested_id not in seen_ids else uuid.uuid4().hex
         seen_ids.add(node_id)
@@ -301,7 +330,10 @@ def _safe_document(data: dict) -> dict:
             "id": node_id,
             "type": kind, "text": str(item.get("text") or "")[:1200],
             "src": str(item.get("src") or "")[:3000], "alt": str(item.get("alt") or "")[:240],
-            "styles": safe_styles, "attribution": str(item.get("attribution") or "")[:800],
+            "styles": safe_styles, "responsive": responsive,
+            "href": _safe_link(item.get("href") or ""),
+            "shape_kind": item.get("shape_kind") if item.get("shape_kind") in {"rectangle", "ellipse"} else "rectangle",
+            "attribution": str(item.get("attribution") or "")[:800],
             "source_url": _https_url(item.get("source_url") or ""),
             "creator_url": _https_url(item.get("creator_url") or ""),
             "provider": str(item.get("provider") or "")[:40],
@@ -327,7 +359,6 @@ def _safe_document(data: dict) -> dict:
         parent = by_id.get(parent_id or "")
         if parent is None or parent["type"] != "section" or parent_id == node["id"]:
             node["parent_id"] = None
-    # Reject circular and excessively deep nesting instead of allowing recursive renderers to loop.
     for node in clean_nodes:
         visited = {node["id"]}
         parent_id = node["parent_id"]
@@ -340,14 +371,63 @@ def _safe_document(data: dict) -> dict:
             parent = by_id.get(parent_id)
             parent_id = parent["parent_id"] if parent else None
             depth += 1
+    return clean_nodes
 
+
+def _page_slug(value: str, fallback: str = "page") -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")[:48]
+    return slug or fallback
+
+
+def _safe_document(data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError("Design document must be an object.")
+    title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
+    clean_nodes = _safe_nodes(data.get("nodes"))
+    theme = data.get("theme") if data.get("theme") in ("light", "dark") else "light"
     doc_id = str(data.get("id") or uuid.uuid4().hex)
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id):
         doc_id = uuid.uuid4().hex
-    return {"id": doc_id, "title": title, "updated_at": int(time.time()),
-            "theme": data.get("theme") if data.get("theme") in ("light", "dark") else "light",
-            "nodes": clean_nodes}
 
+    pages = []
+    raw_pages = data.get("pages") if isinstance(data.get("pages"), list) else []
+    if len(raw_pages) > 20:
+        raise ValueError("A website design can contain at most 20 pages.")
+    if raw_pages:
+        seen_page_ids, seen_slugs = set(), set()
+        total_elements = 0
+        for index, item in enumerate(raw_pages):
+            if not isinstance(item, dict):
+                continue
+            page_title = " ".join(str(item.get("title") or ("Page " + str(index + 1))).split())[:80]
+            page_id = str(item.get("id") or uuid.uuid4().hex)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", page_id) or page_id in seen_page_ids:
+                page_id = uuid.uuid4().hex
+            seen_page_ids.add(page_id)
+            slug = "index" if index == 0 else _page_slug(item.get("slug") or page_title, "page-" + str(index + 1))
+            base_slug, suffix = slug, 2
+            while slug in seen_slugs:
+                slug = base_slug + "-" + str(suffix)
+                suffix += 1
+            seen_slugs.add(slug)
+            page_nodes = _safe_nodes(item.get("nodes"))
+            total_elements += len(page_nodes)
+            if total_elements > 1000:
+                raise ValueError("A website design can contain at most 1,000 elements across all pages.")
+            pages.append({"id": page_id, "title": page_title, "slug": slug, "nodes": page_nodes})
+        if not pages:
+            pages = [{"id": uuid.uuid4().hex, "title": "Home", "slug": "index", "nodes": clean_nodes}]
+    else:
+        pages = [{"id": uuid.uuid4().hex, "title": "Home", "slug": "index", "nodes": clean_nodes}]
+
+    active_page_id = str(data.get("active_page_id") or "")
+    active_page = next((page for page in pages if page["id"] == active_page_id), pages[0])
+    active_page_id = active_page["id"]
+    clean_nodes = active_page["nodes"]
+    return {
+        "id": doc_id, "title": title, "updated_at": int(time.time()), "theme": theme,
+        "nodes": clean_nodes, "pages": pages, "active_page_id": active_page_id,
+    }
 
 def _component_slug(name: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", (name or "").lower()).strip("-")[:48]
