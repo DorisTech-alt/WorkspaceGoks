@@ -62,8 +62,9 @@ The search tool finds usable images; it does not train a model on them. The AI s
 - Saved visual design documents are stored in the Goks app data directory.
 - Uploaded images are copied into the active workspace's `design-assets/` folder so that project code can reference them.
 - Uploads are limited to 15 MB and validated against supported raster image signatures. SVG is excluded to avoid importing active markup.
-- Generated design documents are limited to 100 elements and use an explicit allow-list of CSS properties. Image URLs must be HTTPS or point to the local workspace asset path.
-- The editor is a starter canvas for front-end composition. It is not a production Figma replacement: free-form vector drawing, arbitrary drag handles, component-framework export and full design-system token binding are future increments.
+- A website document supports up to 20 pages, 250 visual elements per page and 1,000 elements across the full website. Each page stores its own HTML, CSS and JavaScript source snapshot with bounded file sizes.
+- Generated design documents use an explicit allow-list of CSS properties and safe URL rules. Image URLs must be HTTPS or point to the local workspace asset path.
+- The editor is a visual front-end design and prototype workspace, not yet a complete Figma replacement. Free-form vector pen/path drawing, arbitrary rotation and positioning, multi-user collaboration and advanced live design-token binding remain future increments.
 - Commerce product, stock, price, customer and checkout data remain presentation placeholders. Real payments, authentication, inventory and order processing require a separate secure backend.
 
 ## Endpoints
