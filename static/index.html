@@ -1546,7 +1546,38 @@ function drawMcp(status){
     box.append(row);
   });
 }
-async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await Promise.all([refreshRemoteAccess(),loadOnlineProviders()]); }
+async function loadMediaConfig(){
+  const box=$('#media-current-status');
+  try{
+    const config=await J('/api/media/config');
+    const image=config.image||{},video=config.video||{};
+    $('#media-image-url').value=image.url||'';
+    $('#media-video-url').value=video.url||'';
+    $('#media-image-key').value='';
+    $('#media-video-key').value='';
+    $('#media-image-key').placeholder=image.has_api_key?'Key saved · leave blank to keep it':'Paste image API key (optional if local service needs none)';
+    $('#media-video-key').placeholder=video.has_api_key?'Key saved · leave blank to keep it':'Paste video API key (optional if local service needs none)';
+    const label=item=>item.configured?(item.mode+' service connected'+(item.has_api_key?' · key saved':'')):'not connected';
+    box.textContent='Image: '+label(image)+'. Video: '+label(video)+'.';
+  }catch(error){box.textContent='Could not load media connections: '+error.message;}
+}
+$('#media-save').onclick=async()=>{
+  const button=$('#media-save'),status=$('#media-status-message');
+  button.disabled=true;status.textContent='Saving…';
+  try{
+    const payload={
+      image:{url:$('#media-image-url').value.trim(),api_key:$('#media-image-key').value},
+      video:{url:$('#media-video-url').value.trim(),api_key:$('#media-video-key').value}
+    };
+    const response=await post('/api/media/config',payload),data=await response.json();
+    if(!response.ok)throw Error(data.error||'Could not save media connections.');
+    $('#media-image-key').value='';$('#media-video-key').value='';
+    status.textContent='Saved. Image and video tools will appear when their services are connected.';
+    await loadMediaConfig();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+};
+async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await Promise.all([refreshRemoteAccess(),loadOnlineProviders(),loadMediaConfig()]); }
 $('#mcp-save').onclick = async () => {
   const r = await post('/api/mcp', {config: $('#mcp-text').value}), j = await r.json();
   if (!r.ok) { flash('#mcp-ok', j.error); return; }
