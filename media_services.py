@@ -108,7 +108,6 @@ def public_config() -> dict:
     saved = _read()
     for kind in sorted(KINDS):
         item = saved.get(kind, {})
-        env_url = os.getenv(("LOCAL_" if os.getenv("LOCAL_" + kind.upper() + "_API_URL") else "") + kind.upper() + "_API_URL", "")
         # Environment variables take precedence; endpoint values are safe to display.
         env_local = os.getenv("LOCAL_" + kind.upper() + "_API_URL", "")
         env_hosted = os.getenv(kind.upper() + "_API_URL", "")
@@ -116,7 +115,7 @@ def public_config() -> dict:
         result[kind] = {
             "url": url,
             "configured": bool(url),
-            "mode": "local" if (env_local or (not env_hosted and item.get("url", "").startswith("http://localhost"))) else ("hosted" if url else "not connected"),
+            "mode": "local" if (env_local or (not env_hosted and item.get("url", "").startswith(("http://localhost", "http://127.0.0.1", "http://[::1]")))) else ("hosted" if url else "not connected"),
             "has_api_key": bool(os.getenv("LOCAL_" + kind.upper() + "_API_KEY") or os.getenv(kind.upper() + "_API_KEY") or item.get("api_key")),
             "managed_by_environment": bool(env_local or env_hosted),
         }
