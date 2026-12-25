@@ -1211,7 +1211,7 @@
       const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
       a.href=url;a.download=(doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"")||"goks-design")+"-react-vite.zip";
       document.body.append(a);a.click();a.remove();URL.revokeObjectURL(url);
-      note(sourceEdited?"React/Vite project downloaded from synced visual elements. Custom HTML outside the visual layer tree is not included.":"React/Vite project downloaded. Extract it, run npm install, then npm run dev.");
+      note(sourceEdited?"React/Vite project downloaded. The visual site uses the layer tree; saved custom HTML/CSS/JS is also in source/.":"React/Vite project downloaded. Extract it, run npm install, then npm run dev.");
     }catch(error){note(error.message,true);}
   }
   async function exportVueZip() {
@@ -1232,7 +1232,7 @@
       link.href = url;
       link.download = (doc.title.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-|-$/g,"") || "goks-design") + "-vue-vite.zip";
       document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-      note(sourceEdited?"Vue/Vite project downloaded from synced visual elements. Custom HTML outside the visual layer tree is not included.":"Vue/Vite project downloaded. Extract it, run npm install, then npm run dev. Hosting presets are included.");
+      note(sourceEdited?"Vue/Vite project downloaded. The visual site uses the layer tree; saved custom HTML/CSS/JS is also in source/.":"Vue/Vite project downloaded. Extract it, run npm install, then npm run dev. Hosting presets are included.");
     } catch (error) { note(error.message, true); }
   }
 
@@ -1267,13 +1267,13 @@
     }catch(error){note(error.message,true);}
   }
   async function exportZip() {
-    if(sourceEdited&&doc.pages.length===1&&!applySource())return;
+    if(sourceEdited&&!applySource())return;
     syncActivePage();
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
-    if(sourceEdited && doc.pages.length>1){note("Sync the active page to visual design before exporting the whole website. The multi-page ZIP must include every page.",true);return;}
     try {
-      const endpoint=sourceEdited?"/api/design/studio/export/source":"/api/design/studio/export";
-      const payload=sourceEdited?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value,js:$("studio-js-code").value}:doc;
+      const sourceOnly=sourceEdited&&doc.pages.length===1;
+      const endpoint=sourceOnly?"/api/design/studio/export/source":"/api/design/studio/export";
+      const payload=sourceOnly?{title:doc.title,html:$("studio-html-code").value,css:$("studio-css-code").value,js:$("studio-js-code").value}:doc;
       const response=await fetch(endpoint,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
       if(!response.ok){const body=await response.json();throw new Error(body.error||"Export failed.");}
       const blob=await response.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");
