@@ -204,8 +204,8 @@ def _format_search_rows(rows: list) -> str:
         title = str(item.get("title") or "Untitled result").strip()
         url = str(item.get("href") or item.get("url") or "").strip()
         summary = " ".join(str(item.get("body") or item.get("snippet") or "").split())[:280]
-        formatted.append(title + (("\\n" + url) if url else "") + (("\\n" + summary) if summary else ""))
-    return "\\n\\n".join(formatted)
+        formatted.append(title + (("\n" + url) if url else "") + (("\n" + summary) if summary else ""))
+    return "\n\n".join(formatted)
 
 
 def search_web(query: str) -> str:
@@ -237,7 +237,7 @@ def research_current(query: str) -> str:
     questions = record.get("open_questions") or []
     if questions:
         lines.append("Open questions: " + "; ".join(str(item) for item in questions[:4]))
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def list_dir(path: str = ".") -> str:
@@ -571,7 +571,7 @@ def _media_result(payload, kind: str) -> tuple[bytes | None, str | None]:
                 value = item.get(key)
                 if isinstance(value, str) and value.strip():
                     output_url = value.strip()
-                    if output_url.startswith("https://") or output_url.startswith("/"):
+                    if output_url.startswith(("https://", "/", "http://localhost", "http://127.0.0.1")):
                         return None, output_url
     raise ValueError("The " + kind + " service replied, but did not return a supported media file or secure media URL.")
 
@@ -580,15 +580,15 @@ def _save_generated_media(data: bytes, kind: str, content_type: str = "") -> str
     if not data:
         raise ValueError("The " + kind + " service returned an empty file.")
     if kind == "image":
-        if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"): ext = ".png"
-        elif data.startswith(b"\\xff\\xd8\\xff"): ext = ".jpg"
+        if data.startswith(b"\x89PNG\r\n\x1a\n"): ext = ".png"
+        elif data.startswith(b"\xff\xd8\xff"): ext = ".jpg"
         elif data[:4] == b"RIFF" and data[8:12] == b"WEBP": ext = ".webp"
         elif data.startswith((b"GIF87a", b"GIF89a")): ext = ".gif"
         else: ext = ".png"
         folder = WORKSPACE / "images"
     else:
         lowered = (content_type or "").lower()
-        if "webm" in lowered or data[:4] == b"\\x1a\\x45\\xdf\\xa3": ext = ".webm"
+        if "webm" in lowered or data[:4] == b"\x1a\x45\xdf\xa3": ext = ".webm"
         elif "quicktime" in lowered or data[4:12] == b"ftypqt  ": ext = ".mov"
         else: ext = ".mp4"
         folder = WORKSPACE / "videos"
@@ -919,9 +919,9 @@ def active_tools() -> list:
     out = []
     for t in TOOLS:
         n = t["function"]["name"]
-        if n in off or (n == "generate_image" and not (IMAGE_API_URL or LOCAL_IMAGE_API_URL)) \\
-                or (n == "generate_video" and not (VIDEO_API_URL or LOCAL_VIDEO_API_URL)) \\
-                or (n.startswith("mcp_") and not has_mcp) or (n == "use_skill" and not has_skills):
+        if (n in off or (n == "generate_image" and not (IMAGE_API_URL or LOCAL_IMAGE_API_URL))
+                or (n == "generate_video" and not (VIDEO_API_URL or LOCAL_VIDEO_API_URL))
+                or (n.startswith("mcp_") and not has_mcp) or (n == "use_skill" and not has_skills)):
             continue
         out.append(t)
     return out
@@ -1207,15 +1207,15 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                     match = re.search(r"\[GOKS_EXTERNAL_VALIDATION:([a-zA-Z0-9_-]+)\]", result)
                     if match: batch_validation_ids.add(match.group(1))
                 if name == "generate_image":
-                    m = re.search(r"Saved (images/[\\w.\\-]+)", result)
-                    url_match = re.search(r"Image URL: (https://[^\\s]+|/[^\\s]+)", result)
+                    m = re.search(r"Saved (images/[\w.\-]+)", result)
+                    url_match = re.search(r"Image URL: (https://[^\s]+|/[^ \s]+|http://(?:localhost|127\.0\.0\.1)[^\s]+)", result)
                     if m:
                         yield ev("image", url="/files/" + m.group(1))
                     elif url_match:
                         yield ev("image", url=url_match.group(1))
                 if name == "generate_video":
-                    m = re.search(r"Saved (videos/[\\w.\\-]+)", result)
-                    url_match = re.search(r"Video URL: (https://[^\\s]+|/[^\\s]+)", result)
+                    m = re.search(r"Saved (videos/[\w.\-]+)", result)
+                    url_match = re.search(r"Video URL: (https://[^\s]+|/[^ \s]+|http://(?:localhost|127\.0\.0\.1)[^\s]+)", result)
                     if m:
                         yield ev("video", url="/files/" + m.group(1))
                     elif url_match:
