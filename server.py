@@ -37,6 +37,7 @@ import remote_recovery
 import remote_access
 import remote_tls
 import design_studio
+import media_services
 import subagents
 import subagent_tasks
 from mcp_client import McpManager
@@ -540,6 +541,22 @@ def run_subagents(task: str, roles: str = "", model_ref: str = "") -> str:
     return json.dumps(result, ensure_ascii=False)
 
 
+def _media_service_settings(kind: str) -> tuple[str, str, str]:
+    """Resolve a media endpoint, with environment settings taking precedence over saved settings."""
+    saved = media_services.get_service(kind)
+    local_url = os.getenv("LOCAL_" + kind.upper() + "_API_URL", "").strip()
+    hosted_url = os.getenv(kind.upper() + "_API_URL", "").strip()
+    local_key = os.getenv("LOCAL_" + kind.upper() + "_API_KEY", "")
+    hosted_key = os.getenv(kind.upper() + "_API_KEY", "")
+    if local_url:
+        return local_url, local_key, "local"
+    if hosted_url:
+        return hosted_url, hosted_key, "hosted"
+    url = saved.get("url", "")
+    mode = "local" if url.startswith(("http://localhost", "http://127.0.0.1", "http://[::1]")) else ("hosted" if url else "not connected")
+    return url, saved.get("api_key", ""), mode
+
+
 def _decode_media_base64(value: str) -> bytes:
     text = str(value or "").strip()
     if text.startswith("data:") and "," in text:
@@ -641,8 +658,7 @@ def generate_image(prompt: str) -> str:
         raise ValueError("Remove private keys or passwords from the image description.")
     if not safe_prompt:
         raise ValueError("Describe the image you want to create.")
-    endpoint = LOCAL_IMAGE_API_URL or IMAGE_API_URL
-    key = LOCAL_IMAGE_API_KEY if LOCAL_IMAGE_API_URL else IMAGE_API_KEY
+    endpoint, key, _mode = _media_service_settings("image")
     if not endpoint:
         return "Image generation is not connected yet. Add a compatible local or hosted image-generation API endpoint. A normal chat model alone cannot create image files."
     return _call_media_service(endpoint, key, safe_prompt, "image")
@@ -655,8 +671,7 @@ def generate_video(prompt: str, duration: int = 6, aspect_ratio: str = "16:9") -
         raise ValueError("Remove private keys or passwords from the video description.")
     if not safe_prompt:
         raise ValueError("Describe the video you want to create.")
-    endpoint = LOCAL_VIDEO_API_URL or VIDEO_API_URL
-    key = LOCAL_VIDEO_API_KEY if LOCAL_VIDEO_API_URL else VIDEO_API_KEY
+    endpoint, key, _mode = _media_service_settings("video")
     if not endpoint:
         return "Video generation is not connected yet. Add a compatible local video-generation service or hosted video API. A normal chat model or Ollama text model cannot create video files by itself."
     if aspect_ratio not in {"16:9", "9:16", "1:1", "4:3", "3:4"}:
@@ -919,8 +934,8 @@ def active_tools() -> list:
     out = []
     for t in TOOLS:
         n = t["function"]["name"]
-        if (n in off or (n == "generate_image" and not (IMAGE_API_URL or LOCAL_IMAGE_API_URL))
-                or (n == "generate_video" and not (VIDEO_API_URL or LOCAL_VIDEO_API_URL))
+        if (n in off or (n == "generate_image" and not _media_service_settings("image")[0])
+                or (n == "generate_video" and not _media_service_settings("video")[0])
                 or (n.startswith("mcp_") and not has_mcp) or (n == "use_skill" and not has_skills)):
             continue
         out.append(t)
@@ -2177,13 +2192,35 @@ def design_starter_project_export(name: str):
                              headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
+@app.get("/api/media/config")
+def media_config():
+    return media_services.public_config()
+
+
+@app.post("/api/media/config")
+async def update_media_config(request: Request):
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise ValueError("Media settings must be an object.")
+        saved = {}
+        for kind in ("image", "video"):
+            item = payload.get(kind)
+            if not isinstance(item, dict):
+                continue
+            # A blank key leaves an existing saved key unchanged.
+            saved[kind] = media_services.set_service(kind, item.get("url", ""), item.get("api_key", ""))
+        return {"saved": saved, "config": media_services.public_config()}
+    except (ValueError, TypeError) as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
 @app.get("/api/media/status")
 def media_status():
+    config = media_services.public_config()
     return {
-        "image_generation": {"configured": bool(IMAGE_API_URL or LOCAL_IMAGE_API_URL),
-                             "mode": "local" if LOCAL_IMAGE_API_URL else ("hosted" if IMAGE_API_URL else "not connected")},
-        "video_generation": {"configured": bool(LOCAL_VIDEO_API_URL or VIDEO_API_URL),
-                             "mode": "local" if LOCAL_VIDEO_API_URL else ("hosted" if VIDEO_API_URL else "not connected")},
+        "image_generation": config["image"],
+        "video_generation": config["video"],
         "image_search": {"openverse": True, "unsplash": bool(os.getenv("UNSPLASH_ACCESS_KEY"))},
         "web_search": {"configured": DDGS is not None},
     }
