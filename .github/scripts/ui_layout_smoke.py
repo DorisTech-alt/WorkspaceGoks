@@ -792,8 +792,16 @@ def main():
             page.locator("#studio-properties input[type=text]").first.fill("QA visual synced back")
             page.locator("#studio-sync-visual-source").click()
             page.locator('[data-code-file="studio-html-code"]').click()
-            if "QA visual synced back" not in page.locator("#studio-html-code").input_value():
-                raise AssertionError("Visual edits were not synchronised back into the source.")
+            synced_html = page.locator("#studio-html-code").input_value()
+            if "QA visual synced back" not in synced_html:
+                note_text = page.locator("#studio-note").inner_text() if page.locator("#studio-note").count() else "(no note)"
+                property_value = page.locator("#studio-properties input[type=text]").first.input_value()
+                raise AssertionError(
+                    "Visual edits were not synchronised back into the source. "
+                    f"note={note_text!r}, property={property_value!r}, "
+                    f"source_contains_old={'QA source heading' in synced_html}, "
+                    f"source_length={len(synced_html)}, source_start={synced_html[:700]!r}"
+                )
             page.locator('[data-code-file="studio-js-code"]').click()
             if "JavaScript preview executed" not in page.locator("#studio-js-code").input_value() and "goks-live-js-proof" not in page.locator("#studio-js-code").input_value():
                 raise AssertionError("Visual-to-source sync unexpectedly removed the user's JavaScript.")
