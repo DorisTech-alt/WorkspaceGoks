@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
   const uid = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : "node" + Date.now() + Math.random().toString(16).slice(2));
-  const allowedStyles = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","maxWidth","objectFit","display","gap","gridTemplateColumns","minHeight","letterSpacing","lineHeight"];
+  const allowedStyles = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","height","maxWidth","maxHeight","minWidth","minHeight","objectFit","objectPosition","aspectRatio","display","gap","gridTemplateColumns","letterSpacing","lineHeight"];
   let doc = {
     id: uid(), title: "Commerce storefront concept", theme: "light",
     nodes: [
@@ -255,7 +255,7 @@
   let sourceEdited = false;
   let sourcePreviewTimer = null;
   let sourcePreviewWidth = 1280;
-  const sourceStyleKeys = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","maxWidth","objectFit","display","gap","gridTemplateColumns","minHeight","letterSpacing","lineHeight"];
+  const sourceStyleKeys = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","height","maxWidth","maxHeight","minWidth","minHeight","objectFit","objectPosition","aspectRatio","display","gap","gridTemplateColumns","letterSpacing","lineHeight"];
   function syntaxTokenClass(token, language) {
     if (language === "html") {
       if (/^<!--/.test(token)) return "goks-syntax-comment";
@@ -745,6 +745,20 @@
       mediaButton.type = "button"; mediaButton.className = "studio-action"; mediaButton.textContent = "Browse image library";
       mediaButton.onclick = () => $("studio-media-search").focus();
       box.append(mediaButton);
+      const fit = document.createElement("select");
+      [["contain","Fit entire image"],["cover","Fill frame (crop)"],["fill","Stretch to frame"],["scale-down","Fit without enlarging"]].forEach(([value,title]) => {
+        const option=document.createElement("option");option.value=value;option.textContent=title;fit.append(option);
+      });
+      fit.value=node.styles?.objectFit||"contain";
+      fit.addEventListener("change",()=>{node.styles={...(node.styles||{}),objectFit:fit.value};renderCanvas();});
+      box.append(label("Image fit",fit));
+      const frameHeight=input("text",node.styles?.height||"320px");
+      frameHeight.placeholder="e.g. 320px or auto";
+      frameHeight.addEventListener("change",()=>{
+        if(!/^(auto|\\d+(?:\\.\\d+)?(?:px|rem|vh|vw|%))$/.test(frameHeight.value.trim())){note("Use auto, px, rem, vh, vw or % for image height.",true);return;}
+        node.styles={...(node.styles||{}),height:frameHeight.value.trim()};renderCanvas();
+      });
+      box.append(label("Image frame height",frameHeight));
     }
     if (node.type !== "section") {
       const size = input("text", node.styles?.fontSize || (node.type === "heading" ? "48px" : "16px"));
@@ -909,8 +923,8 @@
       heading:{text:"Your next headline",styles:{fontSize:"42px",fontWeight:"700",color:"#17232b"}},
       paragraph:{text:"Add a short, useful description to help people understand this section.",styles:{fontSize:"16px",color:"#64727a"}},
       button:{text:"Shop now",styles:{backgroundColor:"#17232b",color:"#ffffff",padding:"13px 20px",borderRadius:"999px"}},
-      image:{text:"",alt:"Describe this image",src:"",styles:{borderRadius:"14px",objectFit:"cover"}},
-      product:{text:"",alt:"Product name",src:"",styles:{borderRadius:"14px"}}
+      image:{text:"",alt:"Describe this image",src:"",styles:{width:"100%",height:"320px",borderRadius:"14px",objectFit:"contain"}},
+      product:{text:"",alt:"Product name",src:"",styles:{width:"100%",height:"300px",borderRadius:"14px",objectFit:"contain"}}
     };
     const selected=currentNode();
     const parent_id=selected?.type==="section"?selected.id:(selected?.parent_id||null);
@@ -930,9 +944,11 @@
         license:asset.license||"",license_url:asset.license_url||""};
       if(current && (current.type==="image" || current.type==="product")) {
         Object.assign(current,imageData);
+        current.styles={...(current.styles||{}),width:"100%",height:current.styles?.height||"320px",
+          maxWidth:"100%",objectFit:current.styles?.objectFit||"contain"};
       } else {
         const node={id:uid(),type:"image",text:"",...imageData,
-          styles:{width:"100%",maxWidth:"100%",borderRadius:"14px",objectFit:"cover"}};
+          styles:{width:"100%",height:"320px",maxWidth:"100%",borderRadius:"14px",objectFit:"contain"}};
         node.parent_id=currentNode()?.type==="section"?currentNode().id:(currentNode()?.parent_id||null);
         doc.nodes.push(node); selectedId=node.id;
       }
@@ -991,7 +1007,7 @@
       reader.onload=()=>resolve(String(reader.result).split(",",2)[1]||"");reader.readAsDataURL(file);
     });
     const saved=await request("/api/design/assets/upload",{method:"POST",body:JSON.stringify({filename:file.name,mime_type:file.type,data_base64:encoded,alt:file.name.replace(/\.[^.]+$/,"")})});
-    const node={id:uid(),type:"image",text:"",src:saved.src,alt:saved.alt||file.name,provider:"local upload",attribution:"",source_url:"",creator_url:"",styles:{width:"100%",borderRadius:"14px",objectFit:"cover"}};
+    const node={id:uid(),type:"image",text:"",src:saved.src,alt:saved.alt||file.name,provider:"local upload",attribution:"",source_url:"",creator_url:"",styles:{width:"100%",height:"320px",borderRadius:"14px",objectFit:"contain"}};
     const selected=currentNode();node.parent_id=selected?.type==="section"?selected.id:(selected?.parent_id||null);
     doc.nodes.push(node);selectedId=node.id;render();await loadLocalAssets();
     note("Image copied into your active workspace: design-assets/"+saved.filename);
@@ -1209,6 +1225,17 @@
       requestAnimationFrame(layoutPreview);
     });
     const previewWrap=$("studio-frame-wrap");
+    if(previewWrap) {
+      previewWrap.addEventListener("dragover",event=>{
+        if(Array.from(event.dataTransfer?.types||[]).includes("Files"))event.preventDefault();
+      });
+      previewWrap.addEventListener("drop",event=>{
+        const files=Array.from(event.dataTransfer?.files||[]).filter(file=>file.type.startsWith("image/"));
+        if(!files.length)return;
+        event.preventDefault();
+        uploadImage(files[0]).catch(error=>note(error.message,true));
+      });
+    }
     if(previewWrap && typeof ResizeObserver!=="undefined")new ResizeObserver(layoutPreview).observe(previewWrap);
     window.addEventListener("resize",layoutPreview);
     updateZoomUI();
