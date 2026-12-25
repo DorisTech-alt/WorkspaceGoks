@@ -1496,6 +1496,62 @@ def export_vue_document(data: dict) -> bytes:
 
 
 
+
+def _write_saved_page_sources(archive, pages: list[dict], asset_root: str = "../assets/") -> int:
+    """Include editable per-page HTML, CSS and JavaScript source snapshots."""
+    written = 0
+    for index, page in enumerate(pages):
+        source = page.get("source") if isinstance(page.get("source"), dict) else {}
+        html_source = str(source.get("html") or "")
+        css_source = str(source.get("css") or "")
+        js_source = str(source.get("js") or "")
+        if not (html_source or css_source or js_source):
+            continue
+        slug = page.get("slug") or ("page-" + str(index + 1))
+        root_page = index == 0
+        if root_page:
+            html_path, css_path, js_path = "source/index.html", "source/styles.css", "source/script.js"
+            css_href, js_href = "styles.css", "script.js"
+            asset_path = asset_root
+        else:
+            html_path = "source/pages/" + slug + ".html"
+            css_path = "source/pages/styles-" + slug + ".css"
+            js_path = "source/pages/script-" + slug + ".js"
+            css_href, js_href = "styles-" + slug + ".css", "script-" + slug + ".js"
+            asset_path = "../" + asset_root
+        if html_source:
+            html_source = re.sub(
+                r'(<link\b[^>]*href=["\'])styles\.css(["\'])',
+                lambda match: match.group(1) + css_href + match.group(2),
+                html_source,
+                flags=re.I,
+            )
+            html_source = re.sub(
+                r'(<script\b[^>]*src=["\'])script\.js(["\'])',
+                lambda match: match.group(1) + js_href + match.group(2),
+                html_source,
+                flags=re.I,
+            )
+            html_source = html_source.replace("/files/design-assets/", asset_path)
+            archive.writestr(html_path, html_source)
+            written += 1
+        if css_source:
+            archive.writestr(css_path, css_source.replace("/files/design-assets/", asset_path))
+            written += 1
+        if js_source:
+            archive.writestr(js_path, js_source.replace("/files/design-assets/", asset_path))
+            written += 1
+    if written:
+        archive.writestr(
+            "source/README.md",
+            "# Saved page source\n\n"
+            "These are the HTML, CSS and JavaScript files saved for each Visual Studio page. "
+            "The generated website in the project root is ready to preview. Open source/index.html "
+            "to continue code-first editing. Additional page HTML files are in source/pages/.\n",
+        )
+    return written
+
+
 def _document_all_nodes(doc: dict) -> list[dict]:
     pages = doc.get("pages") or []
     if pages:
