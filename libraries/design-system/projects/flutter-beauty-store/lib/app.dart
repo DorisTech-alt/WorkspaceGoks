@@ -20,12 +20,6 @@ class _LumaAppState extends State<LumaApp> {
 
   void _addToBag(Product product) {
     setState(() => _bag.add(product));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${product.name} added to your bag'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   @override
