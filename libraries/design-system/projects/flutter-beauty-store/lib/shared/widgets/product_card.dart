@@ -71,7 +71,7 @@ class ProductCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
             child: Row(
               children: <Widget>[
-                Text('$ ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('\$ ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800)),
                 const Spacer(),
                 IconButton.filledTonal(
                   tooltip: 'Add ${product.name} to bag',
