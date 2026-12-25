@@ -1,741 +1,1375 @@
-"""Goks design library: tokens, components, accessibility checks, proposals and developer exports.
+"""Visual design studio: licensed image discovery, local assets, editable design docs and code export."""
+from __future__ import annotations
 
-Everything lives as plain files in libraries/design-system so people and other AI tools can read and edit them.
-"""
-import html as _html
+import base64
+import hashlib
+import html
 import io
 import json
+import mimetypes
+import os
 import re
-import sys
 import time
+import uuid
 import zipfile
-from html.parser import HTMLParser
+from pathlib import Path
+from urllib.parse import urlparse
 
-from paths import DATA
+import httpx
+import design_lib
+from paths import DATA, WORKSPACE_DEFAULT
 
-LIB = DATA / "libraries" / "design-system"
-COMPONENTS = LIB / "components"
-TEMPLATES = LIB / "templates"
-PROJECTS = LIB / "projects"
-PRESETS = LIB / "presets"
-PATTERNS = LIB / "patterns"
-VERSIONS = LIB / "versions"
-PROPOSALS = LIB / "proposals"
-REFERENCES_FILE = LIB / "references.json"
-for _d in (COMPONENTS, TEMPLATES, PROJECTS, PRESETS, PATTERNS, VERSIONS, PROPOSALS):
-    _d.mkdir(parents=True, exist_ok=True)
-
-CATEGORY_ORDER = ["Foundations", "Controls", "Feedback", "Navigation", "Layout and data", "Goks", "Pages and flows"]
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9\-]{0,40}$")
-
-
-# ---------- tokens ----------
-def load_tokens() -> dict:
-    return json.loads((LIB / "tokens.json").read_text("utf-8"))
-
-
-def _luminance(hexcolor: str) -> float:
-    h = hexcolor.lstrip("#")
-    ch = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in ch]
-    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+ROOT = DATA / "design_studio"
+DOCS = ROOT / "documents"
+COMPONENTS = ROOT / "components"
+MANIFEST = ROOT / "assets.json"
+MAX_ASSET_BYTES = 15 * 1024 * 1024
+ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
+ALLOWED_STYLE_KEYS = {
+    "color", "backgroundColor", "fontSize", "fontWeight", "textAlign", "padding",
+    "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
+    "borderRadius", "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth",
+    "objectFit", "objectPosition", "aspectRatio", "display", "gap",
+    "gridTemplateColumns", "letterSpacing", "lineHeight",
+}
+IMAGE_SIGNATURES = {
+    "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
+    "image/png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
+    "image/webp": lambda b: len(b) > 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP",
+    "image/gif": lambda b: b.startswith((b"GIF87a", b"GIF89a")),
+    "image/avif": lambda b: len(b) > 12 and b[4:12] in (b"ftypavif", b"ftypavis"),
+}
 
 
-def contrast(a: str, b: str) -> float:
-    hi, lo = sorted((_luminance(a), _luminance(b)), reverse=True)
-    return round((hi + 0.05) / (lo + 0.05), 2)
+def _ensure() -> None:
+    DOCS.mkdir(parents=True, exist_ok=True)
+    COMPONENTS.mkdir(parents=True, exist_ok=True)
+    (ROOT / "cache").mkdir(parents=True, exist_ok=True)
 
 
-# (foreground token, background token, minimum ratio, plain description)
-CONTRAST_CHECKS = [
-    ("ink", "bg", 4.5, "Body text on the page"),
-    ("ink", "surface", 4.5, "Body text on cards"),
-    ("inkMuted", "bg", 4.5, "Secondary text on the page"),
-    ("inkMuted", "surface", 4.5, "Secondary text on cards"),
-    ("inkMuted", "surfaceAlt", 4.5, "Secondary text on tinted areas"),
-    ("accent", "bg", 4.5, "Links and accent text on the page"),
-    ("accent", "surface", 4.5, "Links and accent text on cards"),
-    ("onAccent", "accent", 4.5, "Text on primary buttons"),
-    ("onDanger", "danger", 4.5, "Text on danger buttons"),
-    ("success", "surface", 4.5, "Success text"),
-    ("warning", "surface", 4.5, "Warning text"),
-    ("danger", "surface", 4.5, "Error text"),
-    ("focus", "bg", 3.0, "Keyboard focus ring"),
-    ("border", "surface", 3.0, "Input and button borders on cards"),
-    ("border", "bg", 3.0, "Input and button borders on the page"),
-]
+def _clean_query(value: str) -> str:
+    query = " ".join((value or "").split()).strip()
+    if not query or len(query) > 160:
+        raise ValueError("Enter an image search phrase between 1 and 160 characters.")
+    return query
 
 
-def contrast_report(tokens: dict = None) -> list:
-    t = tokens or load_tokens()
-    rows = []
-    for theme in ("light", "dark"):
-        c = t["color"][theme]
-        for fg, bg, minimum, label in CONTRAST_CHECKS:
-            ratio = contrast(c[fg], c[bg])
-            rows.append({"theme": theme, "fg": fg, "bg": bg, "ratio": ratio, "minimum": minimum,
-                         "label": label, "passes": ratio >= minimum})
-    return rows
+def _https_url(value: str) -> str:
+    value = str(value or "").strip()[:1200]
+    parsed = urlparse(value)
+    if parsed.scheme == "https" and parsed.netloc and not parsed.username and not parsed.password and not re.search(r"\s", value):
+        return value
+    return ""
 
 
-def _color_vars(colors: dict) -> str:
-    return "".join(f"  --gk-color-{k}: {v};\n" for k, v in colors.items())
-
-
-def tokens_css(tokens: dict = None) -> str:
-    t = tokens or load_tokens()
-    shared = "".join(f"  --gk-text-{k}: {v}rem;\n" for k, v in t["type"]["scale"].items())
-    shared += "".join(f"  --gk-space-{k}: {v / 16:g}rem;\n" for k, v in t["space"].items())
-    shared += "".join(f"  --gk-radius-{k}: {v}px;\n" for k, v in t["radius"].items())
-    shared += "".join(f"  --gk-weight-{k}: {v};\n" for k, v in t["type"].get("weight", {}).items())
-    shared += "".join(f"  --gk-leading-{k}: {v};\n" for k, v in t["type"].get("leading", {}).items())
-    shared += "".join(f"  --gk-tracking-{k}: {v}em;\n" for k, v in t["type"].get("tracking", {}).items())
-    shared += "".join(f"  --gk-shadow-{k}: {v};\n" for k, v in t.get("shadow", {}).items())
-    shared += "".join(f"  --gk-breakpoint-{k}: {v};\n" for k, v in t.get("layout", {}).get("breakpoints", {}).items())
-    shared += "".join(f"  --gk-motion-{k}: {v};\n" for k, v in t["motion"].items())
-    shared += f"  --gk-font-sans: {t['type']['fontSans']};\n  --gk-font-mono: {t['type']['fontMono']};\n"
-    return (f"/* Goks design tokens {t['version']} */\n:root {{\n{shared}{_color_vars(t['color']['light'])}}}\n"
-            f"[data-theme=\"dark\"] {{\n{_color_vars(t['color']['dark'])}}}\n"
-            f"@media (prefers-color-scheme: dark) {{\n  :root:not([data-theme=\"light\"]) {{\n"
-            f"{_color_vars(t['color']['dark'])}  }}\n}}\n")
-
-
-def tokens_json_text(tokens: dict = None) -> str:
-    return json.dumps(tokens or load_tokens(), indent=2) + "\n"
-
-
-def _dart(hexcolor: str) -> str:
-    return "Color(0xFF" + hexcolor.lstrip("#").upper() + ")"
-
-
-def theme_dart(tokens: dict = None) -> str:
-    t = tokens or load_tokens()
-
-    def scheme(theme: str, brightness: str) -> str:
-        c = t["color"][theme]
-        return (f"ColorScheme(\n    brightness: Brightness.{brightness},\n"
-                f"    primary: {_dart(c['accent'])},\n    onPrimary: {_dart(c['onAccent'])},\n"
-                f"    secondary: {_dart(c['accent'])},\n    onSecondary: {_dart(c['onAccent'])},\n"
-                f"    error: {_dart(c['danger'])},\n    onError: {_dart(c['onDanger'])},\n"
-                f"    surface: {_dart(c['surface'])},\n    onSurface: {_dart(c['ink'])},\n"
-                f"    outline: {_dart(c['border'])},\n    outlineVariant: {_dart(c['line'])},\n  )")
-
-    spacing = "".join(f"  static const double space{k} = {v};\n" for k, v in t["space"].items())
-    radius = "".join(f"  static const double {k} = {v};\n" for k, v in t["radius"].items())
-    sizes = "".join(f"  static const double {k} = {round(v * 16, 2):g};\n" for k, v in t["type"]["scale"].items())
-    return f"""// Generated from the Goks design tokens, version {t['version']}.
-// Do not edit by hand. Change tokens.json and export again.
-import 'package:flutter/material.dart';
-
-class GoksSpacing {{
-{spacing}}}
-
-class GoksRadius {{
-{radius}}}
-
-class GoksTextSize {{
-{sizes}}}
-
-class GoksStatusColors {{
-  const GoksStatusColors({{required this.success, required this.warning}});
-  final Color success;
-  final Color warning;
-  static const light = GoksStatusColors(success: {_dart(t['color']['light']['success'])}, warning: {_dart(t['color']['light']['warning'])});
-  static const dark = GoksStatusColors(success: {_dart(t['color']['dark']['success'])}, warning: {_dart(t['color']['dark']['warning'])});
-}}
-
-ThemeData _buildTheme(ColorScheme scheme, Color background, Color line) {{
-  return ThemeData(
-    useMaterial3: true,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: background,
-    dividerColor: line,
-    visualDensity: VisualDensity.standard,
-    materialTapTargetSize: MaterialTapTargetSize.padded,
-  );
-}}
-
-final ThemeData goksLightTheme = _buildTheme(
-  {scheme('light', 'light')},
-  {_dart(t['color']['light']['bg'])},
-  {_dart(t['color']['light']['line'])},
-);
-
-final ThemeData goksDarkTheme = _buildTheme(
-  {scheme('dark', 'dark')},
-  {_dart(t['color']['dark']['bg'])},
-  {_dart(t['color']['dark']['line'])},
-);
-"""
-
-
-# ---------- components ----------
-def _slug_ok(name: str) -> bool:
-    return bool(NAME_RE.match(name or ""))
-
-
-def get_component(name: str):
-    if not _slug_ok(name):
-        return None
-    f = COMPONENTS / f"{name}.json"
-    return json.loads(f.read_text("utf-8")) if f.exists() else None
-
-
-def all_components() -> list:
-    out = []
-    for f in COMPONENTS.glob("*.json"):
-        try:
-            out.append(json.loads(f.read_text("utf-8")))
-        except ValueError:
-            pass
-    order = {c: i for i, c in enumerate(CATEGORY_ORDER)}
-    return sorted(out, key=lambda c: (order.get(c.get("category"), 99), c.get("title", "")))
-
-
-def list_components() -> list:
-    keys = ("name", "title", "category", "kind", "status", "version", "purpose")
-    return [{k: c.get(k, "") for k in keys} for c in all_components()]
-
-
-def _score_record(record: dict, words: set[str]) -> int:
-    hay = {
-        "name": record.get("name", "") + " " + record.get("title", ""),
-        "purpose": record.get("purpose", "") + " " + record.get("description", ""),
-        "rest": record.get("category", "") + " " + record.get("industry", "") + " " +
-                " ".join(record.get("tags", [])) + " " + record.get("usage", "") + " " +
-                " ".join(record.get("related", [])),
-    }
-    return sum(4 * (w in hay["name"].lower()) + 2 * (w in hay["purpose"].lower()) +
-               (w in hay["rest"].lower()) for w in words)
-
-
-def all_templates() -> list:
-    out = []
-    for f in TEMPLATES.glob("*.json"):
-        try:
-            item = json.loads(f.read_text("utf-8"))
-            item["kind"] = "page-template"
-            out.append(item)
-        except (OSError, ValueError):
-            continue
-    return sorted(out, key=lambda x: (x.get("industry", ""), x.get("title", "")))
-
-
-def get_template(name: str):
-    if not _slug_ok(name):
-        return None
-    f = TEMPLATES / f"{name}.json"
+def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
+    """Search openly licensed commercial-use imagery or Unsplash through its official API."""
+    query = _clean_query(query)
+    provider = (provider or "openverse").lower()
+    page = max(1, min(int(page or 1), 10))
     try:
-        return json.loads(f.read_text("utf-8")) if f.is_file() else None
-    except (OSError, ValueError):
-        return None
+        with httpx.Client(timeout=15, follow_redirects=True, headers={"User-Agent": "WorkspaceGoks-DesignStudio/1.0"}) as client:
+            if provider == "unsplash":
+                key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+                if not key:
+                    return {
+                        "provider": "unsplash", "query": query, "results": [],
+                        "configured": False,
+                        "message": "Unsplash is not connected yet. Set UNSPLASH_ACCESS_KEY in the app environment, restart Goks, and search again. Openverse and local uploads work without this key.",
+                    }
+                response = client.get(
+                    "https://api.unsplash.com/search/photos",
+                    headers={"Authorization": f"Client-ID {key}"},
+                    params={"query": query, "page": page, "per_page": 18, "content_filter": "high"},
+                )
+                response.raise_for_status()
+                payload = response.json()
+                results = []
+                for photo in payload.get("results", []):
+                    user = photo.get("user") or {}
+                    links = photo.get("links") or {}
+                    urls = photo.get("urls") or {}
+                    image_url = _https_url(urls.get("regular") or urls.get("small"))
+                    if not image_url:
+                        continue
+                    username = user.get("username") or ""
+                    profile = (user.get("links") or {}).get("html") or "https://unsplash.com"
+                    if username:
+                        profile = f"https://unsplash.com/@{username}"
+                    joiner = "&" if "?" in profile else "?"
+                    profile += joiner + "utm_source=workspacegoks&utm_medium=referral"
+                    landing = links.get("html") or "https://unsplash.com"
+                    joiner = "&" if "?" in landing else "?"
+                    landing += joiner + "utm_source=workspacegoks&utm_medium=referral"
+                    results.append({
+                        "id": str(photo.get("id", "")), "provider": "unsplash",
+                        "title": photo.get("alt_description") or photo.get("description") or "Unsplash photograph",
+                        "creator": user.get("name") or "Unsplash photographer",
+                        "creator_url": _https_url(profile), "source_url": _https_url(landing),
+                        "src": image_url, "thumbnail": urls.get("small") or image_url,
+                        "width": photo.get("width"), "height": photo.get("height"),
+                        "license": "Unsplash License", "license_url": "https://unsplash.com/license",
+                        "attribution": "Photo by " + (user.get("name") or "the photographer") + " on Unsplash",
+                        "download_location": links.get("download_location"),
+                        "hotlink_required": True,
+                    })
+                return {"provider": provider, "query": query, "results": results, "configured": True, "total": payload.get("total", len(results))}
+            if provider != "openverse":
+                raise ValueError("Choose Openverse or Unsplash as the image source.")
+            response = client.get(
+                "https://api.openverse.org/v1/images/",
+                params={
+                    "q": query, "page": page, "page_size": 18,
+                    "mature": "false", "license_type": "commercial",
+                    "license": ",".join(sorted(ALLOWED_LICENSES)),
+                },
+            )
+            response.raise_for_status()
+            payload = response.json()
+            results = []
+            for photo in payload.get("results", []):
+                license_code = (photo.get("license") or "").lower()
+                image_url = _https_url(photo.get("url") or "")
+                thumb = _https_url(photo.get("thumbnail") or image_url)
+                if license_code not in ALLOWED_LICENSES or not image_url:
+                    continue
+                if not thumb:
+                    thumb = image_url
+                results.append({
+                    "id": str(photo.get("id", "")), "provider": "openverse",
+                    "title": photo.get("title") or "Untitled image",
+                    "creator": photo.get("creator") or "Creator not identified",
+                    "creator_url": _https_url(photo.get("creator_url") or ""),
+                    "source_url": _https_url(photo.get("foreign_landing_url") or photo.get("detail_url") or ""),
+                    "src": image_url, "thumbnail": thumb,
+                    "width": photo.get("width"), "height": photo.get("height"),
+                    "license": license_code.upper() + ((" " + str(photo.get("license_version"))) if photo.get("license_version") else ""),
+                    "license_url": _https_url(photo.get("license_url") or ""),
+                    "attribution": photo.get("attribution") or "",
+                    "hotlink_required": False,
+                })
+            return {"provider": provider, "query": query, "results": results, "configured": True,
+                    "total": payload.get("result_count", len(results)), "page": page}
+    except httpx.HTTPStatusError as exc:
+        code = exc.response.status_code
+        if provider == "unsplash" and code in (401, 403):
+            message = "Unsplash rejected the configured API key. Check UNSPLASH_ACCESS_KEY and the app's API status."
+        elif code == 429:
+            message = "The image provider rate limit has been reached. Wait before searching again."
+        else:
+            message = f"The image provider returned HTTP {code}."
+        return {"provider": provider, "query": query, "results": [], "configured": provider != "unsplash" or bool(os.getenv("UNSPLASH_ACCESS_KEY")), "message": message}
+    except (httpx.HTTPError, ValueError) as exc:
+        if isinstance(exc, ValueError):
+            raise
+        return {"provider": provider, "query": query, "results": [], "message": "Image search is temporarily unavailable. Check the network and try again."}
 
 
-def list_templates() -> list:
-    keys = ("name", "title", "industry", "category", "purpose", "themePreset", "version", "status", "previewHeight", "tags")
-    return [{k: item.get(k, "") for k in keys} for item in all_templates()]
+def trigger_unsplash_insert(download_location: str) -> dict:
+    key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+    if not key:
+        raise ValueError("Unsplash is not connected. Configure UNSPLASH_ACCESS_KEY first.")
+    parsed = urlparse(download_location or "")
+    if parsed.scheme != "https" or parsed.netloc != "api.unsplash.com" or not re.fullmatch(r"/photos/[A-Za-z0-9_-]{3,80}/download", parsed.path):
+        raise ValueError("Invalid Unsplash download-location URL.")
+    with httpx.Client(timeout=12, follow_redirects=True) as client:
+        response = client.get(download_location, headers={"Authorization": f"Client-ID {key}"})
+        response.raise_for_status()
+        data = response.json()
+    return {"ok": True, "photo_id": parsed.path.split("/")[2], "download_event": True, "url": data.get("url")}
 
 
-def get_preset(name: str):
-    if not _slug_ok(name):
-        return None
-    f = PRESETS / f"{name}.json"
+def _manifest() -> list[dict]:
+    _ensure()
     try:
-        return json.loads(f.read_text("utf-8")) if f.is_file() else None
-    except (OSError, ValueError):
-        return None
-
-
-def list_presets() -> list:
-    out = []
-    for f in sorted(PRESETS.glob("*.json")):
-        try:
-            item = json.loads(f.read_text("utf-8"))
-            out.append({k: item.get(k, "") for k in ("name", "title", "description", "font", "version", "industries")} |
-                       {"kind": "theme-preset", "category": "Theme presets"})
-        except (OSError, ValueError):
-            continue
-    return out
-
-
-def list_patterns() -> list:
-    out = []
-    for f in sorted(PATTERNS.glob("*.md")):
-        try:
-            content = f.read_text("utf-8")
-        except OSError:
-            continue
-        lines = [line.strip() for line in content.splitlines() if line.strip()]
-        title = (lines[0].lstrip("# ").strip() if lines else f.stem.replace("-", " ").title())
-        purpose = next((line for line in lines[1:] if not line.startswith("#") and not line.startswith("```")), "")
-        purpose = purpose.lstrip("- *• ").strip()
-        out.append({"name": f.stem, "title": title, "purpose": purpose[:240],
-                    "category": "UX patterns", "kind": "ux-pattern", "tags": f.stem.split("-")})
-    return out
-
-
-def get_pattern(name: str):
-    if not _slug_ok(name):
-        return None
-    f = PATTERNS / f"{name}.md"
-    try:
-        content = f.read_text("utf-8") if f.is_file() else None
-    except OSError:
-        return None
-    if content is None:
-        return None
-    item = next((x for x in list_patterns() if x["name"] == name), {"name": name, "title": name.replace("-", " ").title()})
-    return {**item, "content": content}
-
-
-def preset_tokens(name: str, base: dict | None = None) -> dict:
-    tokens = json.loads(json.dumps(base or load_tokens()))
-    preset = get_preset(name)
-    if preset:
-        for theme in ("light", "dark"):
-            if theme in (preset.get("color") or {}):
-                tokens["color"][theme].update(preset["color"][theme])
-        if preset.get("fontSans"):
-            tokens["type"]["fontSans"] = preset["fontSans"]
-    return tokens
-
-
-def preset_css(name: str, theme: str = "light") -> str:
-    if theme not in ("light", "dark"):
-        theme = "light"
-    tokens = preset_tokens(name)
-    if not get_preset(name):
-        return ""
-    return f":root,[data-theme=\"light\"] {{\n{_color_vars(tokens['color']['light'])}}}\n[data-theme=\"dark\"] {{\n{_color_vars(tokens['color']['dark'])}}}\n"
-
-
-def preview_template_html(name: str, theme: str = "light"):
-    item = get_template(name)
-    if not item:
-        return None
-    theme = theme if theme in ("light", "dark") else "light"
-    preset = item.get("themePreset", "")
-    title = _html.escape(item.get("title", "Goks template"))
-    return (f'<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title>'
-            f"<style>{tokens_css()}{preset_css(preset, theme)}{BASE_CSS}{item.get('css', '')}</style>"
-            f"</head><body>{item.get('html', '')}</body></html>")
-
-
-def template_export(name: str):
-    item = get_template(name)
-    if not item:
-        raise ValueError("Template not found.")
-    preset = item.get("themePreset", "")
-    css = tokens_css() + preset_css(preset) + BASE_CSS + item.get("css", "")
-    page = ("<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">"
-            "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-            f"<title>{_html.escape(item.get('title', name))}</title><link rel=\"stylesheet\" href=\"styles.css\"></head>"
-            f"<body>{item.get('html', '')}</body></html>")
-    readme = (f"# {item.get('title', name)}\n\n{item.get('purpose', '')}\n\n"
-              f"Industry: {item.get('industry', '')}\nTheme preset: {preset or 'base'}\nVersion: {item.get('version', '1.0.0')}\n\n"
-              "This is a front-end starter design, not a connected payment, wallet, trading, or backend implementation. "
-              "Connect validated APIs, authorization, server-side validation, security controls and tests before production use.\n")
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr(f"{name}/index.html", page)
-        z.writestr(f"{name}/styles.css", css)
-        z.writestr(f"{name}/README.md", readme)
-        z.writestr(f"{name}/template.json", json.dumps({k: v for k, v in item.items() if k not in ("html", "css")}, indent=2))
-    return buf.getvalue(), f"goks-template-{name}.zip"
-
-
-
-def list_projects() -> list:
-    """List editable, multi-file starter projects included with the design library."""
-    results = []
-    if not PROJECTS.is_dir():
-        return results
-    for folder in sorted(PROJECTS.iterdir()):
-        if not folder.is_dir() or folder.is_symlink() or not NAME_RE.fullmatch(folder.name):
-            continue
-        manifest_path = folder / "project.json"
-        try:
-            metadata = json.loads(manifest_path.read_text("utf-8"))
-        except (OSError, ValueError):
-            continue
-        files = sorted(
-            path.relative_to(folder).as_posix()
-            for path in folder.rglob("*")
-            if path.is_file() and not path.is_symlink()
-            and not any(part.startswith(".") for part in path.relative_to(folder).parts)
-        )
-        results.append({
-            "name": folder.name,
-            "title": str(metadata.get("title") or folder.name.replace("-", " ").title())[:120],
-            "category": str(metadata.get("category") or "Starter project")[:80],
-            "purpose": str(metadata.get("purpose") or "")[:500],
-            "files": files,
-        })
-    return results
-
-
-def project_export(name: str):
-    """Package one editable starter project while preventing path traversal and symlink inclusion."""
-    if not NAME_RE.fullmatch(str(name or "")):
-        raise ValueError("Choose a valid starter project.")
-    folder = (PROJECTS / name).resolve()
-    if folder.parent != PROJECTS.resolve() or not folder.is_dir():
-        raise ValueError("Starter project not found.")
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
-        count = 0
-        for path in sorted(folder.rglob("*")):
-            if not path.is_file() or path.is_symlink():
-                continue
-            relative = path.relative_to(folder)
-            if any(part.startswith(".") for part in relative.parts):
-                continue
-            if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".svg", ".png", ".jpg", ".jpeg", ".webp"}:
-                continue
-            archive.write(path, f"{name}/{relative.as_posix()}")
-            count += 1
-        if not count:
-            raise ValueError("This starter project does not contain exportable files.")
-    return buffer.getvalue(), f"goks-{name}-starter.zip"
-
-def list_references() -> list:
-    try:
-        records = json.loads(REFERENCES_FILE.read_text("utf-8"))
+        data = json.loads(MANIFEST.read_text("utf-8"))
+        return data if isinstance(data, list) else []
     except (OSError, ValueError):
         return []
-    return [{**x, "kind": "open-source-reference"} for x in records if isinstance(x, dict)]
 
 
-def get_reference(name: str):
-    if not _slug_ok(name):
-        return None
-    return next((x for x in list_references() if x.get("name") == name), None)
-
-def search(query: str, limit: int = 6) -> list:
-    words = {w for w in re.findall(r"[a-z0-9]{2,}", (query or "").lower())}
-    candidates = all_components() + all_templates() + list_presets() + list_patterns() + list_references()
-    scored = []
-    for record in candidates:
-        score = _score_record(record, words)
-        if score or not words:
-            scored.append((score, record))
-    return [record for _, record in sorted(scored, key=lambda x: (-x[0], x[1].get("title", "")))[:max(1, min(limit, 30))]]
+def list_local_assets() -> list[dict]:
+    return [x for x in _manifest() if (Path(x.get("path", "")).is_file())]
 
 
-BASE_CSS = """*{box-sizing:border-box}
-body{margin:0;padding:var(--gk-space-4);background:var(--gk-color-bg);color:var(--gk-color-ink);
-font:var(--gk-text-md)/1.55 var(--gk-font-sans)}
-h1,h2,h3{line-height:1.25;margin:0 0 var(--gk-space-2)}
-.gk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-"""
-
-
-def stylesheet() -> str:
-    parts = [c.get("css", "") for c in all_components() if c.get("status") == "approved"]
-    return "\n".join(p for p in parts if p.strip())
-
-
-def preview_html(name: str, theme: str = "light"):
-    c = get_component(name)
-    if not c:
-        return None
-    theme = theme if theme in ("light", "dark") else "light"
-    return (f'<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1"><title>{_html.escape(c["title"])}</title>'
-            f"<style>{tokens_css()}{BASE_CSS}{stylesheet()}</style></head><body>{c['html']}</body></html>")
-
-
-def _bump(version: str) -> str:
+def upload_asset(filename: str, mime_type: str, encoded: str, alt: str = "") -> dict:
+    """Save a user-provided raster image into the active workspace."""
+    filename = Path(filename or "image").name[:140]
+    mime_type = (mime_type or "").split(";", 1)[0].strip().lower()
+    if mime_type not in IMAGE_SIGNATURES:
+        raise ValueError("Upload a JPEG, PNG, WebP, GIF or AVIF image. SVG and executable formats are not accepted.")
+    if not isinstance(encoded, str) or len(encoded) > (MAX_ASSET_BYTES * 4 // 3) + 16:
+        raise ValueError("Image is larger than the 15 MB upload limit.")
     try:
-        major, minor, _ = (int(x) for x in version.split("."))
-    except ValueError:
-        return "1.0.0"
-    return f"{major}.{minor + 1}.0"
-
-
-def save_component(data: dict) -> dict:
-    """Saves an approved component. The caller is the approval: the user pressing Save, or approving a proposal."""
-    name = (data.get("name") or "").strip().lower()
-    if not _slug_ok(name):
-        raise ValueError("Use a short name with lowercase letters, numbers and dashes, for example date-picker.")
-    if not (data.get("title") or "").strip() or not (data.get("html") or "").strip():
-        raise ValueError("A component needs a title and HTML.")
-    old = get_component(name)
-    comp = {
-        "name": name, "title": data["title"].strip(), "category": data.get("category") or (old or {}).get("category", "Controls"),
-        "kind": data.get("kind") or (old or {}).get("kind", "component"), "status": "approved",
-        "version": _bump(old["version"]) if old else "1.0.0",
-        "purpose": data.get("purpose", "").strip(), "html": data["html"], "css": data.get("css", ""),
-        "usage": data.get("usage", ""), "accessibility": [x for x in data.get("accessibility", []) if str(x).strip()],
-        "responsive": data.get("responsive", (old or {}).get("responsive", "")),
-        "avoid": [x for x in data.get("avoid", (old or {}).get("avoid", [])) if str(x).strip()],
-        "related": data.get("related", (old or {}).get("related", [])),
-        "license": data.get("license") or (old or {}).get("license", "Project-owned"),
-        "source": data.get("source") or (old or {}).get("source", "Goks design system"),
-        "previewHeight": data.get("previewHeight", (old or {}).get("previewHeight", 260)),
-        "defaultSize": data.get("defaultSize", (old or {}).get("defaultSize", "desktop")),
-        "updated": time.strftime("%Y-%m-%d"),
+        data = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError):
+        raise ValueError("The uploaded image data is invalid.")
+    if not data or len(data) > MAX_ASSET_BYTES:
+        raise ValueError("Image is empty or larger than the 15 MB upload limit.")
+    if not IMAGE_SIGNATURES[mime_type](data):
+        raise ValueError("The file contents do not match the declared image type.")
+    ext = mimetypes.guess_extension(mime_type) or ".img"
+    if ext == ".jpe":
+        ext = ".jpg"
+    digest = hashlib.sha256(data).hexdigest()
+    filename = re.sub(r"[^A-Za-z0-9._-]+", "-", Path(filename).stem).strip("-.")[:55] or "image"
+    target_dir = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets"
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / f"{filename}-{digest[:10]}{ext}"
+    target.write_bytes(data)
+    asset = {
+        "id": digest[:20], "name": filename, "filename": target.name, "path": str(target),
+        "src": "/files/design-assets/" + target.name, "mime_type": mime_type,
+        "size": len(data), "alt": " ".join((alt or filename).split())[:240],
+        "provider": "local upload", "license": "User-provided", "created_at": int(time.time()),
     }
-    if old:
-        (VERSIONS / name).mkdir(exist_ok=True)
-        (VERSIONS / name / f"{old['version']}.json").write_text(json.dumps(old, indent=2), "utf-8")
-    (COMPONENTS / f"{name}.json").write_text(json.dumps(comp, indent=2), "utf-8")
-    return {"name": name, "version": comp["version"]}
+    rows = [x for x in _manifest() if x.get("id") != asset["id"]]
+    rows.insert(0, asset)
+    MANIFEST.write_text(json.dumps(rows[:500], indent=2), "utf-8")
+    return asset
 
 
-def version_history(name: str) -> list:
-    d = VERSIONS / name
-    return sorted(p.stem for p in d.glob("*.json")) if d.is_dir() and _slug_ok(name) else []
-
-
-# ---------- accessibility and token checks ----------
-VOID = {"img", "input", "br", "hr", "meta", "link", "source", "col", "area", "wbr"}
-NON_TEXT_INPUTS = {"hidden", "submit", "button", "reset", "image"}
-
-
-class _Scan(HTMLParser):
-    def __init__(self):
-        super().__init__(convert_charrefs=True)
-        self.stack, self.els = [], []
-
-    def handle_starttag(self, tag, attrs):
-        el = {"tag": tag, "a": dict(attrs), "text": "", "in_label": any(s["tag"] == "label" for s in self.stack),
-              "hidden": any(s["a"].get("aria-hidden") == "true" for s in self.stack) or dict(attrs).get("aria-hidden") == "true"}
-        self.els.append(el)
-        if tag not in VOID:
-            self.stack.append(el)
-
-    def handle_startendtag(self, tag, attrs):
-        self.handle_starttag(tag, attrs)
-        if tag not in VOID and self.stack and self.stack[-1]["tag"] == tag:
-            self.stack.pop()
-
-    def handle_endtag(self, tag):
-        for i in range(len(self.stack) - 1, -1, -1):
-            if self.stack[i]["tag"] == tag:
-                del self.stack[i:]
-                break
-
-    def handle_data(self, data):
-        if self.stack and not self.stack[-1]["hidden"]:
-            for el in self.stack:
-                el["text"] += data
-
-
-def check_html(markup: str) -> list:
-    """Static accessibility checks. They catch common mistakes but do not replace testing with a screen reader."""
-    p = _Scan()
-    p.feed(markup or "")
-    issues = []
-
-    def add(level, message, tag):
-        issues.append({"level": level, "message": message, "where": f"<{tag}>"})
-
-    labelled = {e["a"].get("for") for e in p.els if e["tag"] == "label" and e["a"].get("for")}
-    seen_ids, last_heading = set(), 0
-    for e in p.els:
-        t, a = e["tag"], e["a"]
-        name = (e["text"].strip() or a.get("aria-label") or a.get("aria-labelledby") or a.get("title") or "").strip()
-        if a.get("id"):
-            if a["id"] in seen_ids:
-                add("error", f'The id "{a["id"]}" is used twice, which breaks label and description links.', t)
-            seen_ids.add(a["id"])
-        if t == "img" and "alt" not in a:
-            add("error", 'This image has no alt text. Describe it, or use alt="" if it is only decoration.', t)
-        if t == "svg" and not e["hidden"] and not (a.get("aria-label") or a.get("aria-labelledby") or a.get("role")):
-            add("warning", 'This graphic has no name. Hide it with aria-hidden="true" or give it an aria-label.', t)
-        if (t == "button" or (t == "a" and "href" in a) or a.get("role") == "button") and not name:
-            add("error", "This control has no visible text or accessible name, so a screen reader cannot announce it.", t)
-        if t in ("input", "select", "textarea") and a.get("type", "text") not in NON_TEXT_INPUTS:
-            if not (a.get("aria-label") or a.get("aria-labelledby") or a.get("id") in labelled or e["in_label"]):
-                add("error", "This form field has no label. Connect a <label for> to it, or add aria-label.", t)
-        if (t == "dialog" or a.get("role") in ("dialog", "alertdialog")) and not (a.get("aria-label") or a.get("aria-labelledby")):
-            add("error", "This dialog has no name. Add aria-labelledby that points to its heading.", t)
-        if t == "table" and not (a.get("aria-label") or a.get("aria-labelledby")) and not any(
-                x["tag"] == "caption" for x in p.els):
-            add("warning", "This table has no caption or label that says what it shows.", t)
-        if re.fullmatch(r"h[1-6]", t):
-            level = int(t[1])
-            if last_heading and level > last_heading + 1:
-                add("warning", f"The heading jumps from level {last_heading} to level {level}. Keep headings in order.", t)
-            last_heading = level
-        if a.get("tabindex", "0").lstrip("-").isdigit() and int(a.get("tabindex", "0")) > 0:
-            add("warning", "A positive tabindex changes the natural keyboard order. Use 0 or -1.", t)
-        if "onclick" in a and t in ("div", "span") and not (a.get("role") and "tabindex" in a):
-            add("warning", "A click handler on a non-interactive element is not reachable by keyboard. Use a <button>.", t)
-        if "style" in a and re.search(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", a["style"]):
-            add("warning", "Fixed colours in a style attribute skip the design tokens. Use var(--gk-color-...).", t)
-    return issues
-
-
-def check_css(css: str) -> list:
-    issues = []
-    if re.search(r"#[0-9a-fA-F]{3,8}\b|(?<![\w-])rgba?\(", css or ""):
-        issues.append({"level": "warning", "where": "css",
-                       "message": "Fixed colours skip the design tokens and break dark mode. Use var(--gk-color-...)."})
-    if re.search(r"outline\s*:\s*(none|0)\b", css or "") and "focus-visible" not in (css or ""):
-        issues.append({"level": "error", "where": "css",
-                       "message": "Removing the focus outline hides where the keyboard is. Add a :focus-visible style."})
-    if re.search(r"font-size\s*:\s*\d+(\.\d+)?px", css or ""):
-        issues.append({"level": "warning", "where": "css",
-                       "message": "Pixel font sizes ignore the user's text size setting. Use rem and the --gk-text-* tokens."})
-    return issues
-
-
-def check_all(markup: str, css: str = "") -> list:
-    return check_html(markup) + check_css(css)
-
-
-# ---------- proposals (the assistant suggests, the user approves) ----------
-def propose(data: dict, reason: str = "") -> dict:
-    name = (data.get("name") or "").strip().lower()
-    if not _slug_ok(name):
-        raise ValueError("Use a short name with lowercase letters, numbers and dashes.")
-    issues = check_all(data.get("html", ""), data.get("css", ""))
-    errors = [i for i in issues if i["level"] == "error"]
-    if errors:
-        return {"saved": False, "issues": issues}
-    pid = f"{int(time.time())}-{name}"
-    rec = {"id": pid, "status": "pending", "created": time.strftime("%Y-%m-%d %H:%M"), "reason": reason,
-           "issues": issues, "component": {**data, "name": name}, "isUpdate": get_component(name) is not None}
-    (PROPOSALS / f"{pid}.json").write_text(json.dumps(rec, indent=2), "utf-8")
-    return {"saved": True, "id": pid, "issues": issues}
-
-
-def _proposal_file(pid: str):
-    return PROPOSALS / (re.sub(r"[^\w\-]", "", pid) + ".json")
-
-
-def list_proposals() -> list:
-    out = []
-    for f in sorted(PROPOSALS.glob("*.json")):
-        try:
-            rec = json.loads(f.read_text("utf-8"))
-        except ValueError:
+def _safe_document(data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError("Design document must be an object.")
+    title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
+    nodes = data.get("nodes") if isinstance(data.get("nodes"), list) else []
+    if len(nodes) > 250:
+        raise ValueError("A design can contain at most 250 elements.")
+    clean_nodes, seen_ids = [], set()
+    for item in nodes:
+        if not isinstance(item, dict):
             continue
-        if rec.get("status") == "pending":
-            out.append(rec)
-    return out
+        kind = item.get("type")
+        if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template", "library_component"}:
+            continue
+        template_id = ""
+        template_title = ""
+        library_component_id = ""
+        if kind == "template":
+            template_id = str(item.get("template_id") or "").strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", template_id):
+                continue
+            approved_template = design_lib.get_template(template_id)
+            if not approved_template or approved_template.get("status") != "approved":
+                continue
+            template_title = " ".join(str(approved_template.get("title") or template_id).split())[:120]
+        if kind == "library_component":
+            library_component_id = str(item.get("library_component_id") or item.get("component_id") or "").strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", library_component_id):
+                continue
+            approved_component = design_lib.get_component(library_component_id)
+            if not approved_component or approved_component.get("status") != "approved":
+                continue
+        styles = item.get("styles") if isinstance(item.get("styles"), dict) else {}
+        safe_styles = {}
+        for key, value in styles.items():
+            if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
+                continue
+            value = str(value).strip()[:80]
+            if re.search(r"[;{}]|url\s*\(|expression|javascript", value, re.I):
+                continue
+            safe_styles[key] = value
+        requested_id = str(item.get("id") or "")
+        node_id = requested_id if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", requested_id) and requested_id not in seen_ids else uuid.uuid4().hex
+        seen_ids.add(node_id)
+        node = {
+            "id": node_id,
+            "type": kind, "text": str(item.get("text") or "")[:1200],
+            "src": str(item.get("src") or "")[:3000], "alt": str(item.get("alt") or "")[:240],
+            "styles": safe_styles, "attribution": str(item.get("attribution") or "")[:800],
+            "source_url": _https_url(item.get("source_url") or ""),
+            "creator_url": _https_url(item.get("creator_url") or ""),
+            "provider": str(item.get("provider") or "")[:40],
+            "creator": str(item.get("creator") or "")[:160],
+            "license": str(item.get("license") or "")[:80],
+            "license_url": _https_url(item.get("license_url") or ""),
+            "parent_id": str(item.get("parent_id") or "")[:64] or None,
+            "component_id": str(item.get("component_id") or "")[:48],
+            "component_name": " ".join(str(item.get("component_name") or "").split())[:80],
+            "template_id": template_id,
+            "template_title": template_title,
+            "library_component_id": library_component_id,
+            "library_component_title": (" ".join(str(design_lib.get_component(library_component_id).get("title") or library_component_id).split())[:120] if library_component_id else ""),
+        }
+        local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\" not in node["src"]
+        if node["src"] and not (_https_url(node["src"]) or local_src):
+            node["src"] = ""
+        clean_nodes.append(node)
+
+    by_id = {node["id"]: node for node in clean_nodes}
+    for node in clean_nodes:
+        parent_id = node["parent_id"]
+        parent = by_id.get(parent_id or "")
+        if parent is None or parent["type"] != "section" or parent_id == node["id"]:
+            node["parent_id"] = None
+    # Reject circular and excessively deep nesting instead of allowing recursive renderers to loop.
+    for node in clean_nodes:
+        visited = {node["id"]}
+        parent_id = node["parent_id"]
+        depth = 0
+        while parent_id:
+            if parent_id in visited or depth >= 20:
+                node["parent_id"] = None
+                break
+            visited.add(parent_id)
+            parent = by_id.get(parent_id)
+            parent_id = parent["parent_id"] if parent else None
+            depth += 1
+
+    doc_id = str(data.get("id") or uuid.uuid4().hex)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id):
+        doc_id = uuid.uuid4().hex
+    return {"id": doc_id, "title": title, "updated_at": int(time.time()),
+            "theme": data.get("theme") if data.get("theme") in ("light", "dark") else "light",
+            "nodes": clean_nodes}
 
 
-def decide(pid: str, approve: bool) -> dict:
-    f = _proposal_file(pid)
-    if not f.exists():
-        raise ValueError("That proposal no longer exists.")
-    rec = json.loads(f.read_text("utf-8"))
-    result = {}
-    if approve:
-        result = save_component(rec["component"])
-    rec["status"] = "approved" if approve else "rejected"
-    rec["decided"] = time.strftime("%Y-%m-%d %H:%M")
-    f.write_text(json.dumps(rec, indent=2), "utf-8")
-    return result
+def _component_slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", (name or "").lower()).strip("-")[:48]
 
 
-# ---------- developer export ----------
-def build_export():
-    t = load_tokens()
-    comps = [c for c in all_components() if c.get("status") == "approved"]
-    css_all = tokens_css(t) + BASE_CSS + stylesheet()
-    files = {
-        "tokens.json": tokens_json_text(t), "tokens.css": tokens_css(t), "goks_theme.dart": theme_dart(t),
-        "components.css": BASE_CSS + stylesheet(),
-        "references.json": json.dumps(list_references(), indent=2) + "\n",
-    }
-    docs = [f"# Goks design system {t['version']}\n", "Reusable interface parts. Use the tokens, not fixed colours.\n"]
-    catalog = ""
-    for c in comps:
-        files[f"components/{c['name']}.html"] = c["html"] + "\n"
-        docs.append(f"\n## {c['title']} (v{c['version']})\n\n{c.get('purpose', '')}\n")
-        if c.get("usage"):
-            docs.append(f"\n**Usage.** {c['usage']}\n")
-        if c.get("accessibility"):
-            docs.append("\n**Accessibility**\n\n" + "\n".join(f"- {x}" for x in c["accessibility"]) + "\n")
-        if c.get("avoid"):
-            docs.append("\n**Avoid**\n\n" + "\n".join(f"- {x}" for x in c["avoid"]) + "\n")
-        catalog += f'<section><h2>{_html.escape(c["title"])}</h2>{c["html"]}</section><hr>'
-    files["README.md"] = "".join(docs)
-    template_docs = ["\n# Page templates\n", "These are project-owned HTML/CSS starter layouts. They do not implement backend transactions or business logic.\n"]
-    for item in all_templates():
-        page_css = tokens_css(t) + preset_css(item.get("themePreset", "")) + BASE_CSS + item.get("css", "")
-        page_html = ("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                     f"<title>{_html.escape(item.get('title', item['name']))}</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body>{item.get('html', '')}</body></html>")
-        files[f"templates/{item['name']}/index.html"] = page_html
-        files[f"templates/{item['name']}/styles.css"] = page_css
-        files[f"templates/{item['name']}/template.json"] = json.dumps({k: v for k, v in item.items() if k not in ("html", "css")}, indent=2)
-        template_docs.append(f"\n## {item.get('title', item['name'])}\n\n{item.get('industry', '')} · {item.get('purpose', '')}\n\nTheme preset: {item.get('themePreset', 'base')}\n")
-    files["TEMPLATES.md"] = "".join(template_docs)
-    project_docs = ["# Editable starter projects\\n\\nEach folder contains real source files you can open and change in VS Code.\\n"]
-    for project in list_projects():
-        root = PROJECTS / project["name"]
-        for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.is_symlink():
-                continue
-            relative = path.relative_to(root)
-            if any(part.startswith(".") for part in relative.parts):
-                continue
-            if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".svg", ".png", ".jpg", ".jpeg", ".webp"}:
-                continue
-            output_name = f"projects/{project['name']}/{relative.as_posix()}"
-            if path.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}:
-                continue
-            files[output_name] = path.read_text("utf-8")
-        project_docs.append(f"\\n## {project['title']}\\n\\n{project['purpose']}\\n\\nFiles: " + ", ".join(project["files"]) + "\\n")
-    files["STARTER_PROJECTS.md"] = "".join(project_docs)
-    pattern_docs = ["# UX patterns and playbooks\n", "Reusable interaction guidance for production-facing interfaces.\n"]
-    for pattern in list_patterns():
-        item = get_pattern(pattern["name"])
-        files[f"patterns/{pattern['name']}.md"] = item["content"]
-        pattern_docs.append(f"\n- **{pattern['title']}** — {pattern.get('purpose', '')}\n")
-    files["UX_PATTERNS.md"] = "".join(pattern_docs)
-    for preset_file in PRESETS.glob("*.json"):
+def save_component(name: str, title: str, nodes: list) -> dict:
+    _ensure()
+    slug = _component_slug(name)
+    if not slug:
+        raise ValueError("A reusable component needs a name.")
+    if not isinstance(nodes, list) or not nodes or len(nodes) > 100:
+        raise ValueError("Select between 1 and 100 elements to save as a component.")
+    safe = _safe_document({"id": uuid.uuid4().hex, "title": title or name, "nodes": nodes})
+    roots = [node for node in safe["nodes"] if not node["parent_id"]]
+    if not roots:
+        raise ValueError("A reusable component needs at least one root element.")
+    record = {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+              "updated_at": int(time.time()), "version": 1}
+    path = COMPONENTS / f"{slug}.json"
+    if path.is_file():
         try:
-            files[f"presets/{preset_file.name}"] = preset_file.read_text("utf-8")
-        except OSError:
+            previous = json.loads(path.read_text("utf-8"))
+            record["version"] = int(previous.get("version", 1)) + 1
+        except (OSError, ValueError, TypeError):
             pass
-    secret_patterns = [r"-----BEGIN (?:RSA |OPENSSH |EC )?PRIVATE KEY-----", r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})", r"(?i)(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\s*[:=]\s*[\"'](?!\$\{)(?!your-|example|placeholder|changeme)[A-Za-z0-9_./+=-]{12,}[\"']"]
-    for output_name, output_text in files.items():
-        if any(re.search(pattern, output_text) for pattern in secret_patterns):
-            raise ValueError(f"Export blocked: {output_name} appears to contain a private key or recognized credential. Remove it before exporting.")
-    files["catalog.html"] = (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Goks components</title>'
-                             f"<style>{css_all}</style></head><body>{catalog}</body></html>")
-    import subprocess
+    path.write_text(json.dumps(record, indent=2), "utf-8")
+    return {"id": slug, "name": slug, "title": record["title"], "elements": len(record["nodes"]),
+            "updated_at": record["updated_at"], "version": record["version"]}
+
+
+def list_components() -> list[dict]:
+    _ensure()
+    results = []
+    for path in sorted(COMPONENTS.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True):
+        try:
+            item = json.loads(path.read_text("utf-8"))
+            results.append({"id": item.get("id", path.stem), "name": item.get("name", path.stem),
+                            "title": item.get("title", path.stem), "elements": len(item.get("nodes", [])),
+                            "updated_at": item.get("updated_at", 0), "version": item.get("version", 1)})
+        except (OSError, ValueError):
+            continue
+    return results[:100]
+
+
+def get_component(name: str) -> dict | None:
+    slug = _component_slug(name)
+    if not slug:
+        return None
     try:
-        source_commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=LIB.parent.parent,
-            capture_output=True, text=True, timeout=3).stdout.strip() or "not available"
-    except Exception:
-        source_commit = "not available"
-    dependency_versions = {}
-    req = LIB.parent.parent / "requirements.txt"
-    if req.is_file():
-        dependency_versions = {line.strip(): "version not resolved" for line in req.read_text("utf-8", errors="replace").splitlines()
-            if line.strip() and not line.lstrip().startswith("#")}
-    manifest = {
-        "project_name": "Goks design system", "version": t["version"], "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "source_commit": source_commit, "tool_versions": {"python": sys.version.split()[0]},
-        "model_versions": [], "dependency_versions": dependency_versions,
-        "licenses": sorted({c.get("license", "Project-owned") for c in comps}),
-        "supported_outputs": {
-            "implemented_in_this_export": ["HTML", "CSS", "Design tokens JSON", "CSS variables", "Flutter and Dart theme", "Markdown documentation", "Versioned ZIP package"],
-            "not_yet_implemented": ["React and TypeScript", "Tailwind components", "Godot project bundles", "Blender assets", "Generated test suites", "Screenshot and preview capture", "Git-ready project export", "APK packages and build reports"]
+        item = json.loads((COMPONENTS / f"{slug}.json").read_text("utf-8"))
+        safe = _safe_document({"id": uuid.uuid4().hex, "title": item.get("title", slug), "nodes": item.get("nodes", [])})
+        return {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+                "version": item.get("version", 1)}
+    except (OSError, ValueError):
+        return None
+
+
+def _component_slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9-]+", "-", (name or "").lower()).strip("-")[:48]
+
+
+def save_component(name: str, title: str, nodes: list) -> dict:
+    _ensure()
+    slug = _component_slug(name)
+    if not slug:
+        raise ValueError("A reusable component needs a name.")
+    if not isinstance(nodes, list) or not nodes or len(nodes) > 100:
+        raise ValueError("Select between 1 and 100 elements to save as a component.")
+    safe = _safe_document({"id": uuid.uuid4().hex, "title": title or name, "nodes": nodes})
+    roots = [node for node in safe["nodes"] if not node["parent_id"]]
+    if not roots:
+        raise ValueError("A reusable component needs at least one root element.")
+    record = {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+              "updated_at": int(time.time()), "version": 1}
+    path = COMPONENTS / f"{slug}.json"
+    if path.is_file():
+        try:
+            previous = json.loads(path.read_text("utf-8"))
+            record["version"] = int(previous.get("version", 1)) + 1
+        except (OSError, ValueError, TypeError):
+            pass
+    path.write_text(json.dumps(record, indent=2), "utf-8")
+    return {"id": slug, "name": slug, "title": record["title"], "elements": len(record["nodes"]),
+            "updated_at": record["updated_at"], "version": record["version"]}
+
+
+def list_components() -> list[dict]:
+    _ensure()
+    results = []
+    for path in sorted(COMPONENTS.glob("*.json"), key=lambda item: item.stat().st_mtime, reverse=True):
+        try:
+            item = json.loads(path.read_text("utf-8"))
+            results.append({"id": item.get("id", path.stem), "name": item.get("name", path.stem),
+                            "title": item.get("title", path.stem), "elements": len(item.get("nodes", [])),
+                            "updated_at": item.get("updated_at", 0), "version": item.get("version", 1)})
+        except (OSError, ValueError):
+            continue
+    return results[:100]
+
+
+def get_component(name: str) -> dict | None:
+    slug = _component_slug(name)
+    if not slug:
+        return None
+    try:
+        item = json.loads((COMPONENTS / f"{slug}.json").read_text("utf-8"))
+        safe = _safe_document({"id": uuid.uuid4().hex, "title": item.get("title", slug), "nodes": item.get("nodes", [])})
+        return {"id": slug, "name": slug, "title": safe["title"], "nodes": safe["nodes"],
+                "version": item.get("version", 1)}
+    except (OSError, ValueError):
+        return None
+
+
+def save_document(data: dict) -> dict:
+    _ensure()
+    doc = _safe_document(data)
+    (DOCS / f"{doc['id']}.json").write_text(json.dumps(doc, indent=2), "utf-8")
+    return doc
+
+
+def list_documents() -> list[dict]:
+    _ensure()
+    items = []
+    for path in sorted(DOCS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:50]:
+        try:
+            doc = json.loads(path.read_text("utf-8"))
+            items.append({"id": doc.get("id"), "title": doc.get("title"), "updated_at": doc.get("updated_at"), "elements": len(doc.get("nodes", []))})
+        except (OSError, ValueError):
+            continue
+    return items
+
+
+def get_document(doc_id: str) -> dict | None:
+    if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id or ""):
+        return None
+    try:
+        return _safe_document(json.loads((DOCS / f"{doc_id}.json").read_text("utf-8")))
+    except (OSError, ValueError):
+        return None
+
+
+def _css(styles: dict) -> str:
+    return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
+
+
+def _library_stylesheet(doc: dict) -> str:
+    """Return CSS only for approved first-party templates referenced by the document."""
+    styles = []
+    for node in doc.get("nodes", []):
+        if node.get("type") == "template":
+            template = design_lib.get_template(node.get("template_id", ""))
+            if not template or template.get("status") != "approved":
+                continue
+            preset = template.get("themePreset", "")
+            styles.extend((design_lib.tokens_css(), design_lib.preset_css(preset, doc.get("theme", "light")),
+                           design_lib.BASE_CSS, str(template.get("css", ""))))
+        elif node.get("type") == "library_component":
+            component = design_lib.get_component(node.get("library_component_id", ""))
+            if not component or component.get("status") != "approved":
+                continue
+            styles.extend((design_lib.tokens_css(), design_lib.BASE_CSS, str(component.get("css", ""))))
+    return "\n".join(dict.fromkeys(style for style in styles if style))
+
+
+def _children_by_parent(doc: dict) -> dict:
+    children = {}
+    for node in doc["nodes"]:
+        children.setdefault(node.get("parent_id"), []).append(node)
+    return children
+
+
+def _html_credit(node: dict) -> str:
+    if node["provider"] == "unsplash" and node["creator_url"] and node["source_url"]:
+        return (f'<figcaption>Photo by <a href="{html.escape(node["creator_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["creator"] or "the photographer")}</a> '
+                f'on <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">Unsplash</a></figcaption>')
+    if node["provider"] == "openverse" or node["attribution"]:
+        credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+        source_link = (f' <a href="{html.escape(node["source_url"], quote=True)}" target="_blank" rel="noopener noreferrer">View source</a>' if node["source_url"] else "")
+        license_link = (f' · <a href="{html.escape(node["license_url"], quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(node["license"])}</a>' if node["license_url"] else "")
+        return f'<figcaption>{html.escape(credit_text)}{source_link}{license_link}</figcaption>'
+    return ""
+
+
+def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
+    kind = node["type"]
+    style = _css(node["styles"])
+    style_attr = f' style="{html.escape(style, quote=True)}"' if style else ""
+    nested = "".join(_html_node(child, children, local_assets) for child in children.get(node["id"], []))
+    src = node["src"]
+    if local_assets and src.startswith("/files/design-assets/"):
+        src = "assets/" + Path(src).name
+    if kind == "template":
+        template = design_lib.get_template(node.get("template_id", ""))
+        if not template or template.get("status") != "approved":
+            return ""
+        return '<div class="studio-library-template"' + style_attr + '>' + str(template.get("html", "")) + "</div>"
+    if kind == "library_component":
+        component = design_lib.get_component(node.get("library_component_id", ""))
+        if not component or component.get("status") != "approved":
+            return ""
+        return '<div class="studio-library-component"' + style_attr + '>' + str(component.get("html", "")) + "</div>"
+    if kind == "heading":
+        return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
+    if kind == "paragraph":
+        return f'<p class="studio-copy"{style_attr}>{html.escape(node["text"])}</p>'
+    if kind == "button":
+        return f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>'
+    if kind == "image":
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+                 if src else f'<div class="studio-image-empty">{html.escape(node["alt"] or "Add an image from the library")}</div>')
+        return f'<figure class="studio-image">{image}{_html_credit(node)}</figure>'
+    if kind == "product":
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+                 if src else f'<div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div>')
+        return f'<article class="studio-product"><figure>{image}{_html_credit(node)}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>'
+    if kind == "section":
+        label = f'<h2 class="studio-section-label">{html.escape(node["text"])}</h2>' if node["text"] else ""
+        return f'<section class="studio-section"{style_attr}>{label}{nested}</section>'
+    return ""
+
+
+def render_document(doc: dict) -> tuple[str, str]:
+    """Render an editable design as semantic, nested HTML and responsive CSS."""
+    doc = _safe_document(doc)
+    children = _children_by_parent(doc)
+    markup = "\n".join(_html_node(node, children) for node in children.get(None, []))
+    title = html.escape(doc["title"])
+    wrapper_tag = "div" if any(node["type"] == "template" for node in doc["nodes"]) else "main"
+    wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+    page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><{wrapper_tag} class="{wrapper_class}">\n{markup}\n</{wrapper_tag}></body></html>'
+    css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    css += "\n" + _library_stylesheet(doc)
+    return page, css
+
+
+def _react_node(node: dict, children: dict, indent: int = 2) -> str:
+    pad = " " * indent
+    style = json.dumps(node["styles"], ensure_ascii=True) if node["styles"] else "{}"
+    text_value = "{" + json.dumps(node["text"] or "", ensure_ascii=True) + "}"
+    if node["type"] == "template":
+        template = design_lib.get_template(node.get("template_id", ""))
+        if not template or template.get("status") != "approved":
+            return ""
+        return (pad + '<div className="studio-library-template" style={' + style + '} dangerouslySetInnerHTML={{__html: '
+                + json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
+    if node["type"] == "library_component":
+        component = design_lib.get_component(node.get("library_component_id", ""))
+        if not component or component.get("status") != "approved":
+            return ""
+        return (pad + '<div className="studio-library-component" style={' + style + '} dangerouslySetInnerHTML={{__html: '
+                + json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
+    if node["type"] == "heading":
+        return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
+    if node["type"] == "paragraph":
+        return f'{pad}<p className="studio-copy" style={{{style}}}>{text_value}</p>'
+    if node["type"] == "button":
+        return f'{pad}<a className="studio-button" href="#" role="button" style={{{style}}}>{{{json.dumps(node["text"] or "Learn more", ensure_ascii=True)}}}</a>'
+    if node["type"] in ("image", "product"):
+        src = node["src"]
+        if src.startswith("/files/design-assets/"):
+            src = "/assets/" + Path(src).name
+        media_props = (
+            f'src={{{json.dumps(src, ensure_ascii=True)}}} alt={{{json.dumps(node["alt"], ensure_ascii=True)}}} '
+            f'provider={{{json.dumps(node["provider"], ensure_ascii=True)}}} '
+            f'creator={{{json.dumps(node["creator"], ensure_ascii=True)}}} '
+            f'creatorUrl={{{json.dumps(node["creator_url"], ensure_ascii=True)}}} '
+            f'sourceUrl={{{json.dumps(node["source_url"], ensure_ascii=True)}}} '
+            f'license={{{json.dumps(node["license"], ensure_ascii=True)}}} '
+            f'licenseUrl={{{json.dumps(node["license_url"], ensure_ascii=True)}}} '
+            f'attribution={{{json.dumps(node["attribution"], ensure_ascii=True)}}}'
+        )
+        if node["type"] == "product":
+            return f'{pad}<ProductCard name={{{json.dumps(node["alt"] or "Product name", ensure_ascii=True)}}} text={{{json.dumps(node["text"], ensure_ascii=True)}}} style={{{style}}} {media_props} />'
+        return f'{pad}<ImageBlock style={{{style}}} {media_props} />'
+    if node["type"] == "section":
+        label = f'\n{pad}  <h2 className="studio-section-label">{text_value}</h2>' if node["text"] else ""
+        nested = "".join("\n" + _react_node(child, children, indent + 2) for child in children.get(node["id"], []))
+        closing_pad = "\n" + pad if nested or label else ""
+        return f'{pad}<SectionBlock style={{{style}}}>{label}{nested}{closing_pad}</SectionBlock>'
+    return ""
+
+
+def export_react_document(data: dict) -> bytes:
+    """Export a complete, editable React + Vite project with reusable media blocks."""
+    doc = _safe_document(data)
+    children = _children_by_parent(doc)
+    rendered = "\n".join(_react_node(node, children, 4) for node in children.get(None, []))
+    wrapper_tag = "div" if any(node["type"] == "template" for node in doc["nodes"]) else "main"
+    wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+    app = (
+        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n\n'
+        'export default function App() {\n'
+        '  return (\n'
+        f'    <{wrapper_tag} className="{wrapper_class}">\n' + rendered + '\n'
+        f'    </{wrapper_tag}>\n'
+        '  );\n'
+        '}\n'
+    )
+    blocks = """import React from "react";
+
+function MediaCredit({ provider, creator, creatorUrl, sourceUrl, license, licenseUrl, attribution }) {
+  if (provider === "unsplash" && creatorUrl && sourceUrl) {
+    return <figcaption>Photo by <a href={creatorUrl} target="_blank" rel="noreferrer">{creator || "the photographer"}</a> on <a href={sourceUrl} target="_blank" rel="noreferrer">Unsplash</a></figcaption>;
+  }
+  if (attribution || provider === "openverse") {
+    return <figcaption>{attribution || ("Image by " + (creator || "Creator not identified"))} {sourceUrl ? <a href={sourceUrl} target="_blank" rel="noreferrer">Source</a> : null} {licenseUrl ? <a href={licenseUrl} target="_blank" rel="noreferrer">{license || "Licence"}</a> : null}</figcaption>;
+  }
+  return null;
+}
+
+export function ImageBlock(props) {
+  return <figure className="studio-image">
+    {props.src ? <img src={props.src} alt={props.alt || ""} style={props.style} /> : <div className="studio-image-empty">Add an image from the library</div>}
+    <MediaCredit {...props} />
+  </figure>;
+}
+
+export function ProductCard({ name, text, style, ...media }) {
+  return <article className="studio-product" style={style}>
+    <figure>
+      {media.src ? <img src={media.src} alt={media.alt || name} /> : <div className="studio-product-image">{text || "Product image"}</div>}
+      <MediaCredit {...media} />
+    </figure>
+    <h2>{name}</h2>
+    <p>Product details and price</p>
+  </article>;
+}
+
+export function SectionBlock({ children, style }) {
+  return <section className="studio-section" style={style}>{children}</section>;
+}
+"""
+    main_js = """import React from "react";
+import { createRoot } from "react-dom/client";
+import App from "./App.jsx";
+import "./styles.css";
+
+createRoot(document.getElementById("root")).render(
+  <React.StrictMode><App /></React.StrictMode>
+);
+"""
+    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    styles += "\n" + _library_stylesheet(doc)
+    package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
+        "private": True, "version": "1.0.0", "type": "module",
+        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "main": "electron-main.cjs",
+        "scripts": {
+            "dev": "vite", "build": "vite build", "preview": "vite preview",
+            "desktop": "electron .", "desktop:dist": "npm run build && electron-builder",
         },
-        "build_command": "Open Workbench > Design library > Export for developers",
-        "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", "Project-owned"), "source": c.get("source", "")} for c in comps],
-        "design_token_version": t.get("version", "1.0.0"),
-        "templates": [{"name": x["name"], "industry": x.get("industry", ""), "version": x.get("version", "1.0.0"), "themePreset": x.get("themePreset", "")} for x in all_templates()],
-        "ux_patterns": list_patterns(),
-        "theme_presets": list_presets(),
-        "open_source_references": [{"name": x.get("name"), "title": x.get("title"), "license": x.get("license"), "source_url": x.get("source_url"), "docs_url": x.get("docs_url"), "license_url": x.get("license_url")} for x in list_references()],
-        "output_files": sorted(files) + ["manifest.json"],
-        "known_limitations": ["Flutter theme file has not been compiled by Workbench.",
-                              "Dependency versions are listed from requirements.txt and are not resolved runtime versions.",
-                              "Components and page templates are HTML and CSS starters. Backend data, authentication, payments, trading execution and other business behaviour must be implemented and security-tested in the target application.",
-                              "Some files and framework-specific integrations are intentionally not included; the export is not a complete React, Next.js, Flutter or mobile application."],
+        "dependencies": {"react": "19.3.1", "react-dom": "19.3.1"},
+        "devDependencies": {
+            "@vitejs/plugin-react": "6.3.1", "vite": "8.4.5",
+            "electron": "^45.8.2", "electron-builder": "^26.18.0",
+        },
+        "engines": {"node": ">=22.12.0"},
     }
-    files["manifest.json"] = json.dumps(manifest, indent=2) + "\n"
+    index_html = f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="theme-color" content="#f7f8fa" /><link rel="manifest" href="./manifest.webmanifest" /><title>{html.escape(doc["title"])}</title></head><body><div id="root"></div><script type="module" src="./src/main.jsx"></script><script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {{scope:"./"}}).catch(() => {{}}));</script></body></html>'
+    vite_config = """import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+
+export default defineConfig({ base: "./", plugins: [react()] });
+"""
     buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for path, text in files.items():
-            z.writestr(f"goks-design-system/{path}", text)
-    return buf.getvalue(), f"goks-design-system-{t['version']}.zip"
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(package, indent=2))
+        archive.writestr("vite.config.js", vite_config)
+        archive.writestr("index.html", index_html)
+        archive.writestr("src/main.jsx", main_js)
+        archive.writestr("src/App.jsx", app)
+        archive.writestr("src/components/DesignBlocks.jsx", blocks)
+        archive.writestr("src/styles.css", styles)
+        _write_deployment_files(archive, vite=True)
+        _write_software_packaging(archive, doc["title"], vite=True)
+        archive.writestr("design.json", json.dumps(doc, indent=2))
+        credits = []
+        local_names = set()
+        for node in doc["nodes"]:
+            if node["provider"] == "unsplash":
+                credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
+            elif node["provider"] == "openverse" or node["attribution"]:
+                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+                credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
+            if node["src"].startswith("/files/design-assets/"):
+                local_names.add(Path(node["src"]).name)
+        archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
+        for name in local_names:
+            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+            if local.is_file():
+                archive.write(local, "public/assets/" + name)
+        archive.writestr("README.md", f"# {doc['title']}\n\nGenerated by WorkspaceGoks Visual Studio.\n\n## Run locally\n\n1. Install Node.js {package['engines']['node']} or newer supported LTS.\n2. Run npm install.\n3. Run npm run dev.\n4. Run npm run build for production output in dist/.\n\nEdit src/App.jsx, src/components/DesignBlocks.jsx and src/styles.css in VS Code. Local uploads are under public/assets/; remote photo URLs and their licence credits remain in ASSET_CREDITS.md.\n")
+    return buf.getvalue()
+
+
+def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
+    """Write attribution notes and copy local images into an export archive."""
+    credits = []
+    local_names = set()
+    for node in doc["nodes"]:
+        provider = str(node.get("provider") or "")
+        attribution = str(node.get("attribution") or "")
+        source_url = str(node.get("source_url") or "")
+        creator_url = str(node.get("creator_url") or "")
+        license_name = str(node.get("license") or "")
+        license_url = str(node.get("license_url") or "")
+        if provider == "unsplash":
+            credits.append(
+                f"- {attribution} — {source_url} (photographer: {creator_url}; hotlinked as required by the Unsplash API)."
+            )
+        elif provider == "openverse" or attribution:
+            credit_text = attribution or (
+                "Image: " + str(node.get("alt") or "Untitled") + " by " +
+                str(node.get("creator") or "Creator not identified")
+            )
+            credits.append(
+                f"- {credit_text} — {source_url} — {provider} — {license_name} ({license_url})."
+            )
+        src = str(node.get("src") or "")
+        if src.startswith("/files/design-assets/"):
+            local_names.add(Path(src).name)
+
+    archive.writestr(
+        "ASSET_CREDITS.md",
+        "# Image and asset credits\n\n" +
+        ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded.")
+    )
+    for name in local_names:
+        local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+        if local.is_file():
+            archive.write(local, asset_prefix.rstrip("/") + "/" + name)
+
+
+def _deployment_files(vite: bool = True) -> dict[str, str]:
+    """Starter hosting manifests; provider credentials stay outside the project."""
+    publish = "dist"
+    redirect_path = "public/_redirects" if vite else "_redirects"
+    return {
+        "netlify.toml": (
+            "[build]\n"
+            + "  command = \"npm run build\"\n"
+            + f"  publish = \"{publish}\"\n\n"
+            + "[[redirects]]\n  from = \"/*\"\n  to = \"/index.html\"\n  status = 200\n"
+        ),
+        "vercel.json": json.dumps({
+            "buildCommand": "npm run build",
+            "outputDirectory": "dist",
+            "rewrites": [{"source": "/(.*)", "destination": "/index.html"}],
+        }, indent=2) + "\n",
+        "wrangler.toml": (
+            'name = "workspacegoks-design-project"\n'
+            'compatibility_date = "2026-12-24"\n'
+            f'pages_build_output_dir = "./{publish}"\n'
+        ),
+        redirect_path: "/* /index.html 200\n",
+        "DEPLOYMENT.md": (
+            "# Deployment\n\n"
+            + ("Run npm install and npm run build first.\n\n" if vite else "This is a static HTML project; no build step is required.\n\n")
+            + "Sign in with your hosting provider, then deploy the output directory. The archive includes Netlify, Vercel and Cloudflare Pages starter configuration:\n\n"
+            + "Commands:\n\n"
+            + "npx netlify deploy --prod --dir=" + publish + "\n"
+            + "npx vercel --prod\n"
+            + "npx wrangler pages deploy " + publish + " --project-name workspacegoks-design-project\n\n"
+            + "Create the site/project in the provider dashboard and authenticate with its CLI first. "
+            + "Do not place API keys or deployment tokens in source files. The included redirects support client-side routes.\n"
+        ),
+    }
+
+
+def _write_deployment_files(archive, vite: bool = True) -> None:
+    for path, source in _deployment_files(vite).items():
+        archive.writestr(path, source)
+
+
+def _software_packaging_files(title: str, vite: bool = True) -> dict[str, str]:
+    """Return web, container, PWA and desktop build files for an exported project."""
+    slug = re.sub(r"[^a-z0-9-]+", "-", str(title or "goks-app").lower()).strip("-")[:42] or "goks-app"
+    app_id = "com.workspacegoks." + slug.replace("-", "")
+    app_title = str(title or "WorkspaceGoks app").replace('"', "")[:60]
+    manifest = {
+        "name": str(title or "WorkspaceGoks app")[:80],
+        "short_name": str(title or "WorkspaceGoks")[:24],
+        "start_url": "./",
+        "scope": "./",
+        "display": "standalone",
+        "background_color": "#f7f8fa",
+        "theme_color": "#17232b",
+        "icons": [{"src": "./icons/app.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}],
+    }
+    electron_main = r"""const { app, BrowserWindow, shell } = require("electron");
+const path = require("node:path");
+
+function createWindow() {
+  const window = new BrowserWindow({
+    width: 1440,
+    height: 920,
+    minWidth: 800,
+    minHeight: 600,
+    backgroundColor: "#111821",
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true
+    }
+  });
+
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  window.webContents.on("will-navigate", (event, url) => {
+    const target = new URL(url);
+    const current = new URL(window.webContents.getURL());
+    if (target.origin !== current.origin) event.preventDefault();
+  });
+
+  const devUrl = process.env.GOKS_ELECTRON_DEV_URL;
+  if (devUrl && process.env.NODE_ENV !== "production") {
+    window.loadURL(devUrl);
+  } else {
+    window.loadFile(path.join(__dirname, "dist", "index.html"));
+  }
+}
+
+app.whenReady().then(() => {
+  createWindow();
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+"""
+    service_worker = r"""const CACHE_NAME = "workspacegoks-app-shell-v1";
+const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/app.svg"];
+
+self.addEventListener("install", event => {
+  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(SHELL).catch(() => {})));
+  self.skipWaiting();
+});
+self.addEventListener("activate", event => {
+  event.waitUntil(
+    caches.keys()
+      .then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key))))
+      .then(() => self.clients.claim())
+  );
+});
+self.addEventListener("fetch", event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).then(response => {
+        if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put("./index.html", response.clone()));
+        return response;
+      }).catch(async () => (await caches.match("./index.html")) || (await caches.match("./")))
+    );
+    return;
+  }
+
+  if (["script", "style", "image", "font"].includes(request.destination)) {
+    event.respondWith(caches.match(request).then(cached => {
+      const fresh = fetch(request).then(response => {
+        if (response.ok) caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
+        return response;
+      });
+      return cached || fresh;
+    }));
+  }
+});
+"""
+    nginx = r"""server {
+  listen 80;
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  location ~* \.(?:js|css|svg|png|jpg|jpeg|webp|woff2?)$ {
+    try_files $uri =404;
+    expires 7d;
+    add_header Cache-Control "public";
+  }
+
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+}
+"""
+    dockerfile = """FROM node:22-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install --no-audit --no-fund
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=3s CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1
+"""
+    pages_workflow = r"""name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
+"""
+    desktop_workflow = r"""name: Build desktop apps
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["desktop-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win nsis portable
+          - os: macos-latest
+            target: --mac dmg zip
+          - os: ubuntu-latest
+            target: --linux AppImage deb
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+      - run: npx electron-builder ${{ matrix.target }}
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+"""
+    prepare_static = r"""import { cp, mkdir, rm } from "node:fs/promises";
+
+const files = ["index.html", "styles.css", "script.js", "manifest.webmanifest", "service-worker.js", "_redirects"];
+await rm("dist", { recursive: true, force: true });
+await mkdir("dist", { recursive: true });
+for (const file of files) {
+  try {
+    await cp(file, "dist/" + file);
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}
+for (const directory of ["assets", "icons"]) {
+  try {
+    await cp(directory, "dist/" + directory, { recursive: true });
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}
+"""
+    firebase = {
+        "hosting": {
+            "public": "dist",
+            "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
+            "rewrites": [{"source": "**", "destination": "/index.html"}],
+            "headers": [
+                {"source": "**/*.@(js|css|svg|png|jpg|webp)", "headers": [{"key": "Cache-Control", "value": "public,max-age=604800"}]},
+                {"source": "service-worker.js", "headers": [{"key": "Cache-Control", "value": "no-cache"}]},
+            ],
+        }
+    }
+    amplify = """version: 1
+frontend:
+  phases:
+    preBuild:
+      commands:
+        - npm install --no-audit --no-fund
+    build:
+      commands:
+        - npm run build
+  artifacts:
+    baseDirectory: dist
+    files:
+      - "**/*"
+  cache:
+    paths:
+      - node_modules/**/*
+"""
+    builder = """appId: "__GOKS_APP_ID__"
+productName: "__GOKS_PRODUCT_NAME__"
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron-main.cjs
+  - package.json
+asar: true
+npmRebuild: true
+win:
+  target:
+    - target: nsis
+      arch: [x64, arm64]
+    - target: portable
+      arch: [x64]
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.productivity
+  hardenedRuntime: true
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+  synopsis: "__GOKS_PRODUCT_NAME__"
+"""
+    builder = builder.replace("__GOKS_APP_ID__", app_id).replace("__GOKS_PRODUCT_NAME__", app_title)
+    deployment_guide = """# Build and publish
+
+## Run on your computer
+
+Install Node.js 22 or newer, then run:
+
+    npm install
+    npm run dev
+    npm run build
+
+The website files are in dist/.
+
+## Publish online
+
+Create a site with Netlify, Vercel, Cloudflare Pages or Firebase, then use the matching command:
+
+    npx netlify deploy --prod --dir=dist
+    npx vercel --prod
+    npx wrangler pages deploy dist --project-name your-project
+    npx firebase deploy --only hosting
+
+GitHub Pages has a ready-to-run Actions workflow. AWS Amplify has a build file for its dashboard. For Docker, run:
+
+    docker compose up --build
+
+The Docker site opens at http://localhost:8080.
+
+## Build a desktop app
+
+Build a Windows, macOS or Linux app with:
+
+    npm run desktop
+    npm run desktop:dist
+
+Files are written to release/. GitHub Actions can build all three systems when you run the Build desktop apps workflow or push a desktop-v1.0.0 tag.
+
+## Signing and secrets
+
+Unsigned apps are for testing. Public releases need your own Windows signing certificate or Apple signing and notarisation details.
+
+Do not commit certificates, private keys, API keys or provider tokens. Values that start with VITE_ are copied into browser code; never put private server keys in them.
+
+The export sets up the project. It does not create provider accounts, sign installers or publish without your approval.
+"""
+    prefix = "public/" if vite else ""
+    ci_workflow = """name: Validate exported app
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npm run build
+"""
+    files = {
+        "electron-main.cjs": electron_main,
+        "electron-builder.yml": builder,
+        "Dockerfile": dockerfile,
+        "docker-compose.yml": 'services:\n  web:\n    build: .\n    ports:\n      - "8080:80"\n    restart: unless-stopped\n',
+        "nginx.conf": nginx,
+        ".dockerignore": "node_modules\nrelease\ndist\n.git\n.env\n.env.*\n!.env.example\n",
+        "firebase.json": json.dumps(firebase, indent=2) + "\n",
+        "amplify.yml": amplify,
+        ".github/workflows/deploy-pages.yml": pages_workflow,
+        ".github/workflows/build-desktop.yml": desktop_workflow,
+        ".github/workflows/ci.yml": ci_workflow,
+        "SECURITY.md": "# Security\n\n- Keep private credentials on a trusted server. Never place secrets in browser code or VITE_ variables.\n- The desktop shell disables Node integration, enables context isolation and sandboxing, and opens external links in the system browser.\n- Review third-party packages and update them often.\n- Sign installers with certificates you control before public release.\n",
+        ".env.example": "# Public settings only. Never put private keys or server credentials in VITE_ variables.\nVITE_PUBLIC_API_BASE_URL=\n",
+        ".gitignore": "node_modules/\ndist/\nrelease/\n.env\n.env.*\n!.env.example\n.DS_Store\nThumbs.db\n*.log\n",
+        prefix + "manifest.webmanifest": json.dumps(manifest, indent=2) + "\n",
+        prefix + "service-worker.js": service_worker,
+        prefix + "icons/app.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#17232b"/><path d="M28 91 64 25l36 66H82L64 57 46 91Z" fill="#7fc7df"/><circle cx="64" cy="88" r="8" fill="#fff"/></svg>\n',
+        "DEPLOYMENT.md": deployment_guide,
+    }
+    if not vite:
+        files["scripts/prepare-static.mjs"] = prepare_static
+    return files
+
+
+def _write_software_packaging(archive, title: str, vite: bool = True) -> None:
+    for path, source in _software_packaging_files(title, vite).items():
+        archive.writestr(path, source)
+
+
+def export_vue_document(data: dict) -> bytes:
+    """Export a runnable Vue 3 + Vite application with design media and hosting presets."""
+    doc = _safe_document(data)
+    page, css = render_document(doc)
+    body_match = re.search(r"<body[^>]*>(.*?)</body>", page, re.I | re.S)
+    if not body_match:
+        raise ValueError("The rendered design did not contain a document body.")
+    markup = body_match.group(1).strip().replace("/files/design-assets/", "/assets/")
+    package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
+        "private": True, "version": "1.0.0", "type": "module",
+        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "main": "electron-main.cjs",
+        "scripts": {
+            "dev": "vite", "build": "vite build", "preview": "vite preview",
+            "desktop": "electron .", "desktop:dist": "npm run build && electron-builder",
+        },
+        "dependencies": {"vue": "^3.5.0"},
+        "devDependencies": {
+            "@vitejs/plugin-vue": "^6.0.0", "vite": "8.4.5",
+            "electron": "^45.8.2", "electron-builder": "^26.18.0",
+        },
+        "engines": {"node": ">=22.12.0"},
+    }
+    app_vue = (
+        "<script setup>\n"
+        "const pageMarkup = " + json.dumps(markup, ensure_ascii=True) + ";\n"
+        "</script>\n\n"
+        "<template>\n"
+        "  <div class=\"goks-vue-root\" v-html=\"pageMarkup\"></div>\n"
+        "</template>\n"
+    )
+    main_js = (
+        'import { createApp } from "vue";\n'
+        'import App from "./App.vue";\n'
+        'import "./styles.css";\n\n'
+        'createApp(App).mount("#app");\n'
+    )
+    index_html = (
+        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\" />"
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
+        '<meta name="theme-color" content="#f7f8fa" />'
+        '<link rel="manifest" href="./manifest.webmanifest" />'
+        "<title>" + html.escape(doc["title"]) + "</title></head>"
+        '<body><div id="app"></div><script type="module" src="./src/main.js"></script>'
+        '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
+    )
+    vite_config = (
+        'import { defineConfig } from "vite";\n'
+        'import vue from "@vitejs/plugin-vue";\n\n'
+        "export default defineConfig({ base: \"./\", plugins: [vue()] });\n"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(package, indent=2))
+        archive.writestr("vite.config.js", vite_config)
+        archive.writestr("index.html", index_html)
+        archive.writestr("src/main.js", main_js)
+        archive.writestr("src/App.vue", app_vue)
+        archive.writestr("src/styles.css", css)
+        archive.writestr("design.json", json.dumps(doc, indent=2))
+        _write_asset_credits(archive, doc, "public/assets")
+        _write_deployment_files(archive, vite=True)
+        _write_software_packaging(archive, doc["title"], vite=True)
+        archive.writestr(
+            "README.md",
+            "# " + doc["title"] + "\n\n"
+            "Vue 3 + Vite project exported by WorkspaceGoks Visual Studio.\n\n"
+            "Local development: run npm install, npm run dev, npm run build and npm run preview.\n\n"
+            "Edit src/App.vue and src/styles.css. Design source data is in design.json. "
+            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\n\n"
+            "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages deployment commands.\n"
+        )
+    return buf.getvalue()
+
+
+def export_document(data: dict) -> bytes:
+    doc = _safe_document(data)
+    page, css = render_document(doc)
+    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
+    page = page.replace('src="/files/design-assets/', 'src="assets/')
+    pwa_head = '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="manifest.webmanifest">'
+    if "</head>" in page and 'rel="manifest"' not in page:
+        page = page.replace("</head>", pwa_head + "</head>", 1)
+    pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script>'
+    if "</body>" in page and "service-worker.js" not in page:
+        page = page.replace("</body>", '<script src="script.js" defer></script>' + pwa_script + "</body>", 1)
+    static_package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-static-app",
+        "version": "1.0.0", "private": True, "main": "electron-main.cjs",
+        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "scripts": {
+            "build": "node scripts/prepare-static.mjs",
+            "desktop": "electron .",
+            "desktop:dist": "npm run build && electron-builder",
+        },
+        "devDependencies": {"electron": "^45.8.2", "electron-builder": "^26.18.0"},
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(static_package, indent=2))
+        archive.writestr("index.html", page)
+        archive.writestr("styles.css", css)
+        archive.writestr("script.js", "")
+        archive.writestr("design.json", json.dumps(doc, indent=2))
+        credits = []
+        local_names = set()
+        for node in doc["nodes"]:
+            if node["provider"] == "unsplash":
+                credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
+            elif node["provider"] == "openverse" or node["attribution"]:
+                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
+                credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
+            if node["src"].startswith("/files/design-assets/"):
+                local_names.add(Path(node["src"]).name)
+        archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
+        for name in local_names:
+            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+            if local.is_file():
+                archive.write(local, "assets/" + name)
+        _write_deployment_files(archive, vite=False)
+        _write_software_packaging(archive, doc["title"], vite=False)
+        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html, styles.css and script.js in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for web and desktop build steps.\n")
+    return buf.getvalue()
+
+
+def export_source_project(data: dict) -> bytes:
+    """Package user-edited HTML/CSS/JavaScript as an editable, deployable static project."""
+    if not isinstance(data, dict):
+        raise ValueError("Source export must be an object.")
+    title = str(data.get("title") or "WorkspaceGoks project").strip()[:120]
+    page, css, js = data.get("html"), data.get("css"), data.get("js", "")
+    if not isinstance(page, str) or not isinstance(css, str) or not isinstance(js, str):
+        raise ValueError("HTML, CSS and JavaScript source must be text.")
+    if any(len(value.encode("utf-8")) > 2_000_000 for value in (page, css, js)):
+        raise ValueError("HTML, CSS and JavaScript source files must each be smaller than 2 MB.")
+    if not re.search(r"<html(?:\s|>)", page, re.I) or not re.search(r"<body(?:\s|>)", page, re.I):
+        raise ValueError("HTML must contain a complete html and body document.")
+    if js.strip() and not re.search(r"<script[^>]+src=['\"](?:\./)?script\.js['\"]", page, re.I):
+        page = re.sub(r"</body\s*>", '  <script src="script.js" defer></script>\n</body>', page, flags=re.I)
+    if "</head>" in page and 'rel="manifest"' not in page:
+        page = page.replace("</head>", '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="manifest.webmanifest"></head>', 1)
+    if "</body>" in page and "service-worker.js" not in page:
+        page = page.replace("</body>", '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body>', 1)
+    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
+    page = page.replace('src="/files/design-assets/', 'src="assets/')
+    static_package = {
+        "name": re.sub(r"[^a-z0-9-]+", "-", title.lower()).strip("-")[:48] or "goks-static-app",
+        "version": "1.0.0", "private": True, "main": "electron-main.cjs",
+        "description": title, "author": "WorkspaceGoks Design Export",
+        "scripts": {
+            "build": "node scripts/prepare-static.mjs",
+            "desktop": "electron .",
+            "desktop:dist": "npm run build && electron-builder",
+        },
+        "devDependencies": {"electron": "^45.8.2", "electron-builder": "^26.18.0"},
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("package.json", json.dumps(static_package, indent=2))
+        archive.writestr("index.html", page)
+        archive.writestr("styles.css", css)
+        archive.writestr("script.js", js)
+        archive.writestr("README.md", (
+            f"# {title}\n\n"
+            "Editable HTML, CSS and JavaScript project exported from WorkspaceGoks.\n\n"
+            "Open index.html in a browser, or open this folder in VS Code. "
+            "Edit index.html, styles.css and script.js; local media is stored in assets/.\n\n"
+            "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages hosting instructions.\n"
+        ))
+        for name in local_asset_names:
+            if Path(name).name != name:
+                continue
+            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
+            if local.is_file():
+                archive.write(local, "assets/" + name)
+        _write_deployment_files(archive, vite=False)
+        _write_software_packaging(archive, title, vite=False)
+    return buf.getvalue()
