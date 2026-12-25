@@ -721,30 +721,35 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
     pad = " " * indent
     style = json.dumps(node["styles"], ensure_ascii=True) if node["styles"] else "{}"
     text_value = "{" + json.dumps(node["text"] or "", ensure_ascii=True) + "}"
+    node_id = json.dumps(node["id"], ensure_ascii=True)
     if node["type"] == "template":
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return (pad + '<div className="studio-library-template" style={' + style + '} dangerouslySetInnerHTML={{__html: '
-                + json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
+        return (pad + '<div className="studio-library-template" data-goks-node-id={' + node_id +
+                '} style={' + style + '} dangerouslySetInnerHTML={{__html: ' +
+                json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
             return ""
-        return (pad + '<div className="studio-library-component" style={' + style + '} dangerouslySetInnerHTML={{__html: '
-                + json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
+        return (pad + '<div className="studio-library-component" data-goks-node-id={' + node_id +
+                '} style={' + style + '} dangerouslySetInnerHTML={{__html: ' +
+                json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "heading":
-        return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
+        return f'{pad}<h1 className="studio-heading" data-goks-node-id={{{node_id}}} style={{{style}}}>{text_value}</h1>'
     if node["type"] == "paragraph":
-        return f'{pad}<p className="studio-copy" style={{{style}}}>{text_value}</p>'
+        return f'{pad}<p className="studio-copy" data-goks-node-id={{{node_id}}} style={{{style}}}>{text_value}</p>'
     if node["type"] == "button":
-        return f'{pad}<a className="studio-button" href="#" role="button" style={{{style}}}>{{{json.dumps(node["text"] or "Learn more", ensure_ascii=True)}}}</a>'
+        href = json.dumps(node.get("href") or "#", ensure_ascii=True)
+        return f'{pad}<a className="studio-button" data-goks-node-id={{{node_id}}} href={{{href}}} role="button" style={{{style}}}>{{{json.dumps(node["text"] or "Learn more", ensure_ascii=True)}}}</a>'
     if node["type"] in ("image", "product"):
         src = node["src"]
         if src.startswith("/files/design-assets/"):
             src = "/assets/" + Path(src).name
         media_props = (
-            f'src={{{json.dumps(src, ensure_ascii=True)}}} alt={{{json.dumps(node["alt"], ensure_ascii=True)}}} '
+            f'nodeId={{{node_id}}} src={{{json.dumps(src, ensure_ascii=True)}}} '
+            f'alt={{{json.dumps(node["alt"], ensure_ascii=True)}}} '
             f'provider={{{json.dumps(node["provider"], ensure_ascii=True)}}} '
             f'creator={{{json.dumps(node["creator"], ensure_ascii=True)}}} '
             f'creatorUrl={{{json.dumps(node["creator_url"], ensure_ascii=True)}}} '
@@ -754,31 +759,66 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
             f'attribution={{{json.dumps(node["attribution"], ensure_ascii=True)}}}'
         )
         if node["type"] == "product":
-            return f'{pad}<ProductCard name={{{json.dumps(node["alt"] or "Product name", ensure_ascii=True)}}} text={{{json.dumps(node["text"], ensure_ascii=True)}}} style={{{style}}} {media_props} />'
-        return f'{pad}<ImageBlock style={{{style}}} {media_props} />'
+            return (f'{pad}<ProductCard {media_props} name={{{json.dumps(node["alt"] or "Product name", ensure_ascii=True)}}} '
+                    f'text={{{json.dumps(node["text"], ensure_ascii=True)}}} style={{{style}}} />')
+        return f'{pad}<ImageBlock {media_props} style={{{style}}} />'
+    if node["type"] == "shape":
+        shape = "ellipse" if node.get("shape_kind") == "ellipse" else "rectangle"
+        return f'{pad}<div className="studio-shape studio-shape-{shape}" data-goks-node-id={{{node_id}}} style={{{style}}} aria-hidden="true" />'
+    if node["type"] == "divider":
+        return f'{pad}<hr className="studio-divider" data-goks-node-id={{{node_id}}} style={{{style}}} />'
     if node["type"] == "section":
         label = f'\n{pad}  <h2 className="studio-section-label">{text_value}</h2>' if node["text"] else ""
         nested = "".join("\n" + _react_node(child, children, indent + 2) for child in children.get(node["id"], []))
         closing_pad = "\n" + pad if nested or label else ""
-        return f'{pad}<SectionBlock style={{{style}}}>{label}{nested}{closing_pad}</SectionBlock>'
+        return f'{pad}<SectionBlock nodeId={{{node_id}}} style={{{style}}}>{label}{nested}{closing_pad}</SectionBlock>'
     return ""
 
 
 def export_react_document(data: dict) -> bytes:
-    """Export a complete, editable React + Vite project with reusable media blocks."""
+    """Export an editable React/Vite website with all pages, navigation and assets."""
     doc = _safe_document(data)
-    children = _children_by_parent(doc)
-    rendered = "\n".join(_react_node(node, children, 4) for node in children.get(None, []))
-    wrapper_tag = "div" if any(node["type"] == "template" for node in doc["nodes"]) else "main"
-    wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+    pages = doc.get("pages") or [{"id": uuid.uuid4().hex, "title": doc["title"], "slug": "index", "nodes": doc["nodes"]}]
+    page_entries = []
+    responsive_rules = []
+    page_styles = []
+    for page in pages:
+        page_doc = {**doc, "nodes": page["nodes"], "pages": [page]}
+        children = _children_by_parent(page_doc)
+        rendered = "\n".join(_react_node(node, children, 6) for node in children.get(None, []))
+        wrapper_tag = "div" if any(node["type"] == "template" for node in page["nodes"]) else "main"
+        wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+        content = f'<{wrapper_tag} className="{wrapper_class}">\n{rendered}\n      </{wrapper_tag}>'
+        page_entries.append(
+            "{ id: " + json.dumps(page["id"]) + ", title: " + json.dumps(page["title"]) +
+            ", content: (\n      " + content + "\n    ) }"
+        )
+        page_styles.append(_library_stylesheet(page_doc))
+        for node in page["nodes"]:
+            for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
+                                      ("mobile", "(max-width: 640px)")):
+                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                if css:
+                    responsive_rules.append(f'@media {query} {{[data-goks-node-id="{node["id"]}"] {{{css}}}}}')
+    nav_state = (
+        "import { useState } from \\"react\\";\\n"
+        "const websitePages = [\\n  " + ",\\n  ".join(page_entries) + "\\n];\\n"
+    )
     app = (
-        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n\n'
-        'export default function App() {\n'
-        '  return (\n'
-        f'    <{wrapper_tag} className="{wrapper_class}">\n' + rendered + '\n'
-        f'    </{wrapper_tag}>\n'
-        '  );\n'
-        '}\n'
+        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\\n' +
+        nav_state +
+        "export default function App() {\\n"
+        "  const [activePageId, setActivePageId] = useState(websitePages[0]?.id);\\n"
+        "  const activePage = websitePages.find((page) => page.id === activePageId) || websitePages[0];\\n"
+        "  return (\\n"
+        "    <>\\n"
+        "      {websitePages.length > 1 ? <nav className=\\"studio-site-nav\\" aria-label=\\"Main navigation\\">\\n"
+        "        {websitePages.map((page) => <button key={page.id} type=\\"button\\" aria-current={page.id === activePage.id ? \\"page\\" : undefined} onClick={() => setActivePageId(page.id)}>{page.title}</button>)}\\n"
+        "      </nav> : null}\\n"
+        "      {activePage?.content}\\n"
+        "    </>\\n"
+        "  );\\n"
+        "}\\n"
     )
     blocks = """import React from "react";
 
@@ -792,17 +832,17 @@ function MediaCredit({ provider, creator, creatorUrl, sourceUrl, license, licens
   return null;
 }
 
-export function ImageBlock(props) {
-  return <figure className="studio-image">
-    {props.src ? <img src={props.src} alt={props.alt || ""} style={props.style} /> : <div className="studio-image-empty">Add an image from the library</div>}
+export function ImageBlock({ nodeId, ...props }) {
+  return <figure className="studio-image" data-goks-node-id={nodeId}>
+    {props.src ? <img data-goks-style-id={nodeId} src={props.src} alt={props.alt || ""} style={props.style} /> : <div className="studio-image-empty">Add an image from the library</div>}
     <MediaCredit {...props} />
   </figure>;
 }
 
-export function ProductCard({ name, text, style, ...media }) {
-  return <article className="studio-product" style={style}>
+export function ProductCard({ nodeId, name, text, style, ...media }) {
+  return <article className="studio-product" data-goks-node-id={nodeId} style={style}>
     <figure>
-      {media.src ? <img src={media.src} alt={media.alt || name} /> : <div className="studio-product-image">{text || "Product image"}</div>}
+      {media.src ? <img data-goks-style-id={nodeId} src={media.src} alt={media.alt || name} /> : <div className="studio-product-image">{text || "Product image"}</div>}
       <MediaCredit {...media} />
     </figure>
     <h2>{name}</h2>
@@ -810,10 +850,12 @@ export function ProductCard({ name, text, style, ...media }) {
   </article>;
 }
 
-export function SectionBlock({ children, style }) {
-  return <section className="studio-section" style={style}>{children}</section>;
+export function SectionBlock({ nodeId, children, style }) {
+  return <section className="studio-section" data-goks-node-id={nodeId} style={style}>{children}</section>;
 }
 """
+    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}.studio-site-nav{display:flex;align-items:center;justify-content:flex-end;gap:16px;flex-wrap:wrap;padding:12px 0 22px}.studio-site-nav button{border:0;background:transparent;color:#42525a;font:inherit;cursor:pointer;padding:6px 8px}.studio-site-nav button[aria-current=page]{color:#1d6f96;border-bottom:2px solid #1d6f96}.studio-shape{width:160px;height:100px;background:#b6c7ce;border-radius:8px}.studio-shape-ellipse{border-radius:50%}.studio-divider{width:100%;border:0;border-top:1px solid #cbd5d9;margin:18px 0}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    styles += "\n" + "\n".join(dict.fromkeys(style for style in page_styles if style)) + "\n" + "\n".join(responsive_rules)
     main_js = """import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
@@ -823,8 +865,6 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode><App /></React.StrictMode>
 );
 """
-    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
-    styles += "\n" + _library_stylesheet(doc)
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
@@ -848,6 +888,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({ base: "./", plugins: [react()] });
 """
     buf = io.BytesIO()
+    all_nodes = _document_all_nodes(doc)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("package.json", json.dumps(package, indent=2))
         archive.writestr("vite.config.js", vite_config)
@@ -859,23 +900,15 @@ export default defineConfig({ base: "./", plugins: [react()] });
         _write_deployment_files(archive, vite=True)
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr("design.json", json.dumps(doc, indent=2))
-        credits = []
-        local_names = set()
-        for node in doc["nodes"]:
-            if node["provider"] == "unsplash":
-                credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
-            elif node["provider"] == "openverse" or node["attribution"]:
-                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
-                credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
-            if node["src"].startswith("/files/design-assets/"):
-                local_names.add(Path(node["src"]).name)
-        archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
-        for name in local_names:
-            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
-            if local.is_file():
-                archive.write(local, "public/assets/" + name)
-        archive.writestr("README.md", f"# {doc['title']}\n\nGenerated by WorkspaceGoks Visual Studio.\n\n## Run locally\n\n1. Install Node.js {package['engines']['node']} or newer supported LTS.\n2. Run npm install.\n3. Run npm run dev.\n4. Run npm run build for production output in dist/.\n\nEdit src/App.jsx, src/components/DesignBlocks.jsx and src/styles.css in VS Code. Local uploads are under public/assets/; remote photo URLs and their licence credits remain in ASSET_CREDITS.md.\n")
+        _write_asset_credits(archive, doc, "public/assets")
+        archive.writestr("README.md", (
+            f"# {doc['title']}\n\n"
+            f"React + Vite website with {len(pages)} page(s). Use the page navigation in the app to move between screens.\n\n"
+            "Run npm install, npm run dev, then npm run build. Edit src/App.jsx, src/components/DesignBlocks.jsx and src/styles.css. "
+            "Image sources and licence credits are in ASSET_CREDITS.md.\n"
+        ))
     return buf.getvalue()
+
 
 
 def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
