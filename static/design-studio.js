@@ -78,7 +78,9 @@
     const pageId=uid(),title="Page "+(doc.pages.length+1);doc.pages.push({id:pageId,title,slug:uniquePageSlug(title),nodes:[]});activatePage(pageId);note("New blank page created.");
   }
   function duplicatePage(){
-    ensureDocumentPages();if(doc.pages.length>=20){note("A website can contain at most 20 pages.",true);return;}syncActivePage();
+    ensureDocumentPages();if(doc.pages.length>=20){note("A website can contain at most 20 pages.",true);return;}
+    if(sourceEdited&&!applySource())return;
+    persistSourceDraft();syncActivePage();
     const source=currentPage(),copies=JSON.parse(JSON.stringify(source.nodes||[])),remap=new Map(copies.map(node=>[node.id,uid()]));
     copies.forEach(node=>{node.id=remap.get(node.id);node.parent_id=remap.get(node.parent_id)||null;});
     const title=source.title+" copy",pageId=uid();
@@ -87,9 +89,13 @@
     activatePage(pageId);note("Page duplicated with its layers and saved source files.");
   }
   function renamePage(){
-    const page=currentPage();if(!page)return;const next=window.prompt("Page name",page.title);if(next===null)return;
+    const page=currentPage();if(!page)return;
+    if(sourceEdited&&!applySource())return;
+    persistSourceDraft();
+    const next=window.prompt("Page name",page.title);if(next===null)return;
     const title=next.trim().slice(0,80);if(!title){note("Enter a page name.",true);return;}
-    page.title=title;page.slug=doc.pages[0]?.id===page.id?"index":uniquePageSlug(title,page.id);renderPageTabs();renderCanvas();updateCode(true);recordDocumentChange();note("Page renamed to "+title+".");
+    page.title=title;page.slug=doc.pages[0]?.id===page.id?"index":uniquePageSlug(title,page.id);
+    renderPageTabs();renderCanvas();recordDocumentChange();note("Page renamed to "+title+".");
   }
   function deletePage(){
     ensureDocumentPages();if(doc.pages.length<=1){note("Keep at least one page in your website.",true);return;}
