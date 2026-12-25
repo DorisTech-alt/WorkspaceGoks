@@ -235,5 +235,23 @@ class SubagentOrchestrationTests(unittest.TestCase):
         self.assertEqual(captured[1][-2]["provider_message"], original)
         self.assertEqual(captured[1][-1]["tool_call_id"], "gemini-agent-call")
 
+    def test_specialist_summary_is_readable_and_not_a_raw_json_blob(self):
+        output = subagents.format_result_for_chat({
+            "status": "partial", "completed": 1, "failed": 1,
+            "results": [
+                {"title": "UI/UX designer", "status": "completed",
+                 "elapsed_seconds": 1.2, "result": "### Findings\\nUse a clear page hierarchy."},
+                {"title": "QA and test engineer", "status": "error",
+                 "error": "Browser connection unavailable."},
+            ],
+            "execution_boundary": "Specialists use read-only tools.",
+        })
+        self.assertIn("Specialist review · Partial", output)
+        self.assertIn("Use a clear page hierarchy.", output)
+        self.assertIn("Browser connection unavailable.", output)
+        self.assertIn("Safety boundary:", output)
+        self.assertFalse(output.lstrip().startswith("{"))
+
+
 if __name__ == "__main__":
     unittest.main()
