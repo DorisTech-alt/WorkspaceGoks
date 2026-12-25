@@ -822,96 +822,117 @@
     box.append(list);
   }
   function renderProperties() {
-    const box = $("studio-properties");
-    box.innerHTML = "";
-    const node = currentNode();
-    if (!node) {
-      box.append(Object.assign(document.createElement("div"), {className:"studio-props-empty",textContent:"Select an element on the canvas to edit its content and appearance."}));
-      return;
-    }
-    const title = document.createElement("h3");
-    title.textContent = "Selected " + node.type;
-    box.append(title);
-    const textInput = document.createElement(node.type === "paragraph" ? "textarea" : "input");
-    textInput.value = node.text || "";
-    textInput.addEventListener("input", () => { node.text = textInput.value; renderCanvas(); });
-    if (node.type === "heading" || node.type === "paragraph" || node.type === "button" || node.type === "section") box.append(label("Text / content", textInput));
-    if (node.type === "image" || node.type === "product") {
-      const alt = input("text", node.alt || "");
-      alt.placeholder = "Describe the image";
-      alt.addEventListener("input", () => { node.alt = alt.value; renderCanvas(); });
-      box.append(label("Image description (alt text)", alt));
-      const source = input("url", node.src || "");
-      source.placeholder = "https://…";
-      source.addEventListener("change", () => { node.src = source.value; renderCanvas(); });
-      box.append(label("Image URL", source));
-      if (node.attribution) {
-        const attribution = document.createElement("p");
-        attribution.className = "studio-muted-link";
-        attribution.textContent = node.attribution;
-        box.append(attribution);
-      }
-      const mediaButton = document.createElement("button");
-      mediaButton.type = "button"; mediaButton.className = "studio-action"; mediaButton.textContent = "Browse image library";
-      mediaButton.onclick = () => $("studio-media-search").focus();
-      box.append(mediaButton);
-      const fit = document.createElement("select");
-      [["contain","Fit entire image"],["cover","Fill frame (crop)"],["fill","Stretch to frame"],["scale-down","Fit without enlarging"]].forEach(([value,title]) => {
-        const option=document.createElement("option");option.value=value;option.textContent=title;fit.append(option);
+    const box=$("studio-properties");box.innerHTML="";
+    const node=currentNode();
+    if(!node){box.append(Object.assign(document.createElement("div"),{className:"studio-props-empty",textContent:"Select an element on the canvas to edit its content and appearance."}));return;}
+    const title=document.createElement("h3");title.textContent="Selected "+node.type;box.append(title);
+
+    const mode=document.createElement("select");mode.className="studio-breakpoint-select";
+    [["desktop","Desktop styles"],["tablet","Tablet styles"],["mobile","Phone styles"]].forEach(([value,labelText])=>{
+      const option=document.createElement("option");option.value=value;option.textContent=labelText;mode.append(option);
+    });
+    mode.value=responsiveMode;
+    mode.addEventListener("change",()=>{responsiveMode=mode.value;renderProperties();});
+    box.append(label("Edit for screen size",mode));
+    const hint=document.createElement("small");hint.className="studio-field-hint";
+    hint.textContent=responsiveMode==="desktop"?"These are the main layout settings.": "These settings override desktop only at this screen size.";
+    box.append(hint);
+    const styles=()=>styleSet(node);
+
+    const textInput=document.createElement(node.type==="paragraph"?"textarea":"input");
+    textInput.value=node.text||"";
+    textInput.addEventListener("input",()=>{node.text=textInput.value;renderCanvas();});
+    if(["heading","paragraph","button","section","shape"].includes(node.type))box.append(label(node.type==="shape"?"Accessible shape label (optional)":"Text / content",textInput));
+
+    if(node.type==="button"){
+      const href=input("text",node.href||"");
+      href.placeholder="https://example.com or #section";
+      href.addEventListener("change",()=>{
+        const value=href.value.trim();
+        if(value&&!/^(https:\/\/|mailto:|tel:|#|(?:pages\/)?[a-z0-9]+(?:-[a-z0-9]+)*\.html$)/i.test(value)){
+          note("Use an HTTPS link, an email/phone link, a page file, or a section anchor.",true);href.value=node.href||"";return;
+        }
+        node.href=value;renderCanvas();
       });
-      fit.value=node.styles?.objectFit||"contain";
-      fit.addEventListener("change",()=>{node.styles={...(node.styles||{}),objectFit:fit.value};renderCanvas();});
+      box.append(label("Button link / destination",href));
+    }
+
+    if(node.type==="shape"){
+      const kind=document.createElement("select");
+      [["rectangle","Rectangle"],["ellipse","Circle / oval"]].forEach(([value,name])=>{const option=document.createElement("option");option.value=value;option.textContent=name;kind.append(option);});
+      kind.value=node.shape_kind||"rectangle";kind.addEventListener("change",()=>{node.shape_kind=kind.value;renderCanvas();});
+      box.append(label("Shape",kind));
+    }
+
+    if(node.type==="image"||node.type==="product"){
+      const alt=input("text",node.alt||"");alt.placeholder="Describe the image";
+      alt.addEventListener("input",()=>{node.alt=alt.value;renderCanvas();});
+      box.append(label("Image description (alt text)",alt));
+      const source=input("url",node.src||"");source.placeholder="https://…";
+      source.addEventListener("change",()=>{node.src=source.value;renderCanvas();});
+      box.append(label("Image URL",source));
+      if(node.attribution){const attribution=document.createElement("p");attribution.className="studio-muted-link";attribution.textContent=node.attribution;box.append(attribution);}
+      const mediaButton=document.createElement("button");mediaButton.type="button";mediaButton.className="studio-action";
+      mediaButton.textContent="Browse image library";mediaButton.onclick=()=>$("studio-media-search").focus();box.append(mediaButton);
+      const fit=document.createElement("select");
+      [["contain","Fit entire image"],["cover","Fill frame (crop)"],["fill","Stretch to frame"],["scale-down","Fit without enlarging"]].forEach(([value,name])=>{
+        const option=document.createElement("option");option.value=value;option.textContent=name;fit.append(option);
+      });
+      fit.value=styleValue(node,"objectFit","contain");
+      fit.addEventListener("change",()=>setNodeStyle(node,"objectFit",fit.value));
       box.append(label("Image fit",fit));
-      const frameHeight=input("text",node.styles?.height||"320px");
-      frameHeight.placeholder="e.g. 320px or auto";
-      frameHeight.addEventListener("change",()=>{
-        if(!/^(auto|\d+(?:\.\d+)?(?:px|rem|vh|vw|%))$/.test(frameHeight.value.trim())){note("Use auto, px, rem, vh, vw or % for image height.",true);return;}
-        node.styles={...(node.styles||{}),height:frameHeight.value.trim()};renderCanvas();
-      });
-      box.append(label("Image frame height",frameHeight));
     }
-    if (node.type !== "section") {
-      const size = input("text", node.styles?.fontSize || (node.type === "heading" ? "48px" : "16px"));
-      size.placeholder = "e.g. 24px";
-      size.addEventListener("change", () => { node.styles = {...(node.styles||{}),fontSize:size.value}; renderCanvas(); });
-      box.append(label("Font size", size));
+
+    if(["heading","paragraph","button","product"].includes(node.type)){
+      const size=input("text",styleValue(node,"fontSize",node.type==="heading"?"48px":"16px"));size.placeholder="e.g. 24px";
+      size.addEventListener("change",()=>{const value=size.value.trim();if(!/^\d+(?:\.\d+)?(?:px|rem|em|%)$/.test(value)){note("Use a font size such as 24px or 2rem.",true);size.value=styleValue(node,"fontSize","");return;}setNodeStyle(node,"fontSize",value);});
+      box.append(label("Font size",size));
     }
-    const color = input("color", normalColor(node.styles?.color, "#17232b"));
-    color.addEventListener("input", () => { node.styles = {...(node.styles||{}),color:color.value}; renderCanvas(); });
-    box.append(label("Text colour", color));
-    const background = input("color", normalColor(node.styles?.backgroundColor, "#ffffff"));
-    background.addEventListener("input", () => { node.styles = {...(node.styles||{}),backgroundColor:background.value}; renderCanvas(); });
-    box.append(label("Background", background));
-    const align = document.createElement("select");
-    [["left","Left"],["center","Centre"],["right","Right"]].forEach(([v,t]) => { const o=document.createElement("option");o.value=v;o.textContent=t;align.append(o); });
-    align.value = node.styles?.textAlign || "left";
-    align.addEventListener("change", () => { node.styles = {...(node.styles||{}),textAlign:align.value};renderCanvas(); });
-    box.append(label("Text alignment", align));
-    const spacingControls = [
-      ["Padding","padding"], ["Corner radius","borderRadius"], ["Width","width"],
-      ["Minimum height","minHeight"], ["Spacing","gap"]
+
+    if(!["image","divider"].includes(node.type)){
+      const color=input("color",normalColor(styleValue(node,"color"),"#17232b"));
+      color.addEventListener("input",()=>setNodeStyle(node,"color",color.value));
+      box.append(label("Text / line colour",color));
+    }
+    if(!["image","divider"].includes(node.type)){
+      const background=input("color",normalColor(styleValue(node,"backgroundColor"),node.type==="shape"?"#b6c7ce":"#ffffff"));
+      background.addEventListener("input",()=>setNodeStyle(node,"backgroundColor",background.value));
+      box.append(label("Background",background));
+    }
+    if(["heading","paragraph","button","section","product","shape"].includes(node.type)){
+      const align=document.createElement("select");
+      [["left","Left"],["center","Centre"],["right","Right"]].forEach(([value,name])=>{const option=document.createElement("option");option.value=value;option.textContent=name;align.append(option);});
+      align.value=styleValue(node,"textAlign","left");
+      align.addEventListener("change",()=>setNodeStyle(node,"textAlign",align.value));
+      box.append(label("Text alignment",align));
+    }
+
+    const spacingControls=[
+      ["Padding","padding"],["Corner radius","borderRadius"],["Width","width"],["Height","height"],
+      ["Minimum width","minWidth"],["Minimum height","minHeight"],["Maximum width","maxWidth"],["Spacing","gap"]
     ];
     spacingControls.forEach(([caption,key])=>{
-      const field=input("text",node.styles?.[key]||"");
-      field.placeholder=key==="width"?"100%":key==="gap"?"16px":"e.g. 16px";
+      const field=input("text",styleValue(node,key,""));
+      field.placeholder=key==="width"||key==="maxWidth"?"100%":key==="gap"?"16px":"e.g. 160px";
       field.addEventListener("change",()=>{
         const value=field.value.trim();
-        if(value&&!/^(?:-?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw)?|auto|min-content|max-content)$/i.test(value)){
-          note("Use a CSS size such as 16px, 1rem or 100%.",true);field.value=node.styles?.[key]||"";return;
+        if(value&&!/^(?:-?\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw)?|auto|min-content|max-content|fit-content)$/i.test(value)){
+          note("Use a CSS size such as 160px, 1rem or 100%.",true);field.value=styleValue(node,key,"");return;
         }
-        const styles={...(node.styles||{})};
-        if(value)styles[key]=value;else delete styles[key];
-        node.styles=styles;renderCanvas();
+        setNodeStyle(node,key,value);
       });
       box.append(label(caption,field));
     });
-    const remove = document.createElement("button");
-    remove.type = "button"; remove.className = "studio-action"; remove.textContent = "Delete selected element";
-    const duplicate=document.createElement("button");
-    duplicate.type="button";duplicate.className="studio-action";duplicate.textContent="Duplicate with children";
+
+    if(responsiveMode!=="desktop"){
+      const reset=document.createElement("button");reset.type="button";reset.className="studio-action";reset.textContent="Reset "+(responsiveMode==="mobile"?"phone":"tablet")+" overrides";
+      reset.onclick=()=>{if(node.responsive)delete node.responsive[responsiveMode];renderProperties();renderCanvas();note("Responsive overrides reset. Desktop styles are active again.");};
+      box.append(reset);
+    }
+    const duplicate=document.createElement("button");duplicate.type="button";duplicate.className="studio-action";duplicate.textContent="Duplicate with children";
     duplicate.onclick=()=>duplicateNodeTree(node.id);box.append(duplicate);
-    remove.onclick = () => deleteNodeTree(node.id);
-    box.append(remove);
+    const remove=document.createElement("button");remove.type="button";remove.className="studio-action";remove.textContent="Delete selected element";
+    remove.onclick=()=>deleteNodeTree(node.id);box.append(remove);
   }
   function normalColor(value, fallback) {
     const v = String(value || fallback);
