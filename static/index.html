@@ -869,7 +869,7 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
     <div class="actions"><button class="mini" id="mcp-save" type="button">Save connections</button><button class="mini" id="mcp-ex" type="button">Insert examples</button><span class="saved" id="mcp-ok"></span></div>
     <section class="remote-access-panel" style="margin-top:18px" aria-labelledby="online-api-title">
       <h3 id="online-api-title">Online AI providers</h3>
-      <p class="sub">Connect Google Gemini, Groq, OpenRouter, Cerebras, NVIDIA NIM, SambaNova, DeepSeek, Z.ai, Xingchi or any compatible API. Save your key, then fetch the provider's available model IDs. Free access and quotas depend on your account and model; some providers offer trials or paid-only access. Check provider pricing before use. Keys stay in this PC's local app-data folder (not encrypted by Workbench), are not synced and are never returned to the browser.</p>
+      <p class="sub">Connect Google Gemini, Groq, OpenRouter, Cerebras, NVIDIA NIM, SambaNova, DeepSeek, Z.ai, Xingchi or any compatible API. Save your key, then fetch the provider's available model IDs. Free access and quotas depend on your account and model; some providers offer trials or paid-only access. Check provider pricing before use. Keys stay in this PC's local app-data folder, are protected with Windows user encryption when available, are not synced and are never returned to the browser.</p>
       <div class="list" id="online-provider-list"><div class="item"><div class="ds">Loading providers…</div></div></div>
       <label class="f"><span>Provider preset</span><select id="online-preset"><option value="gemini">Google AI Studio · Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cerebras">Cerebras</option><option value="nvidia">NVIDIA NIM</option><option value="sambanova">SambaNova</option><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="xingchi">Xingchi</option><option value="custom">Custom API</option></select></label>
       <label class="f"><span>API protocol</span><select id="online-api-mode"><option value="chat_completions">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option></select></label>
@@ -883,6 +883,21 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
       <div class="actions"><button class="mini" id="online-fetch-models" type="button">Fetch available models</button><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
       <p class="sub">Save the provider, then choose one of its models in the Chat model selector.</p>
       <p class="sub"><strong>Xingchi note:</strong> use the Responses protocol and the base URL above. The provider may enforce a client allowlist; a valid API key alone does not guarantee a custom Workbench connection. Workbench will report provider restrictions and will not impersonate another client.</p>
+    </section>
+    <section class="remote-access-panel" aria-labelledby="media-config-title">
+      <h3 id="media-config-title">Image and video generation</h3>
+      <p class="sub">Connect a separate image or video service here. You can use a hosted API or a local service on this laptop. A chat model by itself does not create image or video files. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The current adapter expects an immediate file, base64 image/video, or media URL response.</p>
+      <div class="split">
+        <label class="f"><span>Image API endpoint</span><input id="media-image-url" type="url" placeholder="https://provider.example/v1/images/generations or http://127.0.0.1:8000/generate"></label>
+        <label class="f"><span>Image API key</span><input id="media-image-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
+      </div>
+      <div class="split">
+        <label class="f"><span>Video API endpoint</span><input id="media-video-url" type="url" placeholder="https://provider.example/v1/videos/generations or http://127.0.0.1:8001/generate"></label>
+        <label class="f"><span>Video API key</span><input id="media-video-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
+      </div>
+      <div class="actions"><button class="mini primary" id="media-save" type="button">Save media connections</button><span class="saved" id="media-status-message" role="status"></span></div>
+      <p class="sub" id="media-current-status">Checking saved media connections…</p>
+      <p class="sub">Use HTTPS for hosted endpoints. For local services, use a loopback address such as <code>http://127.0.0.1:port</code>. API keys are saved locally and protected with Windows user encryption when available. Leave a key blank to keep the saved one.</p>
     </section>
     <section class="remote-access-panel" aria-labelledby="remote-access-title">
       <div class="remote-access-head">
