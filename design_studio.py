@@ -1436,34 +1436,34 @@ def export_vue_document(data: dict) -> bytes:
         "engines": {"node": ">=22.12.0"},
     }
     pages_json = json.dumps(page_views, ensure_ascii=True)
-    app_vue = (
-        "<script setup>\\n"
-        "import { computed, ref } from 'vue';\\n"
-        "const pages = " + pages_json + ";\\n"
-        "const activePageId = ref(pages[0]?.id);\\n"
-        "const activePage = computed(() => pages.find(page => page.id === activePageId.value) || pages[0]);\\n"
-        "</script>\\n\\n"
-        "<template>\\n"
-        "  <div class=\\"goks-vue-root\\">\\n"
-        "    <nav v-if=\\"pages.length > 1\\" class=\\"studio-site-nav\\" aria-label=\\"Main navigation\\">\\n"
-        "      <button v-for=\\"page in pages\\" :key=\\"page.id\\" type=\\"button\\" :aria-current=\\"page.id === activePageId ? 'page' : undefined\\" @click=\\"activePageId = page.id\\">{{ page.title }}</button>\\n"
-        "    </nav>\\n"
-        "    <main class=\\"studio-page\\" v-if=\\"activePage\\" v-html=\\"activePage.markup\\"></main>\\n"
-        "  </div>\\n"
-        "</template>\\n"
-    )
-    main_js = (
-        "import { createApp } from 'vue';\\n"
-        "import App from './App.vue';\\n"
-        "import './styles.css';\\n\\n"
-        "createApp(App).mount('#app');\\n"
-    )
+    app_vue = """<script setup>
+import { computed, ref } from 'vue';
+const pages = __PAGES__;
+const activePageId = ref(pages[0]?.id);
+const activePage = computed(() => pages.find(page => page.id === activePageId.value) || pages[0]);
+</script>
+
+<template>
+  <div class="goks-vue-root">
+    <nav v-if="pages.length > 1" class="studio-site-nav" aria-label="Main navigation">
+      <button v-for="page in pages" :key="page.id" type="button" :aria-current="page.id === activePageId ? 'page' : undefined" @click="activePageId = page.id">{{ page.title }}</button>
+    </nav>
+    <main class="studio-page" v-if="activePage" v-html="activePage.markup"></main>
+  </div>
+</template>
+""".replace("__PAGES__", pages_json)
+    main_js = """import { createApp } from 'vue';
+import App from './App.vue';
+import './styles.css';
+
+createApp(App).mount('#app');
+"""
     index_html = (
-        "<!doctype html>\\n<html lang=\\"en\\"><head><meta charset=\\"UTF-8\\" />"
+        '<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" />'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
         '<meta name="theme-color" content="#f7f8fa" />'
         '<link rel="manifest" href="./manifest.webmanifest" />'
-        "<title>" + html.escape(doc["title"]) + "</title></head>"
+        '<title>' + html.escape(doc["title"]) + '</title></head>'
         '<body><div id="app"></div><script type="module" src="./src/main.js"></script>'
         '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
     )
