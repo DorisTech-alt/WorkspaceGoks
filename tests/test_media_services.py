@@ -40,6 +40,8 @@ class MediaServiceConfigTests(unittest.TestCase):
                          "http://localhost:8188/generate")
         with self.assertRaises(ValueError):
             media_services.validate_endpoint("http://images.example/generate")
+        with self.assertRaises(ValueError):
+            media_services.validate_endpoint("https://images.example/has spaces")
 
     def test_rejects_urls_with_embedded_credentials_or_query(self):
         for url in ("https://user:pass@images.example/generate",
@@ -47,6 +49,15 @@ class MediaServiceConfigTests(unittest.TestCase):
                     "https://images.example/generate#fragment"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 media_services.validate_endpoint(url)
+
+    def test_environment_override_does_not_report_saved_key_as_active(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(media_services, "FILE", Path(folder) / "media.json"):
+            media_services.set_service("image", "https://saved.example/generate", "saved-key")
+            with patch.dict("os.environ", {"LOCAL_IMAGE_API_URL": "http://127.0.0.1:8000/generate",
+                                           "LOCAL_IMAGE_API_KEY": ""}):
+                public = media_services.public_config()["image"]
+            self.assertFalse(public["has_api_key"])
+            self.assertTrue(public["managed_by_environment"])
 
     def test_environment_endpoints_override_saved_configuration(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(media_services, "FILE", Path(folder) / "media.json"):
