@@ -909,6 +909,7 @@ export default defineConfig({ base: "./", plugins: [react()] });
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
+        _write_saved_page_sources(archive, pages, "../public/assets/")
         archive.writestr("README.md", (
             f"# {doc['title']}\n\n"
             f"React + Vite website with {len(pages)} page(s). Use the page navigation in the app to move between screens.\n\n"
@@ -1482,6 +1483,7 @@ def export_vue_document(data: dict) -> bytes:
         archive.writestr("src/styles.css", "/* Shared styles for every page */\\n" + "\\n".join(dict.fromkeys(page_styles)) + "\\n" + "\\n".join(responsive_rules))
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
+        _write_saved_page_sources(archive, pages, "../public/assets/")
         _write_deployment_files(archive, vite=True)
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr(
@@ -1615,6 +1617,7 @@ def export_document(data: dict) -> bytes:
             archive.writestr(target, page_html)
         archive.writestr("styles.css", css)
         archive.writestr("script.js", "")
+        _write_saved_page_sources(archive, pages, "../assets/")
         archive.writestr("design.json", json.dumps(doc, indent=2))
         credits = []
         for node in all_nodes:
