@@ -711,6 +711,23 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
     return ""
 
 
+def _website_base_stylesheet() -> str:
+    """Shared navigation and visual primitive styles used by canvas and exports."""
+    return (
+        ".studio-site-nav{display:flex;align-items:center;justify-content:flex-end;"
+        "gap:clamp(12px,3vw,28px);flex-wrap:wrap;padding:12px 0 22px;margin:0 0 18px;"
+        "border-bottom:1px solid #e5e9eb}"
+        ".studio-site-nav a,.studio-site-nav button{color:#42525a;text-decoration:none;"
+        "padding:5px 8px;border:0;background:transparent;font:inherit;cursor:pointer}"
+        ".studio-site-nav a[aria-current=page],.studio-site-nav button[aria-current=page]{"
+        "color:#1d6f96;border-bottom:2px solid #1d6f96}"
+        ".studio-shape{width:160px;height:100px;min-width:20px;min-height:20px;"
+        "background:#b6c7ce;border-radius:8px}"
+        ".studio-shape-ellipse{border-radius:50%}"
+        ".studio-divider{width:100%;height:1px;border:0;border-top:1px solid #cbd5d9;margin:18px 0}"
+    )
+
+
 def render_document(doc: dict) -> tuple[str, str]:
     """Render an editable design as semantic, nested HTML and responsive CSS."""
     doc = _safe_document(doc)
@@ -721,7 +738,7 @@ def render_document(doc: dict) -> tuple[str, str]:
     wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
     page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><{wrapper_tag} class="{wrapper_class}">\n{markup}\n</{wrapper_tag}></body></html>'
     css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
-    css += "\n" + _library_stylesheet(doc) + "\n" + _responsive_css(doc)
+    css += "\n" + _website_base_stylesheet() + "\n" + _library_stylesheet(doc) + "\n" + _responsive_css(doc)
     return page, css
 
 
@@ -1483,7 +1500,7 @@ createApp(App).mount('#app');
         archive.writestr("index.html", index_html)
         archive.writestr("src/main.js", main_js)
         archive.writestr("src/App.vue", app_vue)
-        archive.writestr("src/styles.css", "/* Shared styles for every page */\n" + "\n".join(dict.fromkeys(page_styles)) + "\n" + "\n".join(responsive_rules))
+        archive.writestr("src/styles.css", "/* Shared styles for every page */\n" + _website_base_stylesheet() + "\n" + "\n".join(dict.fromkeys(page_styles)) + "\n" + "\n".join(responsive_rules))
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
         _write_saved_page_sources(archive, pages, "../public/assets/")
