@@ -807,7 +807,10 @@ def export_react_document(data: dict) -> bytes:
                                       ("mobile", "(max-width: 640px)")):
                 css = _css(node.get("responsive", {}).get(breakpoint, {}))
                 if css:
-                    responsive_rules.append(f'@media {query} {{[data-goks-node-id="{node["id"]}"] {{{css}}}}}')
+                    selector = (f'[data-goks-style-id="{node["id"]}"]'
+                                if node["type"] in {"image", "product"}
+                                else f'[data-goks-node-id="{node["id"]}"]')
+                    responsive_rules.append(f'@media {query} {{{selector} {{{css}}}}}')
     nav_state = (
         'import { useState } from "react";\n'
         'const websitePages = [\n  ' + ",\n  ".join(page_entries) + "\n];\n"
@@ -848,9 +851,9 @@ export function ImageBlock({ nodeId, ...props }) {
 }
 
 export function ProductCard({ nodeId, name, text, style, ...media }) {
-  return <article className="studio-product" data-goks-node-id={nodeId} style={style}>
+  return <article className="studio-product" data-goks-node-id={nodeId}>
     <figure>
-      {media.src ? <img data-goks-style-id={nodeId} src={media.src} alt={media.alt || name} /> : <div className="studio-product-image">{text || "Product image"}</div>}
+      {media.src ? <img data-goks-style-id={nodeId} src={media.src} alt={media.alt || name} style={style} /> : <div className="studio-product-image" data-goks-style-id={nodeId} style={style}>{text || "Product image"}</div>}
       <MediaCredit {...media} />
     </figure>
     <h2>{name}</h2>
