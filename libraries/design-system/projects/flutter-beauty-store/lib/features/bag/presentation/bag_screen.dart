@@ -40,13 +40,13 @@ class BagScreen extends StatelessWidget {
           leading: CircleAvatar(backgroundColor: product.color, child: Icon(product.icon, color: AppTheme.ink)),
           title: Text(product.name),
           subtitle: Text(product.description),
-          trailing: Text('$ ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w700)),
+          trailing: Text('\$ ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w700)),
         )),
         const Divider(height: 28),
         Row(
           children: <Widget>[
             const Expanded(child: Text('Sample total', style: TextStyle(fontWeight: FontWeight.w700))),
-            Text('$ ${total.toStringAsFixed(0)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            Text('\$ ${total.toStringAsFixed(0)}', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           ],
         ),
         const SizedBox(height: 14),
