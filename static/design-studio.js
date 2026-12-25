@@ -50,7 +50,9 @@
     $("studio-page-delete")?.toggleAttribute("disabled",doc.pages.length<=1);
   }
   function activatePage(pageId){
-    ensureDocumentPages();if(pageId===doc.active_page_id)return;persistSourceDraft();syncActivePage();
+    ensureDocumentPages();if(pageId===doc.active_page_id)return;
+    if(sourceEdited&&!applySource())return;
+    persistSourceDraft();syncActivePage();
     const page=doc.pages.find(item=>item.id===pageId);if(!page)return;
     doc.active_page_id=page.id;doc.nodes=JSON.parse(JSON.stringify(page.nodes||[]));selectedId=doc.nodes[0]?.id||null;responsiveMode="desktop";sourceEdited=false;
     render();if(!restoreSourceDraft())updateCode(true);renderSourcePreview();note("Opened page: "+page.title+".");
@@ -672,7 +674,8 @@
       renderCanvas();
       persistSourceDraft();
       note(synced ? "Source applied to the visual layer tree (" + synced + " supported elements synced). Custom markup remains in the code project." : "Source preview refreshed. Custom markup stays in the code project until you rebuild it from the visual layer tree.");
-    } catch (error) { note(error.message, true); }
+      return true;
+    } catch (error) { note(error.message, true); return false; }
   }
   function downloadSourceFile(name, content, type) {
     const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
@@ -1148,6 +1151,7 @@
     note("Image copied into your active workspace: design-assets/"+saved.filename);
   }
   async function saveDoc() {
+    if(sourceEdited&&!applySource())return;
     syncActivePage();
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
@@ -1170,6 +1174,7 @@
     catch(error){note(error.message,true);}
   }
   async function exportReactZip() {
+    if(sourceEdited&&!applySource())return;
     syncActivePage();
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     try {
@@ -1182,6 +1187,7 @@
     }catch(error){note(error.message,true);}
   }
   async function exportVueZip() {
+    if(sourceEdited&&!applySource())return;
     syncActivePage();
     doc.title = $("studio-doc-title").value.trim() || "Untitled design";
     try {
@@ -1233,6 +1239,7 @@
     }catch(error){note(error.message,true);}
   }
   async function exportZip() {
+    if(sourceEdited&&doc.pages.length===1&&!applySource())return;
     syncActivePage();
     doc.title=$("studio-doc-title").value.trim()||"Untitled design";
     if(sourceEdited && doc.pages.length>1){note("Sync the active page to visual design before exporting the whole website. The multi-page ZIP must include every page.",true);return;}
