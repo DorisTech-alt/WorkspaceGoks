@@ -1158,6 +1158,21 @@
         panel.hidden=panel.dataset.codePanel!==fileId;
       });
     }
+    document.addEventListener("goks-load-starter-project",event=>{
+      const project=event.detail||{};
+      if(typeof project.html!=="string"||!project.html.trim()){note("The starter project has no HTML page to preview.",true);return;}
+      $("studio-doc-title").value=String(project.title||"Starter project").slice(0,100);
+      $("studio-html-code").value=project.html;
+      $("studio-css-code").value=String(project.css||"");
+      $("studio-js-code").value=String(project.js||"");
+      ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>refreshCodeEditor($(id)));
+      sourceEdited=true;
+      document.querySelector("#studio .studio-code")?.setAttribute("open","");
+      setActiveCodeTab("studio-html-code");
+      renderSourcePreview();
+      persistSourceDraft();
+      note("Starter project loaded. Edit HTML, CSS and JavaScript, then use Live preview or export your project.");
+    });
     document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("click",()=>setActiveCodeTab(button.dataset.codeFile)));
     document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("keydown",event=>{
       if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
