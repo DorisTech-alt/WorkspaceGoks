@@ -538,7 +538,7 @@ def ask_coder(task: str) -> str:
 def run_subagents(task: str, roles: str = "", model_ref: str = "") -> str:
     """Run parallel specialists with read-only project/research tools on the selected local or online model."""
     result = subagents.run_subagents(task, roles or None, model_ref, TOOL_FUNCS, active_tools())
-    return json.dumps(result, ensure_ascii=False)
+    return subagents.format_result_for_chat(result)
 
 
 def _media_service_settings(kind: str) -> tuple[str, str, str]:
