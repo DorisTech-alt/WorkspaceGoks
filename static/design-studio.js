@@ -45,7 +45,7 @@
   }
   function renderPageTabs(){
     const box=$("studio-page-tabs");if(!box)return;ensureDocumentPages();box.innerHTML="";
-    doc.pages.forEach((page,index)=>{
+    doc.pages.forEach(page=>{
       const button=document.createElement("button");button.type="button";button.className="studio-page-tab";
       button.id="studio-page-tab-"+page.id;button.setAttribute("role","tab");
       button.setAttribute("aria-selected",String(page.id===doc.active_page_id));button.setAttribute("aria-controls","studio-frame");
