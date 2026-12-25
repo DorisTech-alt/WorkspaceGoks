@@ -28,8 +28,9 @@ ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
 ALLOWED_STYLE_KEYS = {
     "color", "backgroundColor", "fontSize", "fontWeight", "textAlign", "padding",
     "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
-    "borderRadius", "width", "maxWidth", "objectFit", "display", "gap",
-    "gridTemplateColumns", "minHeight", "letterSpacing", "lineHeight",
+    "borderRadius", "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth",
+    "objectFit", "objectPosition", "aspectRatio", "display", "gap",
+    "gridTemplateColumns", "letterSpacing", "lineHeight",
 }
 IMAGE_SIGNATURES = {
     "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
