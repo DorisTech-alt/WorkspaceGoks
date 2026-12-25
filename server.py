@@ -54,19 +54,26 @@ except ImportError:
 OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
 VISION_MODEL = os.getenv("VISION_MODEL", "moondream")
 CODER_MODEL = os.getenv("CODER_MODEL", "qwen2.5-coder:1.5b")   # used by the ask_coder tool
-IMAGE_API_URL = os.getenv("IMAGE_API_URL", "")                  # your hosted GPU endpoint
+IMAGE_API_URL = os.getenv("IMAGE_API_URL", "")                  # hosted image-generation endpoint
 IMAGE_API_KEY = os.getenv("IMAGE_API_KEY", "")
+LOCAL_IMAGE_API_URL = os.getenv("LOCAL_IMAGE_API_URL", "")      # local image-generation service
+LOCAL_IMAGE_API_KEY = os.getenv("LOCAL_IMAGE_API_KEY", "")
+VIDEO_API_URL = os.getenv("VIDEO_API_URL", "")                  # hosted video-generation endpoint
+VIDEO_API_KEY = os.getenv("VIDEO_API_KEY", "")
+LOCAL_VIDEO_API_URL = os.getenv("LOCAL_VIDEO_API_URL", "")      # local video-generation service
+LOCAL_VIDEO_API_KEY = os.getenv("LOCAL_VIDEO_API_KEY", "")
 PORT = int(os.getenv("PORT", "8000"))
 ROOT = DATA          # user data folder (next to the code when run from source)
 WORKSPACE = Path(os.getenv("WORKSPACE", WORKSPACE_DEFAULT)).resolve()
 HIST = ROOT / "history"
 (WORKSPACE / "images").mkdir(parents=True, exist_ok=True)
+(WORKSPACE / "videos").mkdir(parents=True, exist_ok=True)
 HIST.mkdir(exist_ok=True)
 
 NUM_CTX = 4096        # small context = less RAM
 MAX_ROUNDS = 6        # max tool-calling rounds per message
 KEEP_MESSAGES = 20    # messages sent to the model (the full chat is still saved)
-NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image"}
+NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image", "generate_video"}
 SETTINGS_FILE = ROOT / "settings.json"
 SETTINGS = {"scope": "workspace", "keep_vision": False, "memory_saver": False, "disabled_tools": []}   # scope always starts at workspace
 try:
@@ -173,23 +180,64 @@ def resolve(p: str) -> Path:
 
 
 # ---------- tools ----------
-def search_web(query: str) -> str:
+def _web_search_rows(query: str, limit: int) -> tuple[list, str]:
+    """Retry temporary search failures and return a short readable explanation."""
     if DDGS is None:
-        return "Search package missing. Run: pip install ddgs"
-    with DDGS() as d:
-        rows = list(d.text(query, max_results=5))
+        return [], "Web search is unavailable because the search package is missing."
+    last_error = ""
+    for attempt in range(3):
+        try:
+            with DDGS() as search:
+                return list(search.text(query, max_results=limit)), ""
+        except Exception as exc:
+            last_error = type(exc).__name__
+            if attempt < 2:
+                time.sleep(0.35 * (attempt + 1))
+    return [], "Web search could not connect after 3 attempts (" + last_error + "). Check your internet connection or try again."
+
+
+def _format_search_rows(rows: list) -> str:
     if not rows:
-        return "No results."
-    return "\n\n".join(f"{r.get('title')}\n{r.get('href')}\n{(r.get('body') or '')[:250]}" for r in rows)
+        return "No useful search results were returned. Try a more specific search phrase."
+    formatted = []
+    for item in rows:
+        title = str(item.get("title") or "Untitled result").strip()
+        url = str(item.get("href") or item.get("url") or "").strip()
+        summary = " ".join(str(item.get("body") or item.get("snippet") or "").split())[:280]
+        formatted.append(title + (("\\n" + url) if url else "") + (("\\n" + summary) if summary else ""))
+    return "\\n\\n".join(formatted)
+
+
+def search_web(query: str) -> str:
+    query = redact_secrets(" ".join(str(query or "").split()))[:500]
+    if not query:
+        return "Enter something to search for."
+    rows, error = _web_search_rows(query, 6)
+    return error or _format_search_rows(rows)
 
 
 def research_current(query: str) -> str:
-    """Search current sources and preserve provenance; retrieved text remains untrusted evidence."""
-    if DDGS is None: return "Research is unavailable because the search dependency is missing."
-    query = redact_secrets(query)
-    with DDGS() as d: rows = list(d.text(query, max_results=8))
+    """Search current sources and save provenance in readable text, not a raw JSON blob."""
+    query = redact_secrets(" ".join(str(query or "").split()))[:500]
+    if not query:
+        return "Enter a research question first."
+    rows, error = _web_search_rows(query, 8)
+    if error:
+        return error
     record = governance.save_research(query, rows)
-    return json.dumps({"research_id":record["id"],"sources":record["sources"],"assumptions":record["assumptions"],"open_questions":record["open_questions"]},ensure_ascii=False)
+    sources = record.get("sources") or []
+    lines = ["Research saved to the evidence log (record " + str(record.get("id", "saved")) + ")."]
+    for source in sources[:8]:
+        if isinstance(source, dict):
+            title = source.get("title") or source.get("url") or "Saved source"
+            url = source.get("url") or source.get("source_url") or ""
+            lines.append("- " + str(title) + (": " + str(url) if url else ""))
+        else:
+            lines.append("- " + str(source))
+    questions = record.get("open_questions") or []
+    if questions:
+        lines.append("Open questions: " + "; ".join(str(item) for item in questions[:4]))
+    return "\\n".join(lines)
 
 
 def list_dir(path: str = ".") -> str:
@@ -492,23 +540,128 @@ def run_subagents(task: str, roles: str = "", model_ref: str = "") -> str:
     return json.dumps(result, ensure_ascii=False)
 
 
+def _decode_media_base64(value: str) -> bytes:
+    text = str(value or "").strip()
+    if text.startswith("data:") and "," in text:
+        text = text.split(",", 1)[1]
+    return base64.b64decode(text, validate=True)
+
+
+def _media_result(payload, kind: str) -> tuple[bytes | None, str | None]:
+    """Accept common media response formats from compatible image/video APIs."""
+    if isinstance(payload, dict):
+        candidates = [payload]
+        for key in ("data", "images", "videos", "output"):
+            value = payload.get(key)
+            if isinstance(value, list):
+                candidates.extend(item for item in value if isinstance(item, dict))
+            elif isinstance(value, dict):
+                candidates.append(value)
+        base64_keys = ("image_base64", "video_base64", "b64_json", "base64")
+        url_keys = ("url", "image_url", "video_url", "output_url")
+        for item in candidates:
+            for key in base64_keys:
+                encoded = item.get(key)
+                if isinstance(encoded, str) and encoded.strip():
+                    try:
+                        return _decode_media_base64(encoded), None
+                    except (ValueError, TypeError):
+                        pass
+            for key in url_keys:
+                value = item.get(key)
+                if isinstance(value, str) and value.strip():
+                    output_url = value.strip()
+                    if output_url.startswith("https://") or output_url.startswith("/"):
+                        return None, output_url
+    raise ValueError("The " + kind + " service replied, but did not return a supported media file or secure media URL.")
+
+
+def _save_generated_media(data: bytes, kind: str, content_type: str = "") -> str:
+    if not data:
+        raise ValueError("The " + kind + " service returned an empty file.")
+    if kind == "image":
+        if data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"): ext = ".png"
+        elif data.startswith(b"\\xff\\xd8\\xff"): ext = ".jpg"
+        elif data[:4] == b"RIFF" and data[8:12] == b"WEBP": ext = ".webp"
+        elif data.startswith((b"GIF87a", b"GIF89a")): ext = ".gif"
+        else: ext = ".png"
+        folder = WORKSPACE / "images"
+    else:
+        lowered = (content_type or "").lower()
+        if "webm" in lowered or data[:4] == b"\\x1a\\x45\\xdf\\xa3": ext = ".webm"
+        elif "quicktime" in lowered or data[4:12] == b"ftypqt  ": ext = ".mov"
+        else: ext = ".mp4"
+        folder = WORKSPACE / "videos"
+    folder.mkdir(parents=True, exist_ok=True)
+    name = uuid.uuid4().hex + ext
+    (folder / name).write_bytes(data)
+    return ("images/" if kind == "image" else "videos/") + name
+
+
+def _call_media_service(url: str, key: str, prompt: str, kind: str, duration: int = 6, aspect_ratio: str = "16:9") -> str:
+    headers = {"Authorization": "Bearer " + key} if key else {}
+    body = {"prompt": prompt}
+    if kind == "video":
+        body.update({"duration": max(2, min(int(duration), 60)), "aspect_ratio": aspect_ratio})
+    try:
+        response = httpx.post(url, json=body, headers=headers, timeout=900 if kind == "video" else 300)
+        if response.status_code >= 400:
+            detail = ""
+            try:
+                payload = response.json()
+                error_obj = payload.get("error") if isinstance(payload, dict) else None
+                detail = str(payload.get("detail") or payload.get("message") or (error_obj.get("message") if isinstance(error_obj, dict) else error_obj) or "")
+            except Exception:
+                detail = response.text[:240]
+            raise RuntimeError(kind.capitalize() + " generation failed (HTTP " + str(response.status_code) + "). " +
+                               (detail[:240] if detail else "Check the media endpoint and model settings."))
+        content_type = response.headers.get("content-type", "").lower()
+        if (content_type.startswith("image/") and kind == "image") or (content_type.startswith("video/") and kind == "video"):
+            data, external_url = response.content, None
+        else:
+            try:
+                payload = response.json()
+            except ValueError as exc:
+                raise RuntimeError(kind.capitalize() + " service returned an unreadable response. Check that its API format is supported.") from exc
+            data, external_url = _media_result(payload, kind)
+        if external_url:
+            return (("Image URL: " if kind == "image" else "Video URL: ") + external_url)
+        saved = _save_generated_media(data, kind, content_type)
+        return "Saved " + saved
+    except httpx.TimeoutException as exc:
+        raise RuntimeError(kind.capitalize() + " generation took too long. Check the media service and try again.") from exc
+    except httpx.HTTPError as exc:
+        raise RuntimeError(kind.capitalize() + " service could not be reached. Check that the endpoint is running and accessible.") from exc
+
+
 def generate_image(prompt: str) -> str:
-    safe_prompt = redact_secrets(prompt)
-    if safe_prompt != prompt:
-        raise ValueError("The image prompt contains credential-like text. Remove credentials before sending it to the hosted image service.")
-    prompt = safe_prompt
-    if not IMAGE_API_URL:
-        return "Image generation is not configured. Set IMAGE_API_URL to your hosted GPU endpoint."
-    headers = {"Authorization": f"Bearer {IMAGE_API_KEY}"} if IMAGE_API_KEY else {}
-    r = httpx.post(IMAGE_API_URL, json={"prompt": prompt}, headers=headers, timeout=300)
-    r.raise_for_status()
-    if r.headers.get("content-type", "").startswith("image/"):
-        data = r.content
-    else:  # adapt this branch to whatever your endpoint returns
-        data = base64.b64decode(r.json()["image_base64"])
-    name = f"images/{int(time.time())}.png"
-    (WORKSPACE / name).write_bytes(data)
-    return f"Saved {name}"
+    raw_prompt = str(prompt or "").strip()
+    safe_prompt = redact_secrets(raw_prompt)
+    if safe_prompt != raw_prompt:
+        raise ValueError("Remove private keys or passwords from the image description.")
+    if not safe_prompt:
+        raise ValueError("Describe the image you want to create.")
+    endpoint = LOCAL_IMAGE_API_URL or IMAGE_API_URL
+    key = LOCAL_IMAGE_API_KEY if LOCAL_IMAGE_API_URL else IMAGE_API_KEY
+    if not endpoint:
+        return "Image generation is not connected yet. Add a compatible local or hosted image-generation API endpoint. A normal chat model alone cannot create image files."
+    return _call_media_service(endpoint, key, safe_prompt, "image")
+
+
+def generate_video(prompt: str, duration: int = 6, aspect_ratio: str = "16:9") -> str:
+    raw_prompt = str(prompt or "").strip()
+    safe_prompt = redact_secrets(raw_prompt)
+    if safe_prompt != raw_prompt:
+        raise ValueError("Remove private keys or passwords from the video description.")
+    if not safe_prompt:
+        raise ValueError("Describe the video you want to create.")
+    endpoint = LOCAL_VIDEO_API_URL or VIDEO_API_URL
+    key = LOCAL_VIDEO_API_KEY if LOCAL_VIDEO_API_URL else VIDEO_API_KEY
+    if not endpoint:
+        return "Video generation is not connected yet. Add a compatible local video-generation service or hosted video API. A normal chat model or Ollama text model cannot create video files by itself."
+    if aspect_ratio not in {"16:9", "9:16", "1:1", "4:3", "3:4"}:
+        raise ValueError("Choose a video shape of 16:9, 9:16, 1:1, 4:3 or 3:4.")
+    return _call_media_service(endpoint, key, safe_prompt, "video", duration, aspect_ratio)
 
 
 def use_skill(name: str) -> str:
@@ -567,13 +720,20 @@ def design_search(query: str) -> str:
 
 
 def design_asset_search(query: str, provider: str = "openverse") -> str:
-    """Find commercially usable design imagery with provider and attribution metadata."""
+    """Find commercially usable imagery and present useful details in plain language."""
     try:
         result = design_studio.search_assets(query, provider)
-        return clip(json.dumps(result, ensure_ascii=False), 7000)
+        rows = result.get("results") or []
+        if not rows:
+            return result.get("message") or "No matching licensed images were found. Try another search or upload your own image."
+        lines = [str(len(rows)) + " image results from " + str(provider) + ":"]
+        for item in rows[:6]:
+            lines.append("- " + str(item.get("title") or "Image") + " by " + str(item.get("creator") or "Unknown creator"))
+            lines.append("  Image: " + str(item.get("src") or ""))
+            lines.append("  Licence: " + str(item.get("license") or "Check source") + " · Source: " + str(item.get("source_url") or ""))
+        return "\\n".join(lines)
     except Exception as exc:
-        return "Image search error: " + redact_secrets(str(exc))[:300]
-
+        return "Image search is temporarily unavailable. " + redact_secrets(type(exc).__name__)
 
 def design_get(name: str) -> str:
     key = (name or "").strip().lower()
@@ -685,7 +845,9 @@ def describe_action(name: str, args: dict):
     if name == "create_project_checkpoint":
         return 3, f"Create a backup checkpoint for {args.get('path') or WORKSPACE}"
     if name == "generate_image":
-        return 4, "Send an image-generation request to the configured hosted service"
+        return 4, "Create an image using the configured image-generation service"
+    if name == "generate_video":
+        return 4, "Create a video using the configured video-generation service"
     if name == "run_subagents":
         return 1, "Run advisory specialist agents for: " + str(args.get("task", ""))[:120]
     return 1, f"Use {name}"
@@ -702,7 +864,7 @@ def create_project_checkpoint(path: str = "") -> str:
 
 TOOL_FUNCS = {f.__name__: f for f in (
     search_web, research_current, inspect_project, create_project_checkpoint, list_dir, find_files, read_file, write_file, run_command, start_server,
-    server_logs, stop_server, describe_image, ask_coder, run_subagents, generate_image,
+    server_logs, stop_server, describe_image, ask_coder, run_subagents, generate_image, generate_video,
     use_skill, create_skill, remember, recall, mcp_tools, mcp_call,
     design_search, design_asset_search, design_get, design_template_get, design_check, design_propose)}
 
@@ -729,7 +891,8 @@ TOOLS = [
     spec("describe_image", "Look at an image file and answer a question about it.", {"path": S, "question": S}, ["path"]),
     spec("ask_coder", "Delegate one focused coding task to the specialist coding model.", {"task": S}, ["task"]),
     spec("run_subagents", "Run a task through parallel specialist agents. Specialists can use enabled read-only project, research and design tools, but cannot write files, run shell commands, deploy, publish or mutate services. Select any installed local Ollama model or configured online model with model_ref. Available roles: planner, ui_designer, frontend_engineer, backend_engineer, tester, security_reviewer.", {"task": S, "roles": S, "model_ref": S}, ["task"]),
-    spec("generate_image", "Generate an image from a text prompt using the hosted GPU.", {"prompt": S}, ["prompt"]),
+    spec("generate_image", "Create an image using a configured local or hosted image-generation service. A normal chat model is not an image generator.", {"prompt": S}, ["prompt"]),
+    spec("generate_video", "Create a video using a separately configured local or hosted video-generation service. A normal chat model is not a video generator.", {"prompt": S, "duration": {"type": "integer"}, "aspect_ratio": S}, ["prompt"]),
     spec("use_skill", "Load the full instructions of a skill listed in your system prompt.", {"name": S}, ["name"]),
     spec("create_skill", "Save a new reusable skill: a name, a one-line description and markdown instructions.",
          {"name": S, "description": S, "instructions": S}, ["name", "description", "instructions"]),
@@ -756,8 +919,9 @@ def active_tools() -> list:
     out = []
     for t in TOOLS:
         n = t["function"]["name"]
-        if n in off or (n == "generate_image" and not IMAGE_API_URL) or (n.startswith("mcp_") and not has_mcp) \
-                or (n == "use_skill" and not has_skills):
+        if n in off or (n == "generate_image" and not (IMAGE_API_URL or LOCAL_IMAGE_API_URL)) \\
+                or (n == "generate_video" and not (VIDEO_API_URL or LOCAL_VIDEO_API_URL)) \\
+                or (n.startswith("mcp_") and not has_mcp) or (n == "use_skill" and not has_skills):
             continue
         out.append(t)
     return out
@@ -1043,9 +1207,19 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                     match = re.search(r"\[GOKS_EXTERNAL_VALIDATION:([a-zA-Z0-9_-]+)\]", result)
                     if match: batch_validation_ids.add(match.group(1))
                 if name == "generate_image":
-                    m = re.search(r"Saved (images/[\w.\-]+)", result)
+                    m = re.search(r"Saved (images/[\\w.\\-]+)", result)
+                    url_match = re.search(r"Image URL: (https://[^\\s]+|/[^\\s]+)", result)
                     if m:
                         yield ev("image", url="/files/" + m.group(1))
+                    elif url_match:
+                        yield ev("image", url=url_match.group(1))
+                if name == "generate_video":
+                    m = re.search(r"Saved (videos/[\\w.\\-]+)", result)
+                    url_match = re.search(r"Video URL: (https://[^\\s]+|/[^\\s]+)", result)
+                    if m:
+                        yield ev("video", url="/files/" + m.group(1))
+                    elif url_match:
+                        yield ev("video", url=url_match.group(1))
                 history.append({"role": "tool", "tool_name": name, "tool_call_id": call.get("id"),
                                 "content": clip(result, 9000 if name == "run_subagents" else 4000)})
                 save_session(sid)
@@ -1978,6 +2152,33 @@ def design_template_export(name: str):
     target = out / fname
     target.write_bytes(data)
     return {"path": str(target), "url": f"/files/exports/{fname}", "size": len(data)}
+
+
+@app.get("/api/design/projects")
+def design_starter_projects():
+    return design_lib.list_projects()
+
+
+@app.get("/api/design/projects/{name}/export")
+def design_starter_project_export(name: str):
+    try:
+        data, filename = design_lib.project_export(name)
+    except ValueError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=404)
+    return StreamingResponse(iter([data]), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.get("/api/media/status")
+def media_status():
+    return {
+        "image_generation": {"configured": bool(IMAGE_API_URL or LOCAL_IMAGE_API_URL),
+                             "mode": "local" if LOCAL_IMAGE_API_URL else ("hosted" if IMAGE_API_URL else "not connected")},
+        "video_generation": {"configured": bool(LOCAL_VIDEO_API_URL or VIDEO_API_URL),
+                             "mode": "local" if LOCAL_VIDEO_API_URL else ("hosted" if VIDEO_API_URL else "not connected")},
+        "image_search": {"openverse": True, "unsplash": bool(os.getenv("UNSPLASH_ACCESS_KEY"))},
+        "web_search": {"configured": DDGS is not None},
+    }
 
 
 @app.get("/api/design/presets")
