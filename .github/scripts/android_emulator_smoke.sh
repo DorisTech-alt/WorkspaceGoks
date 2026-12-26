@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+api_level="${1:-}"
+case "$api_level" in
+  26|35) ;;
+  *) echo "Expected Android API level 26 or 35; received: $api_level" >&2; exit 2 ;;
+esac
+
+package_name="com.gokstech.workspacegoks.companion.debug"
+apk_path="./apk/app-debug.apk"
+screenshot_path="./workspacegoks-android-api${api_level}.png"
+
+test -s "$apk_path" || { echo "Debug APK is missing or empty: $apk_path" >&2; exit 1; }
+
+adb start-server
+adb wait-for-device
+
+# The emulator runner usually completes boot first, but Package Manager can
+# become available a little later. Wait for both signals before installation.
+boot_ready=0
+for attempt in $(seq 1 60); do
+  boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  package_state="$(adb shell service check package 2>/dev/null || true)"
+  if [[ "$boot_state" == "1" ]] && grep -q "found" <<<"$package_state"; then
+    boot_ready=1
+    break
+  fi
+  sleep 2
+done
+
+if [[ "$boot_ready" != "1" ]]; then
+  echo "Android boot or Package Manager did not become ready." >&2
+  adb devices -l || true
+  adb logcat -d -t 1000 || true
+  exit 1
+fi
+
+# Retry transient ADB disconnects without treating them as app failures.
+installed=0
+for attempt in 1 2 3; do
+  if adb install -r "$apk_path"; then
+    installed=1
+    break
+  fi
+  echo "APK installation attempt $attempt failed; reconnecting to emulator."
+  adb reconnect device || true
+  sleep 5
+  adb wait-for-device
+done
+
+if [[ "$installed" != "1" ]]; then
+  echo "APK installation failed after three attempts." >&2
+  adb devices -l || true
+  adb logcat -d -t 1500 || true
+  exit 1
+fi
+
+adb shell monkey -p "$package_name" 1
+sleep 5
+
+app_pid="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+if [[ -z "$app_pid" ]]; then
+  echo "Companion app did not remain running after launch." >&2
+  adb logcat -d -t 2500 || true
+  exit 1
+fi
+
+runtime_log="$(mktemp)"
+adb logcat -d -t 2500 AndroidRuntime:E '*:S' > "$runtime_log"
+if grep -q 'FATAL EXCEPTION' "$runtime_log"; then
+  echo "A fatal Android runtime exception was detected:" >&2
+  cat "$runtime_log" >&2
+  exit 1
+fi
+
+adb exec-out screencap -p > "$screenshot_path"
+test -s "$screenshot_path"
+file "$screenshot_path"
+echo "Android API $api_level install and launch smoke test passed (PID $app_pid)."
