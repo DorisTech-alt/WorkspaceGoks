@@ -146,7 +146,7 @@ def _provider_http_error_message(status_code, detail, api_key="", operation="req
     elif status_code == 429:
         summary = "The provider rate limit or quota was reached (HTTP 429). Check request limits, daily quota, credits and billing."
     elif status_code == 400 and ("extra_content" in lower or "unsupported field" in lower):
-        summary = "The provider rejected a request field it does not support. Check the selected API protocol and whether this model supports tool calls."
+        summary = "The provider rejected a request field it does not support (HTTP 400). Check the selected API protocol and whether this model supports tool calls."
     elif status_code == 400:
         summary = "The provider rejected the request (HTTP 400). Check the model ID, context limits, API protocol and tool-call support."
     elif status_code >= 500:
