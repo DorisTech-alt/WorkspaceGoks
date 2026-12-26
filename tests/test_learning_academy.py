@@ -66,6 +66,11 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn('sandbox="allow-scripts"', html)
         self.assertIn('id="academy-code-preview"', html)
         self.assertIn("Content-Security-Policy", script)
+        for directive in ("connect-src", "form-action", "object-src", "base-uri", "frame-src"):
+            with self.subTest(csp_directive=directive):
+                self.assertIn(directive, script)
+        self.assertIn('sandbox="allow-scripts"', html)
+        self.assertNotIn('sandbox="allow-scripts allow-same-origin"', html)
 
 
     def test_interactive_practice_quizzes_projects_and_advanced_data_science(self):
