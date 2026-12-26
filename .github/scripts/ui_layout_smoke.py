@@ -232,8 +232,11 @@ def check_studio_geometry(page, label):
       const outside = panels.filter(item => item.box.left < -1 || item.box.right > width + 1);
       const collisions = [];
       const left=rect('.studio-side:not(.right)'), work=rect('.studio-workspace'), right=rect('.studio-side.right');
+      const toolbar=rect('.studio-toolbar');
       const overlap=(a,b)=>a && b && Math.min(a.right,b.right)-Math.max(a.left,b.left)>1 && Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
       if (overlap(left,work) || overlap(left,right) || overlap(work,right)) collisions.push('Studio panels overlap.');
+      if (width <= 820 && overlap(left,toolbar)) collisions.push('Mobile Visual Studio toolbar overlaps the design tools panel.');
+      if (width <= 820 && left && left.height < 150) collisions.push('Mobile Visual Studio design tools panel is collapsed instead of flowing above the canvas.');
       const wrap=document.querySelector('#studio-frame-wrap');
       const stage=document.querySelector('#studio-frame-stage');
       const frame=document.querySelector('#studio-frame');
@@ -290,9 +293,107 @@ def main():
             browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             page_errors = []
+            console_errors = []
+            request_failures = []
             page.on("pageerror", lambda error: page_errors.append(str(error)))
+            page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
+            page.on("requestfailed", lambda request: request_failures.append({
+                "url": request.url, "failure": request.failure
+            }))
+            saved_chat_id = "123e4567-e89b-12d3-a456-426614174000"
+            second_chat_id = "123e4567-e89b-12d3-a456-426614174001"
+            saved_messages = [
+                {"role":"user","content":"Persisted user message"},
+                {"role":"assistant","content":"","tool_calls":[
+                    {"id":"call_seed_1","type":"function",
+                     "function":{"name":"read_file","arguments":{"path":"README.md"}}}
+                ]},
+                {"role":"tool","tool_name":"read_file","tool_call_id":"call_seed_1",
+                 "content":"Important tool output included in saved history"},
+                {"role":"assistant","content":"Persisted assistant answer"},
+            ]
+            page.add_init_script(
+                "try { localStorage.setItem('goks-current-chat', " + json.dumps(saved_chat_id) + "); } catch (_) {}"
+                "window.__goksClipboard='';window.__goksShared='';"
+                "window.GoksNativeClipboard={"
+                "copyText:(value)=>{window.__goksClipboard=String(value);return true;},"
+                "readText:()=>window.__goksClipboard||'',"
+                "shareText:(value)=>{window.__goksShared=String(value);return true;}"
+                "};"
+            )
+            def mock_chat_history(route):
+                request = route.request
+                path = request.url.split("?",1)[0].rstrip("/")
+                query = request.url.split("?",1)[1] if "?" in request.url else ""
+                if request.method == "GET" and path.endswith("/api/chats"):
+                    offset = 40 if "offset=40" in query else 0
+                    rows = (
+                        [{"id":saved_chat_id,"title":"Saved history regression","updated":2}] +
+                        [{"id":f"mock-chat-{index:04d}","title":f"Older history {index}","updated":1}
+                         for index in range(39)]
+                        if offset == 0 else
+                        [{"id":second_chat_id,"title":"Second history page","updated":0}]
+                    )
+                    route.fulfill(status=200,content_type="application/json",
+                                  body=json.dumps({"items":rows,"has_more":offset==0,
+                                                   "limit":40,"offset":offset}))
+                elif request.method == "GET" and path.endswith("/api/chats/"+saved_chat_id):
+                    route.fulfill(status=200,content_type="application/json",body=json.dumps(saved_messages))
+                elif request.method == "GET" and path.endswith("/api/chats/"+second_chat_id):
+                    route.fulfill(status=200,content_type="application/json",body=json.dumps([
+                        {"role":"user","content":"Second saved conversation"}
+                    ]))
+                elif request.method == "DELETE":
+                    route.fulfill(status=200,content_type="application/json",body="{}")
+                else:
+                    route.fulfill(status=404,content_type="application/json",body=json.dumps({"error":"Mock chat not found"}))
+            page.route("**/api/chats**",mock_chat_history)
 
             page.goto(base_url, wait_until="domcontentloaded", timeout=60000)
+            page.get_by_text("Persisted user message").wait_for(timeout=10000)
+            if not page.locator("#chats .chat-load-more").is_visible():
+                raise AssertionError("Saved conversation history did not expose its next page.")
+            page.locator("#chats .chat-load-more").click()
+            page.get_by_role("button",name="Second history page").wait_for(timeout=10000)
+            page.locator(".msg.user .msg-actions button").first.click()
+            if page.evaluate("window.__goksClipboard").find("Persisted user message") < 0:
+                raise AssertionError("Copy message did not use the clipboard bridge.")
+            page.locator("#copy-chat").click()
+            copied_chat = page.evaluate("window.__goksClipboard")
+            if not all(value in copied_chat for value in (
+                "Persisted user message","Persisted assistant answer","Important tool output included in saved history"
+            )):
+                raise AssertionError("Copy chat omitted messages or tool output.")
+            page.locator(".msg.user .msg-actions .share-message").first.click()
+            if page.evaluate("window.__goksShared").find("Persisted user message") < 0:
+                raise AssertionError("Share message did not use the native sharing bridge.")
+            page.locator("#share-chat").click()
+            shared_chat = page.evaluate("window.__goksShared")
+            if not all(value in shared_chat for value in (
+                "Persisted user message","Persisted assistant answer","Important tool output included in saved history"
+            )):
+                raise AssertionError("Share chat omitted messages or tool output.")
+            page.evaluate("window.__goksClipboard='Pasted clipboard regression text';")
+            page.locator("#paste").click()
+            if "Pasted clipboard regression text" not in page.locator("#input").input_value():
+                raise AssertionError("Paste did not read text through the clipboard bridge.")
+            page.reload(wait_until="domcontentloaded")
+            page.get_by_text("Persisted assistant answer").wait_for(timeout=10000)
+            if page.locator("#chats .chatrow.on").count() != 1:
+                raise AssertionError("The selected conversation did not survive a page reload.")
+            page.evaluate("localStorage.setItem('goks-theme','light');document.documentElement.dataset.theme='light';")
+            page.locator("#theme-toggle").click()
+            if page.locator("html").get_attribute("data-theme") != "dark":
+                raise AssertionError("The theme control did not switch the app to dark mode.")
+            if page.locator("#theme-toggle").get_attribute("aria-pressed") != "true":
+                raise AssertionError("The dark theme control did not announce its state.")
+            page.reload(wait_until="domcontentloaded")
+            page.get_by_text("Persisted assistant answer").wait_for(timeout=10000)
+            if page.locator("html").get_attribute("data-theme") != "dark":
+                raise AssertionError("The selected dark theme did not survive a page reload.")
+            page.locator("#theme-toggle").click()
+            if page.locator("html").get_attribute("data-theme") != "light":
+                raise AssertionError("The theme control did not switch back to light mode.")
             page.screenshot(path=str(ARTIFACTS / "main-chat-desktop.png"), full_page=True)
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(260)
@@ -318,7 +419,7 @@ def main():
 
             endpoints = {
                 "components": ("/api/design/components", 47),
-                "templates": ("/api/design/templates", 16),
+                "templates": ("/api/design/templates", 24),
                 "presets": ("/api/design/presets", 5),
                 "patterns": ("/api/design/patterns", 12),
                 "references": ("/api/design/references", 9),
@@ -335,6 +436,15 @@ def main():
                 print(f"{route}: {len(rows)} records.")
 
             templates = data["templates"]
+            expected_new_templates = {
+                "wallet-card-management", "saas-project-workspace",
+                "commerce-checkout-review", "mobile-onboarding-flow",
+                "developer-console-dashboard", "desktop-app-settings",
+                "api-status-monitor", "analytics-reporting-dashboard",
+            }
+            present_templates = {item.get("name") for item in templates}
+            if not expected_new_templates.issubset(present_templates):
+                raise AssertionError("The responsive software, dashboard, checkout and onboarding templates were not all registered.")
             preview_page = browser.new_page(viewport={"width": 375, "height": 900})
             for template in templates:
                 name = template.get("name")
@@ -390,11 +500,36 @@ def main():
             page.locator("#lib-search").fill("mock product photo")
             page.locator("#lib-detail").get_by_role("button", name="Search images").click()
             page.locator("#lib-detail").get_by_role("button", name="Use in Visual Studio").wait_for(timeout=10000)
+            page.evaluate("""() => {
+              window.__goksImageInsertEvents = [];
+              document.addEventListener("goks-insert-image", event => {
+                window.__goksImageInsertEvents.push({
+                  src: event.detail?.src || "",
+                  provider: event.detail?.provider || ""
+                });
+              });
+            }""")
             page.locator("#lib-detail").get_by_role("button", name="Use in Visual Studio").click()
-            page.wait_for_function(
-                "() => document.querySelector('#studio-html-code')?.value.includes('https://images.example/mock-product.jpg')",
-                timeout=10000,
-            )
+            page.wait_for_timeout(500)
+            image_debug = page.evaluate("""() => ({
+              events: window.__goksImageInsertEvents || [],
+              studioHidden: document.querySelector("#studio")?.hidden,
+              selectedImageInCanvas: document.querySelector("#studio-frame")?.srcdoc.includes("https://images.example/mock-product.jpg"),
+              generatedHtml: document.querySelector("#studio-html-code")?.value || "",
+              sourceStatus: document.querySelector("#studio-source-preview-status")?.textContent || ""
+            })""")
+            if "https://images.example/mock-product.jpg" not in image_debug["generatedHtml"]:
+                raise AssertionError("Design-library image did not reach generated HTML: " + json.dumps({
+                    "events": image_debug["events"],
+                    "studioHidden": image_debug["studioHidden"],
+                    "selectedImageInCanvas": image_debug["selectedImageInCanvas"],
+                    "codeLength": len(image_debug["generatedHtml"]),
+                    "sourceStatus": image_debug["sourceStatus"],
+                    "pageErrors": page_errors,
+                    "consoleErrors": console_errors[-15:],
+                    "requestFailures": request_failures[-15:],
+                    "scriptSources": page.locator("script[src]").evaluate_all("(nodes) => nodes.map(node => node.src)"),
+                }))
             page.locator("#libBtn").click()
             page.locator("#lib-references").click()
             page.locator("#lib-search").fill("mit")
@@ -448,8 +583,34 @@ def main():
                 ],
                 "execution_boundary": "Advisory outputs only. No file or shell access."
             }
-            page.route("**/api/subagents/run", lambda route: route.fulfill(
-                status=200, content_type="application/json", body=json.dumps(mock_agents)))
+            def mock_task_route(route):
+                method = route.request.method
+                url = route.request.url.rstrip("/")
+                if method == "POST":
+                    queued = {
+                        "id": "mock-browser-task", "task": "Review the responsive storefront editor and its QA coverage.",
+                        "status": "queued", "roles_requested": ["planner", "tester"],
+                        "progress": {"finished": 0, "total": 2}, "message": "Queued for browser regression.",
+                    }
+                    route.fulfill(status=202, content_type="application/json", body=json.dumps(queued))
+                elif url.endswith("/api/subagents/tasks"):
+                    listing = [{
+                        "id": "mock-browser-task", "task": "Review the responsive storefront editor and its QA coverage.",
+                        "status": "completed", "roles_requested": ["planner", "tester"],
+                        "progress": {"finished": 2, "total": 2}, "completed": 2, "failed": 0,
+                        "message": "Browser mock task completed.",
+                    }]
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps(listing))
+                else:
+                    route.fulfill(status=200, content_type="application/json", body=json.dumps({
+                        **mock_agents, "id": "mock-browser-task",
+                        "task": "Review the responsive storefront editor and its QA coverage.",
+                        "progress": {"finished": 2, "total": 2},
+                    }))
+            page.route("**/api/subagents/tasks**", mock_task_route)
+            help_settings = page.locator("details.rail-help")
+            if not help_settings.evaluate("(node) => node.open"):
+                help_settings.locator("summary").click()
             page.locator("#brainBtn").click()
             page.locator("#tab-subagents").click()
             page.locator("#agents-task").fill("Review the responsive storefront editor and its QA coverage.")
@@ -492,7 +653,17 @@ def main():
             page.locator("#studio-add-heading").click()
             page.locator("#studio-add-section").click()
             page.locator("#studio-add-copy").click()
-            page.locator("#studio-zoom").evaluate("(node) => { node.value = '120'; node.dispatchEvent(new Event('input', {bubbles:true})); }")
+            canvas_body = page.frame_locator('#studio-frame').locator('body')
+            canvas_body.locator('[data-studio-type="paragraph"]').wait_for()
+            if r"\n" in canvas_body.inner_text():
+                raise AssertionError("Canvas contains literal newline escapes between layers")
+            zoom_options = page.locator("details.studio-advanced")
+            if not zoom_options.evaluate("(node) => node.open"):
+                zoom_options.locator("summary").click()
+            zoom_slider = page.locator("#studio-zoom")
+            zoom_slider.focus()
+            zoom_slider.press("ArrowRight")
+            zoom_slider.press("ArrowRight")
             if page.locator("#studio-zoom-value").inner_text() != "120%":
                 raise AssertionError("Canvas zoom control did not update its percentage indicator.")
             page.locator("#studio-zoom-fit").click()
@@ -510,6 +681,9 @@ def main():
             if not approved_template:
                 raise AssertionError("No approved page template was available for Studio insertion.")
             template_detail = page.request.get(base_url + "/api/design/templates/" + approved_template["name"]).json()
+            library_panel = page.locator("details.studio-library-panel")
+            if not library_panel.evaluate("(node) => node.open"):
+                library_panel.locator("summary").click()
             page.locator("#studio-template-select").select_option(approved_template["name"])
             page.locator("#studio-insert-template").click()
             page.wait_for_function(
@@ -531,6 +705,9 @@ def main():
             )
             if component_detail.get("html", "")[:40] not in page.locator("#studio-html-code").input_value():
                 raise AssertionError("The approved design-system component HTML was not inserted into the canvas export.")
+            export_menu = page.locator("details.studio-export-menu")
+            if not export_menu.evaluate("(node) => node.open"):
+                export_menu.locator("summary").click()
             if not page.locator("#studio-export-react").is_visible():
                 raise AssertionError("React/Vite export control is missing.")
             if page.locator("#studio-layers .studio-layer-row").count() != 5:
@@ -538,7 +715,23 @@ def main():
             canvas = page.frame_locator("#studio-frame")
             canvas_heading = canvas.locator('[data-studio-type="heading"]')
             canvas_section = canvas.locator('[data-studio-type="section"]')
-            canvas_heading.drag_to(canvas_section)
+            canvas_heading.evaluate("""source => {
+              const target = source.ownerDocument.querySelector('[data-studio-type="section"]');
+              if (!target) throw new Error("The section drop target is missing from the preview.");
+              const transfer = new DataTransfer();
+              source.dispatchEvent(new DragEvent("dragstart", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+              target.dispatchEvent(new DragEvent("dragover", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+              target.dispatchEvent(new DragEvent("drop", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+              source.dispatchEvent(new DragEvent("dragend", {
+                bubbles: true, cancelable: true, dataTransfer: transfer
+              }));
+            }""")
             page.wait_for_function(
                 "() => document.querySelectorAll('#studio-layers .studio-layer-children .studio-layer-row').length >= 2",
                 timeout=10000,
@@ -558,8 +751,120 @@ def main():
                 raise AssertionError("The reusable component was not inserted into the active design.")
             if "<section" not in page.locator("#studio-html-code").input_value() or "Your next headline" not in page.locator("#studio-html-code").input_value():
                 raise AssertionError("Nested layer HTML was not generated correctly.")
+
+            code_details = page.locator(".studio-code details").first
+            if not code_details.get_attribute("open"):
+                code_details.locator("summary").click()
+            if not page.locator("#studio-html-code").is_visible():
+                raise AssertionError("The default HTML source tab is not visible.")
+            page.locator('[data-code-file="studio-js-code"]').click()
+            if not page.locator("#studio-js-code").is_visible():
+                raise AssertionError("The JavaScript source tab did not open.")
+            if page.locator('[data-code-file="studio-js-code"]').get_attribute("aria-selected") != "true":
+                raise AssertionError("The selected source tab did not expose its active state.")
+            page.locator('[data-code-file="studio-html-code"]').click()
+            if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.goks-syntax-tag')?.textContent") is None:
+                raise AssertionError("The HTML editor did not render offline syntax highlighting.")
+            if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.studio-line-numbers')?.textContent") is None:
+                raise AssertionError("The code editor is missing line numbers.")
+            source_html = page.locator("#studio-html-code").input_value()
+            original_size = page.viewport_size
+            page.set_viewport_size({"width": 390, "height": 844})
+            for width in (375, 768, 1280):
+                page.locator(f'[data-source-preview-width="{width}"]').click()
+                frame = page.locator('#studio-source-frame')
+                if frame.evaluate('(el) => el.clientWidth') != width:
+                    raise AssertionError(f"Incorrect breakpoint: {width}")
+                if not frame.evaluate('''el => {
+                    const panel = el.closest('.studio-source-preview');
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.width <= panel.clientWidth + 1 &&
+                           panel.scrollWidth <= panel.clientWidth + 1;
+                }'''):
+                    raise AssertionError(f"Source preview overflows at {width}px")
+            page.set_viewport_size(original_size)
+            if "data-goks-node-id" not in source_html or "Your next headline" not in source_html:
+                raise AssertionError("Generated source is missing stable visual element IDs.")
+            page.locator("#studio-html-code").fill(source_html.replace("Your next headline", "QA source heading", 1))
+            source_frame = page.frame_locator("#studio-source-frame")
+            source_frame.get_by_text("QA source heading").wait_for(timeout=10000)
+            page.locator('[data-code-file="studio-css-code"]').click()
+            page.locator("#studio-css-code").fill("body{color:#17232b;background:#ffffff;}")
+            page.locator("#studio-format-css").click()
+            if "body {" not in page.locator("#studio-css-code").input_value():
+                raise AssertionError("The CSS formatter did not format the edited stylesheet.")
+            page.locator("#studio-source-preview-reload").click()
+            if "Live preview updated" not in page.locator("#studio-source-preview-status").inner_text():
+                raise AssertionError("The live preview refresh control did not update its status.")
+            page.locator('[data-code-file="studio-js-code"]').click()
+            page.locator("#studio-js-code").fill(
+                "document.body.insertAdjacentHTML('beforeend', \"<p id='goks-live-js-proof'>JavaScript preview executed</p>\");"
+            )
+            source_frame.locator("#goks-live-js-proof").wait_for(timeout=10000)
+            if source_frame.locator("#goks-live-js-proof").inner_text() != "JavaScript preview executed":
+                raise AssertionError("Edited JavaScript did not execute inside the isolated live preview.")
+            page.locator("#studio-apply-source").click()
+            canvas = page.frame_locator("#studio-frame")
+            canvas.get_by_text("QA source heading").wait_for(timeout=10000)
+            synced_heading = page.locator("#studio-layers .studio-layer-name").filter(has_text="QA source heading")
+            synced_heading.click()
+            content_field = page.locator("#studio-properties textarea, #studio-properties input[type=text]").first
+            content_field.fill("QA visual synced back")
+            page.locator("#studio-sync-visual-source").click()
+            page.locator('[data-code-file="studio-html-code"]').click()
+            synced_html = page.locator("#studio-html-code").input_value()
+            if "QA visual synced back" not in synced_html:
+                note_text = page.locator("#studio-note").inner_text() if page.locator("#studio-note").count() else "(no note)"
+                property_value = page.locator("#studio-properties input[type=text]").first.input_value()
+                raise AssertionError(
+                    "Visual edits were not synchronised back into the source. "
+                    f"note={note_text!r}, property={property_value!r}, "
+                    f"source_contains_old={'QA source heading' in synced_html}, "
+                    f"source_length={len(synced_html)}, source_start={synced_html[:700]!r}"
+                )
+            page.locator('[data-code-file="studio-js-code"]').click()
+            if "JavaScript preview executed" not in page.locator("#studio-js-code").input_value() and "goks-live-js-proof" not in page.locator("#studio-js-code").input_value():
+                raise AssertionError("Visual-to-source sync unexpectedly removed the user's JavaScript.")
             page.locator("#studio-layer-up").click()
             page.locator("#studio-layer-down").click()
+
+            # Exercise the multi-page website model, page navigation and per-device editing.
+            page.locator("#studio-page-add").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 2")
+            if page.locator("#studio-page-tabs .studio-page-tab").nth(1).inner_text() != "Page 2":
+                raise AssertionError("A newly added Studio page did not receive its own page tab.")
+            page.locator("#studio-add-shape").click()
+            page.locator("#studio-add-divider").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-layers .studio-layer-row').length >= 2")
+            layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
+            if "Shape" not in layer_names or "Divider" not in layer_names:
+                raise AssertionError("The new shape and divider blocks were not added to the page layers.")
+            page.locator('[data-studio-width="375"]').click()
+            if page.locator(".studio-breakpoint-select").input_value() != "mobile":
+                raise AssertionError("Phone preview did not switch Properties to phone-specific styles.")
+            page.locator('[data-studio-width="768"]').click()
+            if page.locator(".studio-breakpoint-select").input_value() != "tablet":
+                raise AssertionError("Tablet preview did not switch Properties to tablet-specific styles.")
+            page.get_by_role("tab", name="Home").click()
+            page.get_by_role("tab", name="Page 2").click()
+            layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
+            if "Shape" not in layer_names or "Divider" not in layer_names:
+                raise AssertionError("Switching pages discarded the previous page's visual layers.")
+            reopened_page_source = page.locator("#studio-html-code").input_value()
+            if "studio-shape" not in reopened_page_source or "studio-divider" not in reopened_page_source:
+                raise AssertionError("Switching pages did not restore that page's saved HTML source.")
+            page.locator("#studio-page-duplicate").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 3")
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#studio-page-delete").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 2")
+            page.locator('[data-studio-width="1280"]').click()
+            check_studio_geometry(page, "Visual studio multi-page desktop")
+            page.set_viewport_size({"width": 375, "height": 900})
+            check_studio_geometry(page, "Visual studio multi-page phone")
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-multipage-phone.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator('[data-studio-width="1280"]').click()
 
             react_design = {
                 "id": "qa-react-design-0001",
@@ -605,6 +910,37 @@ def main():
                 if not (Path(react_dir) / "dist" / "index.html").is_file():
                     raise AssertionError("React/Vite build did not create dist/index.html.")
                 print("React/Vite export: npm install and production build passed.")
+            vue_design = {**react_design, "id": "qa-vue-design-0001", "title": "QA Vue storefront"}
+            response = page.request.post(base_url + "/api/design/studio/export/vue", data=vue_design)
+            if response.status != 200:
+                raise AssertionError(f"Vue/Vite export returned HTTP {response.status}: {response.text()[:500]}")
+            with tempfile.TemporaryDirectory(prefix="goks-vue-vite-") as vue_dir:
+                with zipfile.ZipFile(io.BytesIO(response.body())) as generated:
+                    names = set(generated.namelist())
+                    required = {"package.json", "vite.config.js", "index.html",
+                                "src/main.js", "src/App.vue", "src/styles.css"}
+                    if not required.issubset(names):
+                        raise AssertionError("Vue/Vite export is missing required project files.")
+                    generated.extractall(vue_dir)
+                npm = shutil.which("npm")
+                if not npm:
+                    raise AssertionError("npm was not available to validate the generated Vue/Vite project.")
+                install = subprocess.run(
+                    [npm, "install", "--no-audit", "--no-fund"],
+                    cwd=vue_dir, capture_output=True, text=True, timeout=300,
+                )
+                if install.returncode:
+                    raise AssertionError("Generated Vue/Vite npm install failed:\\n" + install.stdout[-3000:] + install.stderr[-3000:])
+                build = subprocess.run(
+                    [npm, "run", "build"],
+                    cwd=vue_dir, capture_output=True, text=True, timeout=180,
+                )
+                if build.returncode:
+                    raise AssertionError("Generated Vue/Vite production build failed:\\n" + build.stdout[-3000:] + build.stderr[-3000:])
+                if not (Path(vue_dir) / "dist" / "index.html").is_file():
+                    raise AssertionError("Vue/Vite build did not create dist/index.html.")
+                print("Vue/Vite export: npm install and production build passed.")
+
             for width in (375, 768, 1440):
                 page.set_viewport_size({"width": width, "height": 1000})
                 page.wait_for_timeout(120)
@@ -672,10 +1008,52 @@ def main():
                     if details.get_attribute("open") is None:
                         raise AssertionError("Resource manager did not expand from its summary row.")
                     page.screenshot(path=str(ARTIFACTS / "settings-models-resource-manager-expanded.png"), full_page=True)
+                if tab == "subagents":
+                    if pane.locator("#agents-model").count() != 1:
+                        raise AssertionError("Specialist local/online model selector is missing.")
+                if tab == "connections":
+                    for selector in ("#online-api-title", "#online-preset", "#online-api-mode", "#online-id", "#online-name",
+                                     "#online-base", "#online-key", "#online-models", "#online-fetch-models", "#online-save", "#online-test"):
+                        if pane.locator(selector).count() != 1:
+                            raise AssertionError("Online provider control missing: " + selector)
+                    if pane.locator("#online-preset option[value='xingchi']").count() != 1:
+                        raise AssertionError("Xingchi provider preset is missing.")
+                    for provider in ("gemini", "groq", "openrouter", "cerebras", "nvidia", "sambanova"):
+                        if pane.locator("#online-preset option[value='" + provider + "']").count() != 1:
+                            raise AssertionError("Free-tier provider preset is missing: " + provider)
+                    if pane.locator("#online-api-mode option[value='responses']").count() != 1:
+                        raise AssertionError("Responses API protocol option is missing.")
 
             page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#tab-models").click()
             page.screenshot(path=str(ARTIFACTS / "settings-models-desktop.png"), full_page=True)
+
+            model_store = page.locator("#pane-models")
+            for selector in (
+                "#resource-manager-details", "#resource-summary", "#store-hardware",
+                "#store-recommended", "#store-installed", "#store-downloads",
+                "#store-downloaded-models", "#resource-unload", "#resource-clean",
+            ):
+                if model_store.locator(selector).count() != 1:
+                    raise AssertionError("Model store control missing: " + selector)
+            page.locator("#resource-manager-details").evaluate("(node) => { node.open = true; }")
+            page.screenshot(path=str(ARTIFACTS / "model-store-desktop.png"), full_page=True)
+            page.locator("#store-downloaded-models").scroll_into_view_if_needed()
+            page.screenshot(path=str(ARTIFACTS / "model-store-downloads-desktop.png"), full_page=True)
+
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(180)
+            model_geometry = page.evaluate("""() => ({
+              width: document.documentElement.clientWidth,
+              documentWidth: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth)
+            })""")
+            if model_geometry["documentWidth"] > model_geometry["width"] + 2:
+                raise AssertionError("Model store overflows on phone: " + json.dumps(model_geometry))
+            page.screenshot(path=str(ARTIFACTS / "model-store-phone.png"), full_page=True)
+            page.locator("#store-downloaded-models").scroll_into_view_if_needed()
+            page.screenshot(path=str(ARTIFACTS / "model-store-downloads-phone.png"), full_page=True)
+
+            page.set_viewport_size({"width": 1440, "height": 1000})
             page.locator("#tab-connections").click()
             page.screenshot(path=str(ARTIFACTS / "settings-connections-desktop.png"), full_page=True)
             page.locator("#dclose").click()

@@ -62,8 +62,9 @@ The search tool finds usable images; it does not train a model on them. The AI s
 - Saved visual design documents are stored in the Goks app data directory.
 - Uploaded images are copied into the active workspace's `design-assets/` folder so that project code can reference them.
 - Uploads are limited to 15 MB and validated against supported raster image signatures. SVG is excluded to avoid importing active markup.
-- Generated design documents are limited to 100 elements and use an explicit allow-list of CSS properties. Image URLs must be HTTPS or point to the local workspace asset path.
-- The editor is a starter canvas for front-end composition. It is not a production Figma replacement: free-form vector drawing, arbitrary drag handles, component-framework export and full design-system token binding are future increments.
+- A website document supports up to 20 pages, 250 visual elements per page and 1,000 elements across the full website. Each page stores its own HTML, CSS and JavaScript source snapshot with bounded file sizes.
+- Generated design documents use an explicit allow-list of CSS properties and safe URL rules. Image URLs must be HTTPS or point to the local workspace asset path.
+- The editor is a visual front-end design and prototype workspace, not yet a complete Figma replacement. Free-form vector pen/path drawing, arbitrary rotation and positioning, multi-user collaboration and advanced live design-token binding remain future increments.
 - Commerce product, stock, price, customer and checkout data remain presentation placeholders. Real payments, authentication, inventory and order processing require a separate secure backend.
 
 ## Endpoints
@@ -117,3 +118,111 @@ npm run build
 The browser preview and generated HTML/React projects use the same nested layer tree. Remote photo URLs remain remote and preserve creator/source/licence information; local uploads are packaged in the project. The generated storefront values remain presentation placeholders, not working inventory, checkout, payment or account logic.
 
 The browser regression workflow checks canvas-to-layer drag-and-drop, reusable component save/insert, responsive editor layout, and runs `npm install` plus `npm run build` against a generated React/Vite archive.
+
+
+## Live code workspace and source synchronisation
+
+The generated-code panel includes editable index.html, styles.css and script.js sources. The fields provide offline syntax highlighting, line numbers, tab indentation and automatic indentation for nested blocks. Edits are saved locally per design so a browser refresh does not discard an unfinished source draft.
+
+The source preview is a separate sandboxed iframe. HTML and CSS changes refresh automatically; JavaScript runs inside that preview and the frame does not receive the Workbench origin. The preview content policy blocks network connections, nested frames, objects and form submissions. Use the phone, tablet and desktop controls to inspect the same source at different viewport widths.
+
+Source and visual changes have explicit synchronisation actions:
+
+- Sync source to visual design updates supported text, image, product and allowed style properties in the design layer tree when the source element retains its data-goks-node-id marker.
+- Sync visual edits to source updates those supported elements in the editable HTML while preserving unrelated custom markup, CSS and the separate JavaScript source.
+
+Custom elements and framework-specific code stay in the source project; they are not converted into visual layers automatically. Rebuild source from the visual tree only when you intend to replace the current HTML and CSS draft.
+
+## Additional framework exports and deployment handoff
+
+The studio can export:
+
+- Static HTML/CSS/JavaScript projects.
+- React and Vite projects.
+- Vue 3 and Vite projects.
+
+Project ZIPs preserve local uploaded images and include asset attribution records. The framework and static exports include starter configuration for Netlify, Vercel and Cloudflare Pages, plus a DEPLOYMENT.md with build and CLI instructions. Vite-based projects build to dist/; static HTML projects publish from the project root.
+
+These are deployment-ready project archives, not automatic publishing. Create the site in the hosting provider and authenticate with its CLI or dashboard. Provider credentials remain outside the exported source and must never be committed to the project. Payment, authentication, database and other production services still need separately configured secure backends.
+
+The browser regression workflow checks live JavaScript preview execution, source-to-layer and layer-to-source synchronisation, the offline editor, responsive canvas layouts, the approved templates and generated framework project builds.
+
+## Compact workspace and dark theme
+
+The main navigation keeps only common actions visible. Access settings, help and workspace details are grouped into expandable sections. The Design Library has one search bar, category tabs and a More menu. Visual Studio keeps secondary assets and export choices in small expandable panels.
+
+The app follows the computer's dark or light theme the first time it opens. Use the theme control in the sidebar to change it. The choice is saved for the next launch. The code workspace uses one file tab at a time, so HTML, CSS and JavaScript each get the full editor width. The live preview remains below the editor and can be checked at phone, tablet and desktop sizes.
+
+## Developer templates
+
+The approved library now includes developer-focused examples as well as common product layouts:
+
+- Developer console dashboard
+- Desktop app settings
+- API status monitor
+- Analytics reporting dashboard
+- Wallet card management
+- SaaS project workspace
+- Commerce checkout review
+- Mobile app onboarding
+
+All names, usage figures, incidents, balances and account details in the templates are sample data. They do not connect to a real service.
+
+## Software export files
+
+Static, React and Vue exports share a common project setup. Each includes build instructions and starter settings for:
+
+- Web hosting: Netlify, Vercel, Cloudflare Pages, GitHub Pages, Firebase Hosting and AWS Amplify.
+- Containers: Dockerfile, Docker Compose and Nginx settings.
+- Desktop apps: Electron and electron-builder targets for Windows NSIS/portable, macOS DMG/ZIP and Linux AppImage/DEB.
+- Installable web apps: a PWA manifest, icon and service worker.
+- Project hygiene: .gitignore, .env.example and SECURITY.md.
+
+The exported desktop workflows can build each operating system in GitHub Actions. To publish signed installers, add your own certificates and secret values to your build environment. Do not commit them to the project. Publishing still requires a site or app listing in the hosting account you choose.
+
+
+## Multi-page website design and responsive editing
+
+A saved Studio design can contain up to 20 pages, for example Home, Shop, About, Contact and FAQ. Use the page bar above the canvas to add a blank page, duplicate a page, rename it or delete it. Each page has its own layer tree and saved HTML, CSS and JavaScript source.
+
+The page navigation is included in the preview and in Static, React/Vite and Vue/Vite exports. Additional static HTML pages are placed in `pages/`; React and Vue exports use an in-app page switcher. Page links are generated from the page names and kept within the exported project.
+
+Use the Desktop, Tablet and Phone preview controls, then select an element and change **Edit for screen size** in Properties. Desktop styles are the default. Tablet and phone values are saved as overrides and are emitted as media queries in the exported CSS. Use **Reset phone overrides** or **Reset tablet overrides** to return that element to its desktop values for that screen size.
+
+The canvas includes image/product fit controls, element frame sizes, a resize handle on selected elements, shape blocks and dividers. Button elements can have safe HTTPS links, email/phone links, page links or section anchors. Website navigation, image credits and page source are preserved when the design is saved or exported.
+
+A multi-page project ZIP includes the ready-to-preview website plus a `source/` folder containing the saved per-page HTML, CSS and JavaScript snapshots. This keeps custom code available alongside the generated visual project. The source snapshots are not automatically merged into React/Vue components; those exporters create framework code from the visual layer tree and include the saved source folder for continued code-first editing.
+
+## Flutter starter project
+
+The Design Library also includes **Luma Beauty Flutter storefront**, a separate Flutter/Dart mobile-app starter. It contains `pubspec.yaml`, a Material 3 theme, shared product cards, Home, Shop, Bag and Profile screens, and a widget test.
+
+It is a real Dart project, not an HTML page. Download its ZIP, extract it, open the folder in VS Code or Android Studio, then run `flutter pub get`, `flutter analyze` and `flutter test`. It is a front-end sample only: product data and the bag are local demo state. Add a backend, accounts, catalogue, delivery and payment services before using it with customers.
+
+The repository's quality workflow runs Flutter analysis and widget tests for this starter.
+
+
+## Image and video generation services
+
+Image and video generation use separate media endpoints. A chat model by itself does not create image or video files. Configure one of these server-side environment variables for each kind:
+
+- Hosted image: `IMAGE_API_URL` and optional `IMAGE_API_KEY`.
+- Local image: `LOCAL_IMAGE_API_URL` and optional `LOCAL_IMAGE_API_KEY`.
+- Hosted video: `VIDEO_API_URL` and optional `VIDEO_API_KEY`.
+- Local video: `LOCAL_VIDEO_API_URL` and optional `LOCAL_VIDEO_API_KEY`.
+
+Local endpoints may use HTTP only on loopback (localhost). Hosted endpoints must use HTTPS. Environment settings take precedence over saved app settings. Saved keys are protected by the app's Windows key protection where available and are never returned by the public configuration endpoint.
+
+The adapter accepts immediate binary image/video responses, base64 fields, and secure media URLs. It also supports asynchronous providers when the initial JSON response includes a provider-supplied status URL, for example:
+
+```json
+{
+  "id": "job-123",
+  "status": "queued",
+  "status_url": "/v1/jobs/job-123"
+}
+```
+
+The status URL must resolve to the same scheme, host and port as the configured media endpoint. Goks polls that URL, accepts processing/pending states and saves or returns the completed media result. Provider failure messages are shown as readable generation errors. The current polling window is up to six minutes; a provider that returns only a job ID without a status URL needs a provider-specific adapter before it can be used. A final media URL must be HTTPS or a local loopback URL. Never place API keys in query strings or in the endpoint URL.
+
+The configuration and status routes are `GET /api/media/config`, `POST /api/media/config` and `GET /api/media/status`. Do not expose media API keys to browser code or commit them to a project repository.

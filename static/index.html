@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+(()=>{try{const saved=localStorage.getItem("goks-theme");document.documentElement.dataset.theme=saved||((window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light");}catch(_){document.documentElement.dataset.theme="light";}})();
+</script>
 <title>Workbench</title>
 <style>
 :root{
@@ -33,7 +36,9 @@ button,select,textarea{font:inherit;color:inherit}
 .rail label.chk{display:flex;gap:8px;align-items:center;color:var(--rail-ink);margin:0;cursor:pointer}
 .rail button.new{width:100%;background:transparent;border:1px solid #3A4E5A;color:var(--rail-ink);padding:8px;border-radius:4px;cursor:pointer}
 .rail button.new:hover{background:var(--track)}
-.chats{display:flex;flex-direction:column;gap:2px;max-height:210px;overflow:auto}
+.rail input.chat-search{width:100%;box-sizing:border-box;background:var(--track);border:1px solid #3A4E5A;color:var(--rail-ink);padding:7px 9px;border-radius:4px;margin:0 0 7px}
+.rail input.chat-search::placeholder{color:var(--rail-dim)}
+.chats{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow:auto}
 .chatrow{display:flex;border-radius:3px}
 .chatrow.on{background:var(--track)}
 .chatrow .t{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--rail-ink);padding:6px 8px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -50,8 +55,18 @@ main{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .empty button{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:4px;padding:11px 14px;margin-bottom:8px;cursor:pointer}
 .empty button:hover{border-color:var(--accent)}
 
-.msg{margin:0 0 22px}
+.msg{margin:0 0 22px;position:relative}
 .user{border-left:3px solid var(--accent);padding-left:14px;font-weight:550;white-space:pre-wrap}
+.msg-actions{display:flex;gap:6px;margin-top:7px}
+.msg-actions button{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:4px;padding:3px 9px;font-size:.75rem;cursor:pointer}
+.msg-actions button:hover{border-color:var(--accent);color:var(--accent)}
+.msg-actions .retry{border-color:var(--warn);color:var(--warn)}
+.msg-actions .share-message{border-color:#8B9BA2}
+.chat-toolbar{max-width:48.75rem;margin:0 auto 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.chat-toolbar .hint{font-size:.75rem;color:var(--muted);margin:0 0 0 4px}
+#chat-action-status{font-size:.75rem;color:var(--muted);min-height:1em}
+textarea{user-select:text;-webkit-user-select:text}
+.msg,.msg *{user-select:text;-webkit-user-select:text}
 .user img{display:block;max-height:120px;margin-top:8px;border-radius:3px}
 .text code,.error code{font:0.8125rem var(--mono);background:#E3E9EA;padding:1px 5px;border-radius:3px}
 pre.code{position:relative;background:#16232A;color:#DDE8EB;border-radius:4px;padding:14px 14px 12px;overflow:auto;margin:10px 0;font:0.8125rem/1.5 var(--mono)}
@@ -60,6 +75,13 @@ pre.code code{background:none;padding:0;color:inherit;font:inherit}
 .status,.note{font-size:0.8125rem;color:var(--muted);margin:6px 0}
 .error{color:var(--warn);font-weight:550;margin:8px 0}
 .gen{max-width:100%;border-radius:4px;margin:8px 0;display:block}
+.image-output{margin:12px 0;max-width:680px}
+.image-output figcaption{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted)}
+.image-output[aria-busy=true]{padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.image-output[aria-busy=true] figcaption:before{content:'';width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.image-output[aria-busy=true] figcaption:before{animation:image-spin .9s linear infinite}}
+@keyframes image-spin{to{transform:rotate(360deg)}}
+.gen-video{display:block;width:min(100%,760px);max-width:100%;max-height:70vh;margin:10px 0;border-radius:10px;background:#111820}
 
 .tool{border:1px solid var(--line);border-left:3px solid var(--tool);background:#fff;border-radius:4px;margin:10px 0;padding:10px 12px}
 .tool.declined{border-left-color:var(--muted);opacity:.75}
@@ -140,6 +162,20 @@ dialog[open]{display:flex;flex-direction:column}
 [hidden]{display:none!important}
 textarea,.btn,.mini,.f input,.f select,.f textarea,.ask button,.empty button{border-color:var(--border)}
 .rail select,.rail button.new{border-color:#6F8794}
+.info-page{display:flex;flex-direction:column;min-height:0;overflow:auto;background:var(--panel);padding:clamp(16px,3vw,34px)}
+.info-head{display:flex;align-items:center;justify-content:space-between;gap:16px;max-width:980px;width:100%;margin:0 auto 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.info-head h2{font-size:1.35rem;margin:0 0 3px}.info-head p{margin:0;color:var(--muted);font-size:.85rem}
+.info-content{width:100%;max-width:980px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px;align-content:start}
+.info-card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:16px 18px;min-width:0}
+.info-card h3{font-size:1rem;margin:0 0 9px}.info-card p{font-size:.875rem;margin:7px 0;line-height:1.55}.info-card ol{padding-left:20px;margin:8px 0;font-size:.875rem}.info-card li{padding:2px 0}
+.info-card a{color:var(--accent);font-weight:600}.info-back{flex:none}
+.welcome-guide{font-size:.85rem!important;margin-top:14px!important}.welcome-guide a{color:var(--accent);font-weight:650}
+.version-row{display:flex;justify-content:space-between;gap:12px;align-items:center}.version-row h3{font-size:1.35rem;margin:3px 0}
+.version-pill{border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:.75rem;color:var(--accent);white-space:nowrap}
+.release-entry{border-top:1px solid var(--line);padding:12px 0}.release-entry h4{margin:0 0 6px;font-size:.9rem}.release-entry ul{padding-left:20px;margin:5px 0;font-size:.85rem}
+.about-list{display:grid;grid-template-columns:max-content 1fr;gap:7px 16px;font-size:.875rem;margin:10px 0}.about-list dt{font-weight:650}.about-list dd{margin:0;overflow-wrap:anywhere}
+.rights-card{border-left:4px solid var(--accent)}
+@media(max-width:620px){.info-head{align-items:flex-start}.info-head p{max-width:38ch}.info-page{padding:14px}.info-card{padding:14px}}
 .skip{position:absolute;left:-999px;top:0;background:var(--ink);color:#fff;padding:8px 14px;z-index:100;border-radius:0 0 4px 0}
 .skip:focus{left:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -300,6 +336,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 .remote-access-status{padding:12px;border-radius:9px;background:var(--bg);border:1px solid var(--line);font-size:.8rem;line-height:1.5}
 .remote-access-status p{margin:5px 0}
 .remote-access-address{font-family:var(--mono);font-size:.8rem;padding:5px 0;overflow-wrap:anywhere}
+.remote-access-fingerprint{font-family:var(--mono);font-size:.7rem;line-height:1.5;overflow-wrap:anywhere;padding:8px;border-radius:7px;background:var(--bg);border:1px dashed var(--line)}
 .remote-access-code-label{margin-top:10px!important;color:var(--muted)}
 .remote-access-code{display:inline-block;padding:8px 14px;border:1px dashed var(--accent);border-radius:8px;font-size:1.5rem;font-weight:800;letter-spacing:.25em;font-variant-numeric:tabular-nums}
 .remote-access-countdown{font-size:.72rem;color:var(--muted);margin-top:8px!important}
@@ -308,86 +345,189 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 </style>
   <link rel="stylesheet" href="/static/design-studio.css">
   <link rel="stylesheet" href="/static/subagents.css">
+  <link rel="stylesheet" href="/static/theme.css">
+<link rel="stylesheet" href="/static/learning-academy.css">
 </head>
 <body>
 <a class="skip" href="#input">Skip to the message box</a>
 <div id="sr" class="sr" role="status" aria-live="polite"></div>
 <button class="mobile-menu-toggle" id="mobile-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false">☰ <span>Menu</span></button>
 <aside class="rail" id="app-rail">
-  <h1>Workbench</h1>
-  <div><button class="new" id="new" type="button">New chat</button></div>
-  <div><button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button></div>
-  <div><button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button></div>
-  <div><button class="new" id="govBtn" type="button" aria-pressed="false">Rules & project safety</button></div>
-  <div><button class="new" id="brainBtn" type="button">Skills, knowledge, settings</button></div>
-  <div class="mem">
-    <span class="lbl">Memory in use</span>
-    <div class="big"><span id="used">-</span><small id="of"></small></div>
-    <div class="meter" role="img" aria-label="Memory in use"><i id="fill"></i></div>
-    <div class="loaded" id="loaded"></div>
-  </div>
-  <div>
-    <label for="model">Chat model</label>
-    <select id="model"></select>
-  </div>
-  <div>
-    <label for="scope">File access</label>
-    <select id="scope">
-      <option value="workspace">Workspace folder only</option>
-      <option value="home">My user folder</option>
-      <option value="full">Whole computer</option>
-    </select>
-    <div class="hint" id="hint"></div>
-    <label class="chk"><input type="checkbox" id="keepvis"> Keep image model loaded</label>
-  </div>
-  <div>
+  <header class="rail-top">
+    <div><h1>Workbench</h1><span class="rail-caption">Build · code · ship</span></div>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch theme">Dark</button>
+  </header>
+  <nav class="rail-primary" aria-label="Main navigation">
+    <button class="new primary" id="new" type="button">＋ New chat</button>
+    <button class="new" id="learningBtn" type="button" aria-pressed="false">Learn a Language</button>
+    <button class="new" id="libBtn" type="button" aria-pressed="false">Design library</button>
+    <button class="new" id="studioBtn" type="button" aria-pressed="false">Visual studio</button>
+    <button class="new" id="govBtn" type="button" aria-pressed="false">Project safety</button>
+  </nav>
+  <div class="rail-model"><label for="model">Chat model</label><select id="model"></select></div>
+  <details class="rail-details">
+    <summary>Access & resources</summary>
+    <div class="rail-details-body">
+      <label for="scope">File access</label>
+      <select id="scope">
+        <option value="workspace">Workspace only</option>
+        <option value="home">My user folder</option>
+        <option value="full">Whole computer</option>
+      </select>
+      <div class="hint" id="hint"></div>
+      <label class="chk"><input type="checkbox" id="keepvis"> Keep image model loaded</label>
+      <div class="mem">
+        <span class="lbl">Memory in use</span>
+        <div class="big"><span id="used">-</span><small id="of"></small></div>
+        <div class="meter" role="img" aria-label="Memory in use"><i id="fill"></i></div>
+        <div class="loaded" id="loaded"></div>
+      </div>
+    </div>
+  </details>
+  <section class="rail-chats">
     <span class="lbl">Chats</span>
+    <input class="chat-search" id="chat-search" type="search" placeholder="Search chats…" aria-label="Search saved chats and messages" autocomplete="off">
     <div class="chats" id="chats"></div>
-  </div>
-  <div>
-    <span class="lbl">Workspace folder</span>
+  </section>
+  <details class="rail-details rail-help">
+    <summary>Help & settings</summary>
+    <div class="rail-details-body rail-help-buttons">
+      <button class="new" id="guideBtn" type="button" aria-pressed="false">Guide</button>
+      <button class="new" id="updatesBtn" type="button" aria-pressed="false">Updates</button>
+      <button class="new" id="aboutBtn" type="button" aria-pressed="false">About & rights</button>
+      <button class="new" id="brainBtn" type="button">Skills, knowledge & settings</button>
+    </div>
+  </details>
+  <details class="rail-details rail-workspace">
+    <summary>Workspace folder</summary>
     <div class="ws" id="ws"></div>
-  </div>
+  </details>
 </aside>
 
 <main id="main">
-  <div id="log"><div class="col" id="thread" role="region" aria-label="Conversation">
+  <div id="log">
+    <div class="chat-toolbar" role="group" aria-label="Conversation actions">
+      <button class="mini" id="copy-chat" type="button">Copy chat</button>
+      <button class="mini" id="share-chat" type="button">Share chat</button>
+      <span class="hint">Save or send this conversation.</span>
+      <span id="chat-action-status" role="status" aria-live="polite"></span>
+    </div>
+    <div class="col" id="thread" role="region" aria-label="Conversation">
     <div class="empty" id="empty">
       <h2>What are we working on?</h2>
-      <p>Everything runs on this laptop. Commands and file writes wait for your approval.</p>
-      <button type="button">List the files in the workspace</button>
-      <button type="button">Search the web for the latest stable Vite version</button>
-      <button type="button">Write a hello-world Node server in server.js and start it</button>
+      <p>Ask, build, code or work with your files.</p>
+      <button type="button">Inspect my workspace and explain its structure</button>
+      <button type="button">Help me build a website or app</button>
+      <button type="button">Find and fix a problem in my project</button>
+      <p class="welcome-guide">New here? Open <a href="#" id="welcome-guide-link">the Guide</a> for a quick walkthrough.</p>
     </div>
   </div></div>
   <div class="composer"><div class="col">
     <div class="thumbs" id="thumbs"></div>
     <div class="row">
       <button class="btn" id="attach" type="button" title="Attach files or images without credentials">Attach</button>
-      <textarea id="input" rows="1" aria-label="Message to Workbench" placeholder="Ask, or describe a task. Enter to send. Start with /lesson to save a mistake you want remembered."></textarea>
+      <button class="btn" id="paste" type="button" title="Paste text from the clipboard">Paste</button>
+      <textarea id="input" rows="1" aria-label="Message to Workbench" placeholder="What would you like to work on?"></textarea>
       <button class="btn primary" id="send" type="button">Send</button>
     </div>
     <input type="file" id="file" aria-label="Files to attach" multiple hidden>
   </div></div>
 </main>
 
+
+<section id="academy" hidden aria-label="Learning Academy">
+  <aside class="academy-sidebar">
+    <div class="academy-brand"><h2>Learn a Language</h2><p>Structured lessons for real-world skills.</p></div>
+    <div class="academy-total"><strong>Your learning progress</strong><span id="academy-overall-progress">0 lessons completed</span><div class="academy-progress"><i id="academy-overall-bar" style="width:0%"></i></div></div>
+    <label class="sr-only" for="academy-search">Search courses</label>
+    <input class="academy-search" id="academy-search" type="search" placeholder="Search courses…" autocomplete="off">
+    <nav class="academy-course-list" id="academy-course-list" aria-label="Courses"></nav>
+  </aside>
+  <div class="academy-main">
+    <div class="academy-heading">
+      <div><h1 id="academy-course-title">Python programming</h1><p id="academy-course-summary"></p><p class="academy-muted" id="academy-course-count"></p></div>
+      <button class="mini" id="academy-back" type="button">Back to chat</button>
+    </div>
+    <div class="academy-skills" id="academy-skills"></div>
+    <div class="academy-layout">
+      <div class="academy-modules" id="academy-modules" aria-label="Course modules"></div>
+      <article class="academy-lesson-panel" id="academy-lesson">
+        <header><div><p class="academy-module-label" id="academy-lesson-module"></p><h2 id="academy-lesson-title"></h2></div><div class="academy-actions"><button id="academy-download-notes" type="button">Download lesson notes</button><button id="academy-download-pack" type="button">Download course pack</button><button id="academy-download-formulas" type="button" hidden>Formula sheet</button><button class="primary" id="academy-mark-done" type="button">Mark lesson complete</button></div></header>
+        <section class="academy-block"><h3>In simple English</h3><p id="academy-lesson-simple"></p></section>
+        <section class="academy-block"><h3>Industry words you should know</h3><div class="academy-terms" id="academy-lesson-terms"></div></section>
+        <section class="academy-block"><h3>Code or worked example</h3><pre class="academy-code"><code id="academy-lesson-code"></code></pre></section>
+        <section class="academy-block"><h3>Practice this</h3><p id="academy-lesson-practice"></p></section>
+        <section class="academy-block"><h3>Questions people may ask you</h3><ul class="academy-question-list" id="academy-lesson-questions"></ul></section>
+
+        <section class="academy-block academy-practice"><h3>Try it yourself</h3><p class="academy-muted">Edit the HTML, CSS or JavaScript. Run it in an isolated preview. The preview cannot access the app's files or login data.</p>
+          <div class="academy-editor-grid">
+            <label>HTML<textarea id="academy-editor-html" spellcheck="false" rows="7"></textarea></label>
+            <label>CSS<textarea id="academy-editor-css" spellcheck="false" rows="7"></textarea></label>
+            <label>JavaScript<textarea id="academy-editor-js" spellcheck="false" rows="7"></textarea></label>
+          </div>
+          <div class="academy-actions"><button class="primary" id="academy-run-code" type="button">Run preview</button><button id="academy-reset-code" type="button">Reset example</button><span id="academy-run-status" class="academy-muted" role="status">Preview is paused.</span></div>
+          <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+        </section>
+        <section class="academy-block academy-python-practice" hidden>
+          <h3>Python coding practice</h3>
+          <p class="academy-muted">Start small: change one line, click Run Python, then read the result. Your code runs in a temporary Docker container, not inside the main app. It cannot use the internet or open your personal files.</p>
+          <details class="academy-python-setup">
+            <summary>Set up Python practice (one-time setup)</summary>
+            <ol><li>Install and start <strong>Docker Desktop</strong> on Windows.</li><li>Open the Workbench project folder containing <code>Dockerfile.academy-python</code>.</li><li>Open PowerShell in that folder and run:</li></ol>
+            <code class="academy-build-command">docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .</code>
+            <button type="button" id="academy-copy-build" class="academy-copy-command">Copy build command</button>
+            <p class="academy-muted">This one-time build installs NumPy, pandas, SciPy, Matplotlib and scikit-learn. When it finishes, select Check setup below.</p>
+          </details>
+          <div class="academy-actions"><button type="button" id="academy-check-python">Check setup</button><span class="academy-muted" id="academy-python-status" role="status">Checking setup…</span></div>
+          <label class="academy-sql-label" for="academy-python-editor">Your Python code</label>
+          <textarea id="academy-python-editor" spellcheck="false" rows="10">name = "Ada"
+for number in range(1, 4):
+    print(f"Hello, {name}! Number {number}")</textarea>
+          <div class="academy-actions"><button class="primary" id="academy-run-python" type="button" disabled>Run Python</button><button id="academy-reset-python" type="button">Reset example</button></div>
+          <pre id="academy-python-output" class="academy-code" aria-live="polite"></pre>
+        </section>
+        <section class="academy-block academy-sql-practice" hidden>
+          <h3>SQL practice</h3>
+          <p class="academy-muted">Use the sample database. Queries are read-only, limited to the sample tables and capped at 100 result rows. Changes to the app or your files are not possible here.</p>
+          <div class="academy-sql-schema"><strong>Sample tables</strong><span><code>employees</code>: employee_id, employee_name, department, city, salary</span><span><code>sales</code>: sale_id, employee_id, product_id, quantity, sale_date</span><span><code>products</code>: product_id, product_name, category, unit_price</span></div>
+          <label class="academy-sql-label" for="academy-sql-editor">Your SQL query</label>
+          <textarea id="academy-sql-editor" spellcheck="false" rows="8">SELECT employee_name, department, city FROM employees ORDER BY employee_name;</textarea>
+          <div class="academy-actions"><button class="primary" id="academy-run-sql" type="button">Run query</button><button id="academy-reset-sql" type="button">Reset example</button><span id="academy-sql-status" class="academy-muted" role="status">Ready. The sample database is read-only.</span></div>
+          <div id="academy-sql-results" class="academy-sql-results" aria-live="polite"></div>
+        </section>
+        <section class="academy-block"><h3>Quick knowledge check</h3><div id="academy-quiz" class="academy-quiz"></div><p id="academy-quiz-result" class="academy-muted" role="status"></p></section>
+        <section class="academy-block"><h3>Practical projects</h3><p class="academy-muted">Build something real, then use the checklist to track your work.</p><div id="academy-projects" class="academy-projects"></div></section>
+      </article>
+    </div>
+  </div>
+</section>
+
 <section id="lib" hidden aria-label="Design library">
   <header class="lib-head">
-    <h2>Design library</h2>
-    <p class="sub">A complete design workspace: 47 reusable components, 16 responsive page templates, 5 theme presets, 12 UX playbooks and 9 licence-aware open-source references. Preview, adapt and export.</p>
-    <div class="lib-modes" role="group" aria-label="Design library collection">
-      <button class="mini" id="lib-components" type="button" aria-pressed="true">Components</button>
-      <button class="mini" id="lib-templates" type="button" aria-pressed="false">Page templates</button>
-      <button class="mini" id="lib-themes" type="button" aria-pressed="false">Theme presets</button>
-      <button class="mini" id="lib-patterns" type="button" aria-pressed="false">UX playbooks</button>
-      <button class="mini" id="lib-references" type="button" aria-pressed="false">Open-source</button>
-      <button class="mini" id="lib-images" type="button" aria-pressed="false">Images</button>
+    <div class="lib-heading">
+      <div><h2>Design library</h2><p class="sub">Ready-made UI parts, page layouts, styles and images.</p></div>
+      <button class="mini" id="lib-back" type="button">Back to chat</button>
     </div>
-    <input id="lib-search" type="search" placeholder="Search components" aria-label="Search the design library">
-    <button class="mini" id="lib-new" type="button">New component</button>
-    <button class="mini" id="lib-prop" type="button">Proposals <span id="lib-pcount"></span></button>
-    <button class="mini" id="lib-export" type="button">Export for developers</button>
-    <button class="mini" id="lib-back" type="button">Back to chat</button>
+    <div class="lib-toolbar">
+      <div class="lib-modes" role="group" aria-label="Design library collection">
+        <button class="mini" id="lib-components" type="button" aria-pressed="true">Components</button>
+        <button class="mini" id="lib-templates" type="button" aria-pressed="false">Templates</button>
+        <button class="mini" id="lib-projects" type="button" aria-pressed="false">Starter projects</button>
+        <button class="mini" id="lib-themes" type="button" aria-pressed="false">Themes</button>
+        <button class="mini" id="lib-patterns" type="button" aria-pressed="false">Guides</button>
+        <button class="mini" id="lib-references" type="button" aria-pressed="false">References</button>
+        <button class="mini" id="lib-images" type="button" aria-pressed="false">Images</button>
+      </div>
+      <input id="lib-search" type="search" placeholder="Search the library…" aria-label="Search the design library">
+      <details class="lib-actions">
+        <summary class="mini">More</summary>
+        <div class="lib-actions-menu">
+          <button class="mini" id="lib-new" type="button">New component</button>
+          <button class="mini" id="lib-prop" type="button">Proposals <span id="lib-pcount"></span></button>
+          <button class="mini" id="lib-export" type="button">Export code</button>
+        </div>
+      </details>
+    </div>
   </header>
   <div class="lib-note" id="lib-note" role="status" hidden></div>
   <div class="lib-body">
@@ -398,19 +538,42 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 
 <section id="studio" hidden aria-label="Visual design studio">
   <header class="studio-head">
-    <div class="studio-title"><strong>Visual design studio</strong><small>Compose, style, preview and export real code</small></div>
+    <div class="studio-title"><strong>Visual studio</strong><small>Design, code and preview</small></div>
     <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
-    <button class="mini" id="studio-new" type="button">New design</button>
+    <button class="mini" id="studio-new" type="button">New website</button>
     <button class="mini" id="studio-save" type="button">Save</button>
-    <button class="mini" id="studio-export" type="button">HTML/CSS ZIP</button>
-    <button class="mini primary" id="studio-export-react" type="button">React/Vite ZIP</button>
-    <button class="mini" id="studio-ai" type="button">Continue with AI</button>
+    <details class="studio-export-menu">
+      <summary class="mini primary">Export</summary>
+      <div class="studio-export-options">
+        <button class="mini" id="studio-export" type="button">Static site ZIP</button>
+        <button class="mini" id="studio-export-react" type="button">React app ZIP</button>
+        <button class="mini" id="studio-export-vue" type="button">Vue app ZIP</button>
+        <button class="mini" id="studio-ai" type="button">Continue with AI</button>
+      </div>
+    </details>
     <button class="mini" id="studio-exit" type="button">Back to chat</button>
   </header>
+  <div class="studio-pages-bar">
+    <div id="studio-page-tabs" class="studio-page-tabs" role="tablist" aria-label="Website pages"></div>
+    <div class="studio-page-actions">
+      <button class="mini primary" id="studio-page-add" type="button">＋ Add page</button>
+      <button class="mini" id="studio-page-duplicate" type="button">Duplicate</button>
+      <button class="mini" id="studio-page-rename" type="button">Rename</button>
+      <button class="mini danger" id="studio-page-delete" type="button">Delete</button>
+    </div>
+  </div>
   <div class="studio-layout">
     <aside class="studio-side" aria-label="Design elements and image library">
+      <form id="studio-site-form" hidden>
+        <h3>Start a business site</h3>
+        <p class="sub">Create Home, Services and Contact pages with editable text and links. Or add blocks below to start from scratch.</p>
+        <label>Business name<input id="studio-brand" required maxlength="65" placeholder="Harbour Studio"></label>
+        <label>What you do<input id="studio-offer" maxlength="100" placeholder="Interior design in Lagos"></label>
+        <label>Public contact email<input id="studio-email" type="email" required maxlength="120" placeholder="hello@example.org"></label>
+        <button class="mini primary" id="studio-create-site" type="submit">Create 3 pages</button>
+      </form>
       <h3>Add to your design</h3>
-      <p class="sub">Choose a block, then select it on the canvas to edit its text, colour and spacing.</p>
+      <p class="sub">Add blocks, then select one to edit it.</p>
       <div class="studio-tools">
         <button id="studio-add-section" type="button">＋ Section</button>
         <button id="studio-add-heading" type="button">＋ Heading</button>
@@ -418,10 +581,12 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button id="studio-add-button" type="button">＋ Button</button>
         <button id="studio-add-image" type="button">＋ Image</button>
         <button id="studio-add-product" type="button">＋ Product card</button>
+        <button id="studio-add-shape" type="button">＋ Shape</button>
+        <button id="studio-add-divider" type="button">＋ Divider</button>
       </div>
       <section class="studio-layer-panel" aria-label="Design layers">
         <div class="studio-layer-heading">
-          <div><h3>Layers</h3><p class="sub">Drag to reorder or drop onto a section to nest.</p></div>
+          <div><h3>Layers</h3><p class="sub">Select and arrange items.</p></div>
           <span class="studio-layer-actions">
             <button type="button" class="mini" id="studio-layer-up" aria-label="Move layer up" title="Move layer up">↑</button>
             <button type="button" class="mini" id="studio-layer-down" aria-label="Move layer down" title="Move layer down">↓</button>
@@ -433,8 +598,11 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         </div>
         <div id="studio-layers" aria-label="Layer tree"></div>
       </section>
+      <details class="studio-library-panel">
+        <summary>Library & assets</summary>
+        <div class="studio-library-body">
       <h3>Real image library</h3>
-      <p class="sub">Find product, fashion, food and lifestyle photos. Every result keeps its source and licence details.</p>
+      <p class="sub">Search licensed photos or use your own.</p>
       <div class="studio-media-search">
         <input id="studio-media-search" type="search" value="e-commerce product photography" aria-label="Search real images">
         <select id="studio-media-provider" aria-label="Image provider">
@@ -443,22 +611,22 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         </select>
       </div>
       <div class="actions"><button class="mini" id="studio-search-images" type="button">Search images</button><button class="mini" id="studio-search-reset" type="button">E-commerce picks</button></div>
-      <p class="studio-muted-link">Openverse results are filtered for commercial-use licences. Unsplash requires an app API key and uses its official hotlinked image URLs and attribution rules.</p>
+      <p class="studio-muted-link">Check photo credits before publishing.</p>
       <div id="studio-media-results" class="studio-media-results" aria-live="polite"></div>
       <h3>Upload your own</h3>
       <label class="studio-action" for="studio-upload">Choose local image (15 MB max)</label>
       <input id="studio-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden>
-      <p class="studio-muted-link">Uploads are copied into the active workspace's <code>design-assets/</code> folder.</p>
+      <p class="studio-muted-link">Saved in your project.</p>
       <h3>My workspace images</h3>
       <div id="studio-local-assets" class="studio-local-list">No local images uploaded yet.</div>
       <h3>Design-system components</h3>
-      <p class="sub">Insert approved, reusable UI building blocks from the WorkspaceGoks component library.</p>
+      <p class="sub">Add a ready-made UI component.</p>
       <div class="studio-library-picker">
         <select id="studio-library-component-select" aria-label="Choose a design-system component"><option value="">Choose a design-system component…</option></select>
         <button class="mini" id="studio-insert-library-component" type="button">Insert component</button>
       </div>
       <h3>Reusable components</h3>
-      <p class="sub">Save a selected layer and its nested children as a component you can reuse across designs.</p>
+      <p class="sub">Save a layer to use it again.</p>
       <div class="studio-component-save">
         <input id="studio-component-name" type="text" placeholder="Component name" maxlength="80" aria-label="Reusable component name">
         <button class="mini" id="studio-save-component" type="button">Save selected</button>
@@ -467,13 +635,16 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
       <input id="studio-component-search" class="studio-component-search" type="search" placeholder="Search your saved components…" aria-label="Search saved reusable components">
       <div id="studio-component-list" class="studio-component-list" aria-live="polite">No reusable components loaded.</div>
       <h3>Approved page templates</h3>
-      <p class="sub">Start with a complete responsive page from the approved UI/UX library. Its HTML and styles are included in exports.</p>
+      <p class="sub">Start with a ready-made page.</p>
       <div class="studio-library-picker">
         <select id="studio-template-select" aria-label="Choose an approved page template"><option value="">Choose a page template…</option></select>
+        <div id="studio-template-thumb" hidden><iframe title="Selected page preview" tabindex="-1" sandbox inert></iframe></div>
         <button class="mini" id="studio-insert-template" type="button">Insert page</button>
       </div>
       <h3>Saved designs</h3>
       <div class="studio-doc-row"><select id="studio-documents" aria-label="Open saved design"><option value="">Open saved design…</option></select></div>
+        </div>
+      </details>
     </aside>
     <main class="studio-workspace">
       <div class="studio-toolbar" role="group" aria-label="Preview size">
@@ -483,41 +654,76 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         <button type="button" data-studio-width="375" aria-pressed="false">Phone</button>
         <button type="button" data-studio-width="768" aria-pressed="false">Tablet</button>
         <button type="button" data-studio-width="1280" aria-pressed="true">Desktop</button>
-        <span class="studio-toolbar-divider" aria-hidden="true"></span>
-        <div class="studio-zoom-controls" role="group" aria-label="Canvas zoom">
-          <button type="button" id="studio-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
-          <input type="range" id="studio-zoom" min="50" max="150" step="10" value="100" aria-label="Canvas zoom percentage">
-          <output id="studio-zoom-value" for="studio-zoom">100%</output>
-          <button type="button" id="studio-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
-          <button type="button" id="studio-zoom-fit" title="Fit canvas">Fit</button>
-        </div>
-        <span class="studio-toolbar-divider" aria-hidden="true"></span>
-        <div class="studio-align-controls" role="group" aria-label="Align selected layer">
-          <span>Align</span>
-          <button type="button" data-studio-align="left" title="Align left">Left</button>
-          <button type="button" data-studio-align="center" title="Align centre">Centre</button>
-          <button type="button" data-studio-align="right" title="Align right">Right</button>
-        </div>
-        <button type="button" id="studio-toggle-grid" aria-pressed="true">Grid on</button>
+        <details class="studio-advanced">
+          <summary>View options</summary>
+          <div class="studio-advanced-menu">
+            <div class="studio-zoom-controls" role="group" aria-label="Canvas zoom">
+              <button type="button" id="studio-zoom-out" aria-label="Zoom out" title="Zoom out">−</button>
+              <input type="range" id="studio-zoom" min="50" max="150" step="10" value="100" aria-label="Canvas zoom percentage">
+              <output id="studio-zoom-value" for="studio-zoom">100%</output>
+              <button type="button" id="studio-zoom-in" aria-label="Zoom in" title="Zoom in">+</button>
+              <button type="button" id="studio-zoom-fit" title="Fit canvas">Fit</button>
+            </div>
+            <div class="studio-align-controls" role="group" aria-label="Align selected layer">
+              <span>Align</span>
+              <button type="button" data-studio-align="left" title="Align left">Left</button>
+              <button type="button" data-studio-align="center" title="Align centre">Centre</button>
+              <button type="button" data-studio-align="right" title="Align right">Right</button>
+            </div>
+            <button type="button" id="studio-toggle-grid" aria-pressed="true">Grid on</button>
+            <button type="button" id="studio-focus" aria-pressed="false">Focus canvas</button>
+          </div>
+        </details>
         <span class="spacer"></span>
-        <button type="button" id="studio-focus" aria-pressed="false">Focus canvas</button>
-        <span class="studio-muted-link">Select an element to edit it</span>
+        <span class="studio-muted-link">Select an item to edit</span>
       </div>
       <div id="studio-frame-wrap"><div id="studio-frame-stage"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div></div>
     </main>
     <aside class="studio-side right" aria-label="Selected element properties">
       <h3>Properties</h3>
-      <p class="sub">Change content and visual style for the selected canvas element.</p>
+      <p class="sub">Edit the selected item.</p>
       <div id="studio-properties"><div class="studio-props-empty">Select an element on the canvas.</div></div>
     </aside>
   </div>
   <div class="studio-code">
     <details>
-      <summary>Generated code — HTML and CSS ready for VS Code</summary>
-      <p class="studio-muted-link">Edit the generated source, then apply it to the preview. Download the edited HTML and CSS files to continue in VS Code or another editor.</p><div class="studio-code-actions"><button id="studio-apply-source" class="mini" type="button">Apply source to preview</button><button id="studio-download-html" class="mini" type="button">Download HTML</button><button id="studio-download-css" class="mini" type="button">Download CSS</button><button id="studio-reset-source" class="mini" type="button">Reset generated source</button></div><div class="studio-code-grid">
-        <div><label for="studio-html-code">index.html</label><textarea id="studio-html-code" spellcheck="false" aria-label="Editable HTML source"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
-        <div><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" spellcheck="false" aria-label="Editable CSS source"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+      <summary>Code & live preview</summary>
+      <p class="studio-muted-link">Edit HTML, CSS and JavaScript. Preview changes as you type.</p>
+      <div class="studio-code-actions">
+        <button id="studio-apply-source" class="mini" type="button">Sync source to visual design</button>
+        <button id="studio-sync-visual-source" class="mini" type="button">Sync visual edits to source</button>
+        <button id="studio-format-css" class="mini" type="button">Format CSS</button>
+        <button id="studio-download-html" class="mini" type="button">Download HTML</button>
+        <button id="studio-download-css" class="mini" type="button">Download CSS</button>
+        <button id="studio-download-js" class="mini" type="button">Download JavaScript</button>
+        <button id="studio-reset-source" class="mini" type="button">Rebuild code from visual</button>
       </div>
+      <div class="studio-code-tabs" role="tablist" aria-label="Source files">
+        <button class="studio-code-tab" type="button" role="tab" data-code-file="studio-html-code" aria-controls="studio-html-panel" aria-selected="true" aria-pressed="true">HTML</button>
+        <button class="studio-code-tab" type="button" role="tab" data-code-file="studio-css-code" aria-controls="studio-css-panel" aria-selected="false" aria-pressed="false">CSS</button>
+        <button class="studio-code-tab" type="button" role="tab" data-code-file="studio-js-code" aria-controls="studio-js-panel" aria-selected="false" aria-pressed="false">JavaScript</button>
+      </div>
+      <div class="studio-code-grid">
+        <div id="studio-html-panel" data-code-panel="studio-html-code" role="tabpanel"><label for="studio-html-code">index.html</label><textarea id="studio-html-code" spellcheck="false" aria-label="Editable HTML source"></textarea><button id="studio-copy-html" class="mini" type="button">Copy HTML</button></div>
+        <div id="studio-css-panel" data-code-panel="studio-css-code" role="tabpanel" hidden><label for="studio-css-code">styles.css</label><textarea id="studio-css-code" spellcheck="false" aria-label="Editable CSS source"></textarea><button id="studio-copy-css" class="mini" type="button">Copy CSS</button></div>
+        <div id="studio-js-panel" data-code-panel="studio-js-code" role="tabpanel" hidden><label for="studio-js-code">script.js</label><textarea id="studio-js-code" spellcheck="false" aria-label="Editable JavaScript source" placeholder="Add interactive behavior here…"></textarea><button id="studio-copy-js" class="mini" type="button">Copy JavaScript</button></div>
+      </div>
+      <div class="studio-source-preview">
+        <div class="studio-source-preview-head">
+          <strong>Live preview</strong>
+          <button class="mini" id="studio-source-preview-reload" type="button">Refresh</button>
+          <div class="studio-source-preview-sizes" role="group" aria-label="Code preview viewport">
+            <button class="mini" type="button" data-source-preview-width="375" aria-pressed="false">Phone</button>
+            <button class="mini" type="button" data-source-preview-width="768" aria-pressed="false">Tablet</button>
+            <button class="mini" type="button" data-source-preview-width="1280" aria-pressed="true">Desktop</button>
+          </div>
+          <span id="studio-source-preview-status" role="status" aria-live="polite">Preview updates as you type.</span>
+        </div>
+        <div class="studio-source-stage">
+          <iframe id="studio-source-frame" title="Isolated live preview of edited HTML, CSS and JavaScript" sandbox="allow-scripts"></iframe>
+        </div>
+      </div>
+      <p class="studio-muted-link">Web, Docker and desktop app setup is included with exports. See the Guide.</p>
     </details>
   </div>
   <div id="studio-notice" class="studio-notice" role="status" aria-live="polite"></div>
@@ -574,6 +780,58 @@ Has the contract been approved?"></textarea>
         <div id="permission-levels" class="gov-row"></div><div id="audit-list"></div>
       </article>
     </div>
+  </div>
+</section>
+
+<section id="guide" class="info-page" hidden aria-label="WorkspaceGoks human-friendly guide">
+  <header class="info-head"><div><h2>WorkspaceGoks — simple user guide</h2><p>Step-by-step help in everyday language. Start with the first card, then open the section you need.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+  <div class="info-content">
+    <article class="info-card"><h3>1. Your first conversation</h3><ol><li>Look at the Chat model menu in the left sidebar and choose a model.</li><li>Click the message box at the bottom. Type what you need in ordinary language, then press Enter or select Send. Use Shift+Enter for a new line.</li><li>Be clear about the result you want. For example: “Check my project, explain the problem, then suggest a safe fix.”</li><li>When the app asks permission to change files, run a command or contact an outside service, read the request before approving it.</li></ol><p>You do not need to know special commands to chat. Just describe the work.</p></article>
+    <article class="info-card"><h3>2. Paste, attach, copy and share</h3><ol><li>Use Paste or press Ctrl+V while the message box is selected to insert copied text. Use Attach to choose a file or picture from your computer.</li><li>After a message or reply, use Copy to copy that item. Use Share to send it through a sharing option supported by Windows; when sharing is unavailable, the app copies the text instead.</li><li>Use Copy chat or Share chat above the conversation to copy or share the whole conversation, including work results and tool output.</li><li>In Visual studio, use Copy HTML or Copy CSS to copy the source code. You can also download the files.</li></ol><p>Never attach passwords, API keys, private keys, recovery codes or other secrets.</p></article>
+    <article class="info-card"><h3>3. Choose an AI model</h3><p><strong>Local model:</strong> runs on this computer through Ollama. It can work without sending prompts to an online AI provider, but it uses your computer’s memory and processing power. Ollama must be installed and running.</p><p><strong>Online model:</strong> uses a provider account and internet connection. Open Skills, knowledge, settings → Connections → Online AI providers. Choose a provider, enter its API key and model details, save it, then select the model from Chat model in the sidebar. Use Fetch available models when the provider supports it. Each provider sets its own limits and charges.</p><p>If a provider reports a quota limit, wait for its reset or check its account plan. If it reports an invalid request, copy the error and check the provider’s API format and model compatibility.</p></article>
+    <article class="info-card"><h3>4. Install and manage local models</h3><ol><li>Open Skills, knowledge, settings → Models.</li><li>Start with Recommended for this laptop. Choose a model for the kind of work you do and follow its download/install controls.</li><li>Installed models appear under Installed in Ollama. Downloaded GGUF files are listed separately from models installed in Ollama.</li><li>Use Resource manager to check memory and disk space. Unload models from RAM when you need memory back. Clean safe temporary files only removes eligible temporary download pieces; it does not uninstall your models or delete projects.</li></ol><p>Large models need more memory and may respond slowly on a small computer.</p></article>
+    <article class="info-card"><h3>5. Use your chats and saved knowledge</h3><p>Your saved chats appear in the Chats list on the left. Select a chat to reopen it, or choose New chat to begin another conversation. Copy and Share are available on individual messages and for the full conversation.</p><p>Open Skills, knowledge, settings → Personality to set a preferred tone and standing instructions. Use Skills to save reusable instructions for specialist work. Use Knowledge to view, add or remove helpful notes. In Chat, type <code>/lesson</code> followed by a mistake and its fix to save a lesson, or <code>/remember</code> followed by a note to save a fact.</p></article>
+    <article class="info-card"><h3>6. Use Design library</h3><p>Browse ready-made UI parts, page layouts, colour themes, design guides, code references and licensed images. Open an item to preview it, then use it in Visual studio.</p></article>
+    <article class="info-card"><h3>7. Use Visual studio</h3><ol><li>Open Visual studio from the left sidebar. Start a New design or open one of your saved designs.</li><li>Use the left panel to add a section, heading, text, button, image or product card. Select an item on the canvas to edit its words, colour and spacing in Properties.</li><li>Use Layers to select, reorder or place items inside sections. Use Undo and Redo when you make a change you do not want.</li><li>Switch between Phone, Tablet and Desktop to check the layout at different sizes. Save your design when you are happy.</li><li>Use HTML/CSS ZIP or React/Vite ZIP to export your design. Open Generated code to edit HTML and CSS, apply your edits to the preview, then copy or download each file.</li></ol><p>Use the image library or upload your own images. Check image licences and attribution before publishing a website.</p></article>
+    <article class="info-card"><h3>8. Work safely with project files</h3><p>Set File access in the sidebar. Workspace folder only is the safest setting for normal work. Choose a wider setting only when the task really needs it. Attach or open the files you want the assistant to inspect, and tell it which result you expect.</p><p>Open Rules &amp; project safety to review project rules, research records, inspect a project, create a backup checkpoint and run validation. A checkpoint is a safety copy. Validation checks the result; it does not guarantee that every feature of your project works. Review the report and any detected changes before restoring or reverting anything.</p></article>
+    <article class="info-card"><h3>9. Tools, connections and specialist helpers</h3><p>In Skills, knowledge, settings → Tools, turn tools on or off depending on the task. Tools give the assistant ways to inspect files and carry out approved work. In Connections, set up MCP servers only when you need an external service. Keep credentials private and prefer environment variables for secrets.</p><p>Open Sub-agents to ask specialist helpers to review a task, such as planning, design, frontend, backend, testing or security. Runs appear in the Task board with each specialist's progress and results. You can reopen saved results, retry partial or failed tasks, and recover interrupted tasks after restarting Workbench. Specialists return findings for the main assistant to review; they do not write files or deploy.</p></article>
+    <article class="info-card"><h3>10. Connect the Android companion</h3><ol><li>Connect the phone and laptop to the same trusted private Wi-Fi network. Open Workbench → Settings → Connections and enable phone pairing.</li><li>Enter the HTTPS address and six-digit code shown by Workbench into the companion app.</li><li>The phone first reads the laptop's public certificate fingerprint without sending the code. Compare every group with the SHA-256 fingerprint shown in Workbench. Continue only when the values match exactly.</li><li>After confirmation, the code and session are sent over the pinned HTTPS connection. The phone remembers that certificate for future connections. If the laptop's certificate changes, stop and verify the new fingerprint before pairing again.</li><li>Disable laptop access when you finish. Do not expose the companion listener to the public internet.</li></ol></article>
+    <article class="info-card"><h3>11. Updates, company and support</h3><p>Open Updates to see the version installed on this computer and its release notes. To update, download the newest WorkbenchSetup.exe, close Workbench and run the installer over the existing installation. Open this page again to check the installed version.</p><p>WorkspaceGoks is developed by Oyafunke adewunmi joel and associated with <strong>Adegoke Technologies Limited</strong>. For help, email <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include the app version and the error message, but never send passwords, API keys or private signing files.</p></article>
+    <article class="info-card"><h3>12. Export a website or software app</h3>
+      <p>Choose <strong>Static site</strong>, <strong>React</strong> or <strong>Vue</strong>. Every ZIP includes a short README and a full <code>DEPLOYMENT.md</code> guide.</p>
+      <h4>Build on your computer</h4><p>Install Node.js 22 or newer, extract the ZIP, open a terminal in that folder and run:</p><pre><code>npm install
+npm run dev
+npm run build</code></pre><p>The website is built into the <code>dist/</code> folder.</p>
+      <h4>Publish the website</h4><p>Starter settings are included for Netlify, Vercel, Cloudflare Pages, GitHub Pages, Firebase Hosting and AWS Amplify. Sign in to your chosen service, then follow its setup file. The full guide includes the publish commands.</p>
+      <h4>Run with Docker</h4><p>Install Docker Desktop, open a terminal in the project folder and run:</p><pre><code>docker compose up --build</code></pre><p>Open <code>http://localhost:8080</code>.</p>
+      <h4>Build a desktop app</h4><p>Electron setup is included for Windows, macOS and Linux. Run <code>npm run desktop</code> to test the app or <code>npm run desktop:dist</code> to build installers. Windows builds include an installer and a portable EXE; macOS builds include DMG and ZIP files; Linux builds include AppImage and DEB files.</p>
+      <h4>Install as a web app</h4><p>The PWA files add an app icon and basic offline caching when the site is served over HTTPS.</p>
+      <h4>Keep keys safe</h4><p>Do not put private API keys, signing files or passwords in browser code. Values that start with <code>VITE_</code> are public. Use your hosting service's private environment settings for server keys. Public desktop releases need your own code-signing certificate.</p>
+      <p>These files prepare the project. They do not create accounts, publish your site or sign your installers for you.</p>
+    </article>
+  </div>
+</section>
+
+<section id="updates" class="info-page" hidden aria-label="Application updates">
+  <header class="info-head"><div><h2>Updates</h2><p>Installed version, release notes and how to update safely.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+  <div class="info-content">
+    <article class="info-card">
+      <div class="version-row"><div><span class="muted">Installed application</span><h3 id="installed-version">Checking version…</h3></div><span class="version-pill" id="version-status">Bundled release</span></div>
+      <p id="update-summary" class="muted">Release information is included with this installation.</p>
+      <div id="release-notes"></div>
+      <div class="actions"><a class="mini" id="release-download" href="https://github.com/DorisTech-alt/WorkspaceGoks/releases/latest" target="_blank" rel="noopener">Open latest published release</a><button class="mini" id="update-check" type="button">Check for updates</button><button class="mini" id="update-refresh" type="button">Refresh release notes</button></div>
+      <p id="update-check-status" class="muted" role="status" aria-live="polite">Check GitHub when you are ready. No update is downloaded or installed automatically.</p>
+    </article>
+    <article class="info-card"><h3>Install an update</h3><ol><li>Download the newest <strong>WorkbenchSetup.exe</strong> from the project’s published release or verified build artifact.</li><li>Close Workbench and run the new installer. It uses the same Windows application identity and installs over the existing version.</li><li>Open Workbench and confirm the installed version on this page.</li></ol><p class="muted">Your chats, settings and downloaded data are stored separately in your Windows user profile and are not removed by a normal upgrade. Do not uninstall first unless support specifically asks you to.</p></article>
+    <article class="info-card"><h3>Update status</h3><p>This page reports the version bundled into the app you are running. It does not claim an update is installed merely because a newer download exists.</p></article>
+  </div>
+</section>
+
+<section id="about" class="info-page" hidden aria-label="About WorkspaceGoks">
+  <header class="info-head"><div><h2>About & rights</h2><p>Product ownership, publisher details and support.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+  <div class="info-content">
+    <article class="info-card"><h3>WorkspaceGoks</h3><dl class="about-list"><dt>Developer</dt><dd>Oyafunke adewunmi joel</dd><dt>Publisher</dt><dd>Oyafunke adewunmi joel</dd><dt>Company</dt><dd>Adegoke Technologies Limited</dd><dt>Support</dt><dd><a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a></dd><dt>Application version</dt><dd id="about-version">Loading…</dd></dl></article>
+    <article class="info-card rights-card"><h3>Creator rights and usage terms</h3><p>WorkspaceGoks is a product created by Oyafunke adewunmi joel. Users may use the product for their own work, but may not sell, resell, sublicense, or charge another person for access to or distribution of this product without first requesting and receiving the creator’s written permission.</p><p>Do not remove or misrepresent the developer and publisher attribution. For commercial licensing or permission requests, contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>.</p></article>
   </div>
 </section>
 
@@ -637,10 +895,42 @@ Has the contract been approved?"></textarea>
     <div class="list" id="mcp-status"></div>
     <label class="f"><span>mcp.json</span><textarea id="mcp-text" class="mono" spellcheck="false"></textarea></label>
     <div class="actions"><button class="mini" id="mcp-save" type="button">Save connections</button><button class="mini" id="mcp-ex" type="button">Insert examples</button><span class="saved" id="mcp-ok"></span></div>
+    <section class="remote-access-panel" style="margin-top:18px" aria-labelledby="online-api-title">
+      <h3 id="online-api-title">Online AI providers</h3>
+      <p class="sub">Connect Google Gemini, Groq, OpenRouter, Cerebras, NVIDIA NIM, SambaNova, DeepSeek, Z.ai, Xingchi or any compatible API. Save your key, then fetch the provider's available model IDs. Free access and quotas depend on your account and model; some providers offer trials or paid-only access. Check provider pricing before use. Keys stay in this PC's local app-data folder, are protected with Windows user encryption when available, are not synced and are never returned to the browser.</p>
+      <div class="list" id="online-provider-list"><div class="item"><div class="ds">Loading providers…</div></div></div>
+      <label class="f"><span>Provider preset</span><select id="online-preset"><option value="gemini">Google AI Studio · Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cerebras">Cerebras</option><option value="nvidia">NVIDIA NIM</option><option value="sambanova">SambaNova</option><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="xingchi">Xingchi</option><option value="custom">Custom API</option></select></label>
+      <label class="f"><span>API protocol</span><select id="online-api-mode"><option value="chat_completions">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option></select></label>
+      <div class="split">
+        <label class="f"><span>Provider ID</span><input id="online-id" value="deepseek" maxlength="40"></label>
+        <label class="f"><span>Display name</span><input id="online-name" value="DeepSeek" maxlength="60"></label>
+      </div>
+      <label class="f"><span>API base URL</span><input id="online-base" type="url" value="https://api.deepseek.com" placeholder="https://api.example.com/v1"></label>
+      <label class="f"><span>API key</span><input id="online-key" type="password" autocomplete="new-password" placeholder="Paste provider API key (leave blank to keep saved key)"></label>
+      <label class="f"><span>Model IDs · one per line</span><textarea id="online-models" style="min-height:76px" spellcheck="false">deepseek-flash</textarea></label>
+      <div class="actions"><button class="mini" id="online-fetch-models" type="button">Fetch available models</button><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
+      <p class="sub">Save the provider, then choose one of its models in the Chat model selector.</p>
+      <p class="sub"><strong>Xingchi note:</strong> use the Responses protocol and the base URL above. The provider may enforce a client allowlist; a valid API key alone does not guarantee a custom Workbench connection. Workbench will report provider restrictions and will not impersonate another client.</p>
+    </section>
+    <section class="remote-access-panel" aria-labelledby="media-config-title">
+      <h3 id="media-config-title">Image and video generation</h3>
+      <p class="sub">Connect a separate image or video service here. You can use a hosted API or a local service on this laptop. A chat model by itself does not create image or video files. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The adapter accepts a returned file, base64 media, or media URL. Providers that return a queued job can also be used when they include a same-host status URL so Goks can check until the file is ready.</p>
+      <div class="split">
+        <label class="f"><span>Image API endpoint</span><input id="media-image-url" type="url" placeholder="https://provider.example/v1/images/generations or http://127.0.0.1:8000/generate"></label>
+        <label class="f"><span>Image API key</span><input id="media-image-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
+      </div>
+      <div class="split">
+        <label class="f"><span>Video API endpoint</span><input id="media-video-url" type="url" placeholder="https://provider.example/v1/videos/generations or http://127.0.0.1:8001/generate"></label>
+        <label class="f"><span>Video API key</span><input id="media-video-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
+      </div>
+      <div class="actions"><button class="mini primary" id="media-save" type="button">Save media connections</button><span class="saved" id="media-status-message" role="status"></span></div>
+      <p class="sub" id="media-current-status">Checking saved media connections…</p>
+      <p class="sub">Use HTTPS for hosted endpoints. For local services, use a loopback address such as <code>http://127.0.0.1:port</code>. API keys are saved locally and protected with Windows user encryption when available. Leave a key blank to keep the saved one.</p>
+    </section>
     <section class="remote-access-panel" aria-labelledby="remote-access-title">
       <div class="remote-access-head">
         <div><h3 id="remote-access-title">Connect your phone to this laptop</h3>
-          <p class="sub">Pair the Android companion on the same private Wi-Fi network. Workbench stays local-only until you enable this.</p>
+          <p class="sub">Pair the Android companion over HTTPS on the same private Wi-Fi network. The phone must compare the certificate fingerprint shown here before sending its pairing code.</p>
         </div>
       </div>
       <div class="remote-access-actions">
@@ -650,7 +940,7 @@ Has the contract been approved?"></textarea>
       <div id="remote-access-status" class="remote-access-status" role="status" aria-live="polite">
         Laptop access is currently off. Your workspace and local models are not shared over the network.
       </div>
-      <p class="remote-access-footnote">One phone can be paired at a time. The pairing code expires after 15 minutes; disabling access revokes the phone session. Keep this on a trusted private Wi-Fi network only. Windows Firewall may ask whether to allow Workbench on private networks.</p>
+      <p class="remote-access-footnote">One phone can be paired at a time. The code expires after 15 minutes; disabling access revokes the session. Workbench exposes the companion only through HTTPS. Compare the complete certificate fingerprint on both devices before confirming the first pairing. Windows Firewall may ask to allow the private-network connection.</p>
     </section>
   </section>
 
@@ -740,8 +1030,11 @@ Has the contract been approved?"></textarea>
       <span class="subagent-limit" id="agents-limit">Up to 3 parallel calls</span>
     </div>
     <div class="subagent-boundary" id="agents-boundary">
-      Advisory only: specialists cannot access workspace files, run commands, call external tools or apply changes. Remove passwords, API keys and private keys from the task.
+      Specialists can inspect project files and use enabled read-only research/design tools. File changes, shell commands, deployments and external mutations remain in the parent agent's approval flow.
     </div>
+    <label class="f" for="agents-model"><span>Specialist model · local or online</span>
+      <select id="agents-model"><option value="">Use each specialist's configured local default</option></select>
+    </label>
     <label class="f" for="agents-task"><span>What should the specialists review?</span>
       <textarea id="agents-task" maxlength="6000" rows="5" placeholder="Example: Review the checkout flow architecture, improve the responsive product page, identify edge cases, and propose tests."></textarea>
     </label>
@@ -763,6 +1056,15 @@ Has the contract been approved?"></textarea>
       <span class="saved" id="agents-status" role="status" aria-live="polite"></span>
       <button class="mini" id="agents-send" type="button" hidden>Send findings to chat</button>
     </div>
+    <section class="subagent-task-board" aria-label="Specialist task board">
+      <div class="subagent-board-head">
+        <strong>Task board</strong>
+        <button class="mini" id="agents-refresh" type="button">Refresh tasks</button>
+      </div>
+      <div id="agents-board" class="subagent-board-list" aria-live="polite">
+        <p class="muted">Saved specialist tasks will appear here.</p>
+      </div>
+    </section>
     <div class="subagent-results" id="agents-results" aria-live="polite">
       <p class="muted">Specialist results will appear here after a run.</p>
     </div>
@@ -772,7 +1074,9 @@ Has the contract been approved?"></textarea>
 <script>
 const $ = s => document.querySelector(s);
 const log = $('#log'), thread = $('#thread'), input = $('#input'), sendBtn = $('#send'), modelSel = $('#model');
-let sid = crypto.randomUUID(), controller = null, attachments = [], cur = null, curRaw = '', bot = null, statusEl = null, cards = {}, settingsReady = false;
+function readSavedChatId(){try{const value=localStorage.getItem('goks-current-chat')||'';return /^[a-f0-9-]{36}$/i.test(value)?value:crypto.randomUUID();}catch(_){return crypto.randomUUID();}}
+let sid = readSavedChatId(), controller = null, attachments = [], cur = null, curRaw = '', bot = null, statusEl = null, cards = {}, settingsReady = false;
+function persistChatId(id){sid=id;try{localStorage.setItem('goks-current-chat',id);}catch(_){}}
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -799,10 +1103,11 @@ $('#keepvis').onchange = e => post('/api/settings', {keep_vision: e.target.check
 async function loadModels(){
   const r = await (await fetch('/api/models')).json();
   modelSel.innerHTML = '';
-  r.models.forEach(m => modelSel.add(new Option(m, m)));
+  const ids = r.models.map(m => typeof m === 'string' ? m : m.id);
+  r.models.forEach(m => modelSel.add(new Option(typeof m === 'string' ? m : m.label, typeof m === 'string' ? m : m.id)));
   const saved = localStorage.getItem('model');
   const prefer = ['qwen2.5:1.5b', 'llama3.2:1b', 'qwen3:1.7b'];
-  const pick = r.models.includes(saved) ? saved : (prefer.find(p => r.models.includes(p)) || r.models[0]);
+  const pick = ids.includes(saved) ? saved : (prefer.find(p => ids.includes(p)) || ids[0]);
   if (pick) modelSel.value = pick;
   $('#modelerr')?.remove();
   if (!r.models.length) {
@@ -827,32 +1132,125 @@ async function pollStatus(){
   } catch (e) {}
 }
 
-async function loadChats(){
-  const list = await (await fetch('/api/chats')).json();
-  const box = $('#chats'); box.innerHTML = '';
-  if (!list.length) { box.append(el('div', 'none', 'Saved chats appear here.')); return; }
-  list.forEach(c => {
-    const row = el('div', 'chatrow' + (c.id === sid ? ' on' : ''));
-    const t = el('button', 't', c.title); t.type = 'button'; t.title = c.title; t.onclick = () => openChat(c.id);
-    const x = el('button', 'x', '\u00d7'); x.type = 'button'; x.setAttribute('aria-label', 'Delete chat');
-    x.onclick = async () => { await fetch('/api/chats/' + c.id, {method:'DELETE'}); if (c.id === sid) location.reload(); else loadChats(); };
-    row.append(t, x); box.append(row);
-  });
+let chatListQuery='',chatListOffset=0,chatListHasMore=false,chatListLoading=false;
+async function loadChats(query=chatListQuery,append=false){
+  const normalized=String(query||'').trim();
+  if(chatListLoading)return;
+  if(!append){chatListQuery=normalized;chatListOffset=0;chatListHasMore=false;$('#chats').innerHTML='';}
+  chatListLoading=true;
+  const box=$('#chats');box.querySelector('.chat-load-more')?.remove();
+  try{
+    const params=new URLSearchParams({limit:'40',offset:String(append?chatListOffset:0)});
+    if(normalized)params.set('q',normalized);
+    const response=await fetch('/api/chats?'+params.toString());
+    const payload=await response.json();
+    if(!response.ok)throw new Error(payload.error||'Could not load saved chats.');
+    const page=Array.isArray(payload)?{items:payload,has_more:false}:payload;
+    const list=page.items||[];chatListHasMore=!!page.has_more;
+    if(!append&&!list.length){box.append(el('div','none',normalized?'No saved chats match that search.':'Saved chats appear here.'));return;}
+    list.forEach(c=>{
+      const row=el('div','chatrow'+(c.id===sid?' on':''));
+      const label=normalized&&c.snippet?c.title+' · '+c.snippet:c.title;
+      const title=el('button','t',label);title.type='button';
+      title.title=c.title+(c.snippet?'\n'+c.snippet:'');title.onclick=()=>openChat(c.id);
+      const remove=el('button','x','×');remove.type='button';remove.setAttribute('aria-label','Delete chat');
+      remove.onclick=async()=>{
+        remove.disabled=true;
+        try{
+          const result=await fetch('/api/chats/'+encodeURIComponent(c.id),{method:'DELETE'});
+          if(!result.ok)throw new Error('Could not delete this conversation.');
+          if(c.id===sid){persistChatId(crypto.randomUUID());location.reload();}
+          else loadChats(chatListQuery);
+        }catch(error){remove.disabled=false;announce(error.message);}
+      };
+      row.append(title,remove);box.append(row);
+    });
+    chatListOffset=Number(page.offset||0)+list.length;
+    if(chatListHasMore){
+      const more=el('button','mini chat-load-more','Load more chats');more.type='button';
+      more.onclick=()=>{more.disabled=true;more.textContent='Loading…';loadChats(chatListQuery,true);};
+      box.append(more);
+    }
+  }catch(error){
+    if(!append)box.innerHTML='';
+    box.append(el('div','none','Chat history could not be loaded: '+error.message));
+  }finally{chatListLoading=false;}
 }
+let chatSearchTimer=null;
+$('#chat-search')?.addEventListener('input',()=>{
+  clearTimeout(chatSearchTimer);
+  const query=$('#chat-search').value;
+  chatSearchTimer=setTimeout(()=>loadChats(query),180);
+});
+
 async function openChat(id){
-  if (controller) controller.abort();
-  const msgs = await (await fetch('/api/chats/' + id)).json();
-  sid = id; renderHistory(msgs); loadChats();
+  if(controller)controller.abort();
+  try{
+    const response=await fetch('/api/chats/'+encodeURIComponent(id));
+    if(!response.ok)throw new Error('Could not open this conversation.');
+    const msgs=await response.json();
+    if(!Array.isArray(msgs)||!msgs.length)throw new Error('This saved conversation is empty or unavailable.');
+    persistChatId(id);renderHistory(msgs);loadChats(chatListQuery);
+  }catch(error){announce(error.message);}
 }
 
 // ----- messages -----
-function addUser(text, imgs){
+async function copyTextToClipboard(text){
+  const value=String(text??'');if(!value)return false;
+  if(window.GoksNativeClipboard?.copyText){try{if(window.GoksNativeClipboard.copyText(value))return true;}catch(_){}}
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return true;}}catch(_){}
+  const area=document.createElement('textarea');area.value=value;area.setAttribute('readonly','');
+  area.setAttribute('aria-hidden','true');
+  area.style.cssText='position:fixed;left:8px;top:8px;width:2px;height:2px;padding:0;border:0;opacity:.01;z-index:2147483647;';
+  document.body.append(area);area.focus({preventScroll:true});area.select();area.setSelectionRange(0,area.value.length);
+  let copied=false;try{copied=document.execCommand('copy');}catch(_){}area.remove();return copied;
+}
+window.WorkbenchClipboard={copy:copyTextToClipboard};
+function messagePlainText(container){
+  if(!container)return'';
+  const clone=container.cloneNode(true);clone.querySelectorAll('.msg-actions,button,.ask').forEach(node=>node.remove());
+  clone.querySelectorAll('details').forEach(node=>node.open=true);
+  return (clone.innerText||clone.textContent||'').replace(/\n{3,}/g,'\n\n').trim();
+}
+function addCopyAction(container,text,label='Copy'){
+  if(!container)return;
+  const value=String(text||messagePlainText(container)).trim();if(!value)return;
+  container.querySelector('.msg-actions')?.remove();
+  const actions=el('div','msg-actions'),copy=el('button','',label),share=el('button','share-message','Share');
+  copy.type='button';copy.dataset.copyText=value;copy.setAttribute('aria-label',label);
+  share.type='button';share.dataset.shareText=value;share.setAttribute('aria-label','Share message');
+  actions.append(copy,share);container.append(actions);
+}
+async function shareText(text){
+  const value=String(text||'').trim();if(!value)return'Nothing to share.';
+  if(window.GoksNativeClipboard?.shareText){
+    try{if(window.GoksNativeClipboard.shareText(value))return'Share options opened.';}catch(_){}
+  }
+  if(typeof navigator.share==='function'){
+    try{await navigator.share({title:'WorkspaceGoks',text:value});return'Shared.';}
+    catch(error){if(error?.name==='AbortError')return'Share cancelled.';}
+  }
+  return await copyTextToClipboard(value)?'Sharing is not available here; copied instead.':'Could not access sharing or clipboard. Select the text and press Ctrl+C.';
+}
+function conversationPlainText(){
+  const entries=Array.from(thread.querySelectorAll('.msg')).map(node=>{
+    const value=messagePlainText(node);if(!value)return'';
+    return (node.classList.contains('user')?'You':'Workbench')+':\n'+value;
+  }).filter(Boolean);
+  return entries.join('\n\n').trim();
+}
+function addRetryAction(container,payload){
+  const actions=container.querySelector('.msg-actions')||el('div','msg-actions');
+  const retry=el('button','retry','Retry sending');retry.type='button';
+  retry.onclick=()=>{retry.disabled=true;retry.textContent='Retrying…';runChatRequest(payload,container).catch(()=>{});};
+  actions.append(retry);if(!actions.isConnected)container.append(actions);
+}
+function addUser(text,imgs){
   $('#empty')?.remove();
-  const d = el('div', 'msg user', text);
-  imgs.forEach(i => { const im = el('img'); im.src = i.url; im.alt = 'Attached image'; d.append(im); });
-  thread.append(d);
-  bot = el('div', 'msg'); thread.append(bot);
-  cur = null; scroll(true);
+  const d=el('div','msg user',text);
+  imgs.forEach(i=>{const im=el('img');im.src=i.url;im.alt='Attached image';d.append(im);});
+  addCopyAction(d,text);thread.append(d);
+  bot=el('div','msg');thread.append(bot);cur=null;scroll(true);
 }
 let thinkTimer = null, thinkStart = 0;
 function clearStatus(){ clearInterval(thinkTimer); statusEl?.remove(); statusEl = null; }
@@ -878,10 +1276,12 @@ function toolCard(e){
   cur = null; clearStatus();
   const v = e.view || e, level = v.level || 1;
   const c = el('div', 'tool lvl' + level); c.dataset.id = e.id;
+  c.dataset.tool = e.name;
   const head = el('div', 'head');
   head.append(el('span', 'level', 'Level ' + level + ' \u00b7 ' + (v.level_label || 'Read only')),
               el('span', 'state', e.needs_approval ? 'Waiting for you' : 'Running'));
   c.append(head, el('div', 'headline', v.headline || e.name));
+  if(e.name==='generate_image' && !e.needs_approval) head.querySelector('.state').textContent='Creating image…';
   const a = e.args || {};
   const det = el('details', 'tech'); det.append(el('summary', '', 'Technical details'));
   if (e.diff) { det.append(el('pre', '', a.path || ''), diffBlock(e.diff)); det.open = !!e.needs_approval; }
@@ -891,7 +1291,28 @@ function toolCard(e){
     const ask = el('div', 'ask');
     const ok = el('button', 'run', 'Approve'), no = el('button', 'skip', 'Deny');
     ok.type = no.type = 'button';
-    const answer = yes => { post('/api/approve', {id: e.id, approved: yes}); ask.remove(); head.querySelector('.state').textContent = yes ? 'Approved, running' : STATE.denied; announce(yes ? 'Approved' : 'Denied'); };
+    const state = head.querySelector('.state');
+    state.setAttribute('role','status');
+    const answer = async yes => {
+      if(ok.disabled) return;
+      ok.disabled = no.disabled = true;
+      state.textContent = 'Sending decision…';
+      try {
+        const response = await post('/api/approve', {id:e.id,approved:yes});
+        const result = await response.json();
+        if(!ask.isConnected) return;
+        if(response.status===409){
+          state.textContent='Request expired or already answered';
+        }else if(response.ok && result.ok===true){
+          state.textContent = yes ? (e.name==='generate_image' ? 'Creating image…' : 'Approved, running') : STATE.denied;
+        }else throw new Error('Unconfirmed decision');
+        ask.remove();
+      }catch{
+        if(!ask.isConnected) return;
+        state.textContent='Decision unconfirmed. Check connection and retry.';
+        ok.disabled = no.disabled = false;
+      }
+    };
     ok.onclick = () => answer(true); no.onclick = () => answer(false);
     ask.append(ok, no); c.append(ask);
     announce('Approval needed. ' + (v.headline || e.name));
@@ -901,7 +1322,8 @@ function toolCard(e){
 function toolResult(e){
   const c = cards[e.id]; if (!c) return;
   c.querySelector('.ask')?.remove();
-  const failed = !e.declined && /^(Error|Tool error|exit code [1-9])/.test(e.result);
+  const failed = !e.declined && (/^(Error|Tool error|exit code [1-9])/.test(e.result) ||
+    (c.dataset.tool==='generate_image' && !/^(Saved images\/|Image URL: )/.test(e.result)));
   c.querySelector('.state').textContent = e.declined ? STATE.denied : failed ? STATE.failed : STATE.done;
   if (e.declined) c.classList.add('declined');
   if (failed) c.classList.add('failed');
@@ -929,6 +1351,31 @@ function validationCard(parent, payload){
   parent.append(card);return card;
 }
 
+function showGeneratedImage(url){
+  const figure=el('figure','image-output'), caption=el('figcaption','');
+  caption.setAttribute('role','status');
+  figure.append(caption); bot.append(figure);
+  function load(){
+    figure.setAttribute('aria-busy','true');
+    caption.textContent='Loading generated image…';
+    const image=el('img','gen');
+    image.alt='Generated image'; image.decoding='async'; image.referrerPolicy='no-referrer';
+    image.onload=()=>{
+      figure.setAttribute('aria-busy','false');
+      figure.prepend(image);
+      caption.textContent=`${image.naturalWidth} × ${image.naturalHeight} px`;
+      if(figure.isConnected) scroll();
+    };
+    image.onerror=()=>{
+      figure.setAttribute('aria-busy','false');
+      caption.textContent='Image could not load.';
+      const retry=el('button','mini','Retry loading');
+      retry.type='button'; retry.onclick=load; caption.append(retry);
+    };
+    image.src=url;
+  }
+  load(); scroll();
+}
 function handle(e){
   if (e.type === 'token') {
     clearStatus();
@@ -937,7 +1384,8 @@ function handle(e){
   } else if (e.type === 'tool_call') toolCard(e);
   else if (e.type === 'tool_result') toolResult(e);
   else if (e.type === 'validation') validationCard(bot, e);
-  else if (e.type === 'image') { const im = el('img', 'gen'); im.src = e.url; im.alt = 'Generated image'; bot.append(im); scroll(); }
+  else if (e.type === 'image') showGeneratedImage(e.url);
+  else if (e.type === 'video') { const player = el('video', 'gen-video'); player.src = e.url; player.controls = true; player.playsInline = true; player.preload = 'metadata'; player.setAttribute('aria-label','Generated video'); bot.append(player); scroll(); }
   else if (e.type === 'status') { clearStatus(); statusEl = el('div', 'status', e.text); bot.append(statusEl); }
   else if (e.type === 'notice') bot.append(el('div', 'note', e.text));
   else if (e.type === 'error') { clearStatus(); bot.append(el('div', 'error', e.text)); }
@@ -949,11 +1397,12 @@ function renderHistory(msgs){
   for (const m of msgs) {
     if (m.role === 'system') continue;
     if (m.role === 'user') {
-      thread.append(el('div', 'msg user', m.content.split('\n\n[Attached image')[0]));
-      bot = el('div', 'msg'); thread.append(bot);
+      const userText=m.content.split('\n\n[Attached image')[0],userNode=el('div','msg user',userText);
+      addCopyAction(userNode,userText);thread.append(userNode);
+      bot=el('div','msg');thread.append(bot);
     } else if (m.role === 'assistant') {
-      if (!bot) { bot = el('div', 'msg'); thread.append(bot); }
-      if (m.content) { const t = el('div', 'text'); t.innerHTML = md(m.content); bot.append(t); }
+      if (!bot) { bot=el('div','msg');thread.append(bot); }
+      if (m.content) { const t=el('div','text');t.innerHTML=md(m.content);bot.append(t);addCopyAction(bot,m.content,'Copy reply'); }
       (m.tool_calls || []).forEach(c => {
         const id = 'h' + Math.random().toString(36).slice(2, 9); queue.push(id);
         let args = c.function.arguments; if (typeof args === 'string') { try { args = JSON.parse(args); } catch (_) { args = {}; } }
@@ -964,6 +1413,7 @@ function renderHistory(msgs){
       if (id) toolResult({id, result: m.content, declined: m.content.startsWith('The user declined')});
     }
   }
+  thread.querySelectorAll('.msg').forEach(node=>addCopyAction(node,messagePlainText(node),node.classList.contains('user')?'Copy message':'Copy reply'));
   if (!msgs.length) location.reload();
   scroll(true);
 }
@@ -972,43 +1422,58 @@ function redactVisibleSecrets(value){
   return String(value||'').replace(/(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)(\s*[=:]\s*)[\"']?[^\s\"']+/gi,'$1$2[REDACTED]')
     .replace(/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})/g,'[REDACTED_TOKEN]');
 }
-async function send(){
-  if (controller) { controller.abort(); return; }
-  const typed = redactVisibleSecrets(input.value.trim());
-  const slash = typed.match(/^\/(lesson|remember)\s+([\s\S]+)/i);
-  if (slash && !attachments.length) {   // saved straight to the knowledge base, no model involved
-    const kind = slash[1].toLowerCase() === 'lesson' ? 'lessons' : 'facts';
-    input.value = ''; input.style.height = 'auto';
-    await post('/api/knowledge', {kind, text: slash[2]});
-    $('#empty')?.remove(); thread.append(el('div', 'note', 'Saved to ' + kind + '.')); scroll(true);
-    return;
-  }
-  const imgs = attachments.filter(a => a.kind === 'image'), files = attachments.filter(a => a.kind === 'file');
-  if ((!typed && !attachments.length) || !modelSel.value) return;
-  const text = typed + files.map(f => `\n[Attached file: ${f.path}]`).join('');
-  attachments = []; renderThumbs();
-  input.value = ''; input.style.height = 'auto';
-  addUser(text.trim(), imgs);
-  controller = new AbortController();
-  startThinking();
-  sendBtn.textContent = 'Stop'; sendBtn.classList.add('stop');
-  try {
-    const res = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'}, signal: controller.signal,
-      body: JSON.stringify({session: sid, text: text.trim(), model: modelSel.value, images: imgs.map(i => i.b64)})});
-    const reader = res.body.getReader(), dec = new TextDecoder(); let buf = '';
-    for (;;) {
-      const {value, done} = await reader.read(); if (done) break;
-      buf += dec.decode(value, {stream: true});
-      let i; while ((i = buf.indexOf('\n\n')) >= 0) { const f = buf.slice(0, i); buf = buf.slice(i + 2); if (f.startsWith('data: ')) handle(JSON.parse(f.slice(6))); }
+async function runChatRequest(payload,targetBot){
+  let attempt=0,receivedEvent=false,completed=false,failed=false;
+  while(attempt<3){
+    controller=new AbortController();
+    if(attempt===0)startThinking();
+    else{clearStatus();statusEl=el('div','status','Connection interrupted. Retrying ('+attempt+'/2)…');targetBot.append(statusEl);scroll();}
+    sendBtn.textContent='Stop';sendBtn.classList.add('stop');
+    try{
+      const res=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},signal:controller.signal,body:JSON.stringify(payload)});
+      if(!res.ok){const detail=await res.text().catch(()=> '');const error=new Error(detail.slice(0,400)||('HTTP '+res.status));error.status=res.status;throw error;}
+      const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){const {value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
+        let i;
+        while((i=buf.indexOf('\n\n'))>=0){
+          const frame=buf.slice(0,i);buf=buf.slice(i+2);
+          if(!frame.startsWith('data: '))continue;
+          receivedEvent=true;
+          const event=JSON.parse(frame.slice(6));
+          if(event.type==='error')failed=true;
+          if(event.type==='done')completed=!failed;
+          handle(event);
+        }
+      }
+      if(!completed&&!failed)throw new Error('The connection closed before the reply finished.');
+      break;
+    }catch(err){
+      if(err.name==='AbortError'){targetBot.append(el('div','note','Stopped.'));break;}
+      const retryable=[408,429,500,502,503,504].includes(err.status); // Avoid automatic replay after an ambiguous network drop; the user gets an explicit Retry action instead.
+      if(!receivedEvent&&retryable&&attempt<2){attempt++;clearStatus();await new Promise(resolve=>setTimeout(resolve,700*attempt));if(!controller.signal.aborted)continue;}
+      clearStatus();targetBot.append(el('div','error',(receivedEvent?'The response was interrupted: ':'Message could not be sent: ')+err.message));
+      if(!receivedEvent)addRetryAction(targetBot,payload);
+      break;
+    }finally{
+      if(controller){const stopped=controller.signal.aborted;controller=null;if(!stopped){sendBtn.textContent='Send';sendBtn.classList.remove('stop');}}
     }
-  } catch (err) {
-    if (err.name !== 'AbortError') bot.append(el('div', 'error', 'Connection lost: ' + err.message));
-    else bot.append(el('div', 'note', 'Stopped.'));
-  } finally {
-    clearStatus(); announce(controller.signal.aborted ? 'Stopped' : 'Reply finished'); controller = null; sendBtn.textContent = 'Send'; sendBtn.classList.remove('stop'); pollStatus(); loadChats();
   }
+  clearStatus();
+  if(completed){const answer=messagePlainText(targetBot);if(answer)addCopyAction(targetBot,answer,'Copy reply');}
+  if(!controller){sendBtn.textContent='Send';sendBtn.classList.remove('stop');}
+  announce(completed?'Reply finished':'Message attempt finished');pollStatus();loadChats(chatListQuery);
 }
-
+async function send(){
+  if(controller){controller.abort();return;}
+  const typed=redactVisibleSecrets(input.value.trim()),slash=typed.match(/^\/(lesson|remember)\s+([\s\S]+)/i);
+  if(slash&&!attachments.length){const kind=slash[1].toLowerCase()==='lesson'?'lessons':'facts';input.value='';input.style.height='auto';await post('/api/knowledge',{kind,text:slash[2]});$('#empty')?.remove();thread.append(el('div','note','Saved to '+kind+'.'));scroll(true);return;}
+  const imgs=attachments.filter(a=>a.kind==='image'),files=attachments.filter(a=>a.kind==='file');
+  if((!typed&&!attachments.length)||!modelSel.value)return;
+  const text=typed+files.map(f=>`\n[Attached file: ${f.path}]`).join('');
+  const payload={session:sid,text:text.trim(),model:modelSel.value,images:imgs.map(i=>i.b64)};
+  attachments=[];renderThumbs();input.value='';input.style.height='auto';addUser(text.trim(),imgs);
+  await runChatRequest(payload,bot);
+}
 // ----- composer -----
 function renderThumbs(){
   const t = $('#thumbs'); t.innerHTML = '';
@@ -1039,11 +1504,56 @@ async function addFile(f){
 $('#attach').onclick = () => $('#file').click();
 $('#file').onchange = async e => { for (const f of e.target.files) await addFile(f); e.target.value = ''; renderThumbs(); };
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+input.addEventListener('paste',e=>{
+  const pasted=e.clipboardData?.getData('text/plain');
+  if(typeof pasted!=='string'||!pasted)return;
+  e.preventDefault();
+  const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+  input.setRangeText(pasted,start,end,'end');input.dispatchEvent(new Event('input',{bubbles:true}));
+});
 input.addEventListener('input', () => { input.style.height = 'auto'; input.style.height = Math.min(input.scrollHeight, 180) + 'px'; });
+$('#paste').onclick=async()=>{
+  input.focus();
+  try{
+    let pasted='';
+    if(window.GoksNativeClipboard?.readText)pasted=String(window.GoksNativeClipboard.readText()||'');
+    if(!pasted&&navigator.clipboard?.readText)pasted=await navigator.clipboard.readText();
+    if(!pasted){announce('Clipboard is empty or unavailable. Use Ctrl+V in the message box.');return;}
+    const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;
+    input.setRangeText(pasted,start,end,'end');input.dispatchEvent(new Event('input',{bubbles:true}));
+    announce('Pasted from the clipboard.');
+  }catch(_){announce('Clipboard access was blocked. Use Ctrl+V in the message box.');}
+};
 sendBtn.onclick = send;
 $('#empty').addEventListener('click', e => { if (e.target.tagName === 'BUTTON') { input.value = e.target.textContent; input.focus(); } });
-thread.addEventListener('click', e => { if (e.target.classList.contains('copy')) { navigator.clipboard.writeText(e.target.parentElement.querySelector('code').textContent); e.target.textContent = 'Copied'; setTimeout(() => e.target.textContent = 'Copy', 1200); } });
-$('#new').onclick = () => location.reload();
+thread.addEventListener('click',async e=>{
+  const button=e.target.closest('button');if(!button)return;
+  if(button.dataset.copyText!==undefined){
+    const old=button.textContent,ok=await copyTextToClipboard(button.dataset.copyText);
+    button.textContent=ok?'Copied':'Copy failed';announce(ok?'Copied to clipboard.':'Clipboard copy failed.');
+    setTimeout(()=>{button.textContent=old;},1400);
+  }else if(button.dataset.shareText!==undefined){
+    const old=button.textContent,result=await shareText(button.dataset.shareText);
+    button.textContent=result==='Shared.'?'Shared':result.includes('copied')?'Copied':'Share';
+    announce(result);setTimeout(()=>{button.textContent=old;},1800);
+  }else if(button.classList.contains('copy')){
+    const code=button.parentElement.querySelector('code')?.textContent||'';
+    const old=button.textContent,ok=await copyTextToClipboard(code);
+    button.textContent=ok?'Copied':'Copy failed';announce(ok?'Code copied.':'Clipboard copy failed.');
+    setTimeout(()=>{button.textContent=old;},1400);
+  }
+});
+$('#copy-chat').onclick=async()=>{
+  const value=conversationPlainText(),status=$('#chat-action-status');
+  if(!value){status.textContent='There is no conversation to copy yet.';return;}
+  const ok=await copyTextToClipboard(value);status.textContent=ok?'Conversation copied.':'Copy failed. Select the conversation and press Ctrl+C.';
+};
+$('#share-chat').onclick=async()=>{
+  const value=conversationPlainText(),status=$('#chat-action-status');
+  if(!value){status.textContent='There is no conversation to share yet.';return;}
+  status.textContent=await shareText(value);
+};
+$('#new').onclick = () => {persistChatId(crypto.randomUUID());location.reload();};
 
 
 // ----- skills, knowledge, settings dialog -----
@@ -1123,13 +1633,136 @@ function drawMcp(status){
     box.append(row);
   });
 }
-async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await refreshRemoteAccess(); }
+async function loadMediaConfig(){
+  const box=$('#media-current-status');
+  try{
+    const config=await J('/api/media/config');
+    const image=config.image||{},video=config.video||{};
+    $('#media-image-url').value=image.url||'';
+    $('#media-video-url').value=video.url||'';
+    $('#media-image-key').value='';
+    $('#media-video-key').value='';
+    $('#media-image-key').placeholder=image.has_api_key?'Key saved · leave blank to keep it':'Paste image API key (optional if local service needs none)';
+    $('#media-video-key').placeholder=video.has_api_key?'Key saved · leave blank to keep it':'Paste video API key (optional if local service needs none)';
+    const label=item=>item.configured?(item.mode+' service connected'+(item.has_api_key?' · key saved':'')):'not connected';
+    box.textContent='Image: '+label(image)+'. Video: '+label(video)+'.';
+  }catch(error){box.textContent='Could not load media connections: '+error.message;}
+}
+$('#media-save').onclick=async()=>{
+  const button=$('#media-save'),status=$('#media-status-message');
+  button.disabled=true;status.textContent='Saving…';
+  try{
+    const payload={
+      image:{url:$('#media-image-url').value.trim(),api_key:$('#media-image-key').value},
+      video:{url:$('#media-video-url').value.trim(),api_key:$('#media-video-key').value}
+    };
+    const response=await post('/api/media/config',payload),data=await response.json();
+    if(!response.ok)throw Error(data.error||'Could not save media connections.');
+    $('#media-image-key').value='';$('#media-video-key').value='';
+    status.textContent='Saved. Image and video tools will appear when their services are connected.';
+    await loadMediaConfig();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+};
+async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await Promise.all([refreshRemoteAccess(),loadOnlineProviders(),loadMediaConfig()]); }
 $('#mcp-save').onclick = async () => {
   const r = await post('/api/mcp', {config: $('#mcp-text').value}), j = await r.json();
   if (!r.ok) { flash('#mcp-ok', j.error); return; }
   drawMcp(j.status); flash('#mcp-ok');
 };
 $('#mcp-ex').onclick = async () => { $('#mcp-text').value = (await J('/api/mcp/example')).config; };
+
+const ONLINE_PRESETS = {
+  gemini: {id:'gemini',name:'Google AI Studio · Gemini',base:'https://generativelanguage.googleapis.com/v1beta/openai/',mode:'chat_completions',models:'gemini-3-flash-preview'},
+  groq: {id:'groq',name:'Groq',base:'https://api.groq.com/openai/v1',mode:'chat_completions',models:'openai/gpt-oss-120b'},
+  openrouter: {id:'openrouter',name:'OpenRouter',base:'https://openrouter.ai/api/v1',mode:'chat_completions',models:'openrouter/free'},
+  cerebras: {id:'cerebras',name:'Cerebras',base:'https://api.cerebras.ai/v1',mode:'chat_completions',models:'gpt-oss-120b'},
+  nvidia: {id:'nvidia-nim',name:'NVIDIA NIM',base:'https://integrate.api.nvidia.com/v1',mode:'chat_completions',models:'meta/llama-3.3-70b-instruct'},
+  sambanova: {id:'sambanova',name:'SambaNova',base:'https://api.sambanova.ai/v1',mode:'chat_completions',models:'DeepSeek-R1'},
+  deepseek: {id:'deepseek',name:'DeepSeek',base:'https://api.deepseek.com',mode:'chat_completions',models:'deepseek-chat'},
+  zai: {id:'zai-glm',name:'Z.ai · GLM',base:'https://api.z.ai/api/paas/v4',mode:'chat_completions',models:'glm-5.4'},
+  xingchi: {id:'xingchi',name:'Xingchi',base:'https://api.xingchiapi.com/v1',mode:'responses',models:'gpt-6.1-sol'},
+  custom: {id:'custom-api',name:'Custom API',base:'https://api.example.com/v1',mode:'chat_completions',models:'your-model-id'}
+}
+function fillOnlinePreset(){
+  const p=ONLINE_PRESETS[$('#online-preset').value]||ONLINE_PRESETS.custom;
+  $('#online-id').value=p.id;$('#online-name').value=p.name;$('#online-base').value=p.base;
+  $('#online-models').value=p.models;$('#online-api-mode').value=p.mode;$('#online-key').value='';
+}
+$('#online-preset').onchange=fillOnlinePreset;
+let onlineProviderRows=[];
+async function loadOnlineProviders(){
+  const box=$('#online-provider-list');if(!box)return;
+  try{
+    const data=await J('/api/online/providers');onlineProviderRows=data.providers||[];box.innerHTML='';
+    if(!onlineProviderRows.length)box.append(el('div','item','No online providers configured yet.'));
+    onlineProviderRows.forEach(p=>{
+      const row=el('div','item'),main=el('div','main');
+      const modeLabel=p.api_mode==='responses'?'Responses API':'Chat Completions';
+      main.append(el('div','nm',p.name+(p.has_api_key?' · API key saved':' · API key missing')),
+        el('div','ds',p.base_url+' · '+modeLabel+' · '+p.models.join(', ')));
+      row.append(main,mini('Edit',()=>{
+        $('#online-id').value=p.id;$('#online-name').value=p.name;$('#online-base').value=p.base_url;
+        $('#online-models').value=p.models.join('\n');$('#online-api-mode').value=p.api_mode||'chat_completions';
+        $('#online-key').value='';$('#online-preset').value='custom';
+      }));
+      box.append(row);
+    });
+  }catch(error){box.textContent='Could not load online providers: '+error.message;}
+}
+$('#online-save').onclick=async()=>{
+  const b=$('#online-save');b.disabled=true;
+  try{
+    const r=await post('/api/online/providers',{id:$('#online-id').value,name:$('#online-name').value,
+      base_url:$('#online-base').value,api_key:$('#online-key').value,models:$('#online-models').value,
+      api_mode:$('#online-api-mode').value});
+    const j=await r.json();if(!r.ok)throw Error(j.error||'Could not save provider.');
+    $('#online-key').value='';$('#online-status').textContent='Provider saved. Refreshing model list…';
+    await Promise.all([loadOnlineProviders(),loadModels()]);
+    $('#online-status').textContent='Saved. Choose its model from the Chat model selector.';
+  }catch(error){$('#online-status').textContent=error.message;}
+  finally{b.disabled=false;}
+};
+
+$('#online-fetch-models').onclick=async()=>{
+  const b=$('#online-fetch-models');b.disabled=true;$('#online-status').textContent='Saving provider and fetching its model catalogue…';
+  try{
+    const id=$('#online-id').value.trim();
+    const save=await post('/api/online/providers',{id,name:$('#online-name').value,base_url:$('#online-base').value,
+      api_key:$('#online-key').value,models:$('#online-models').value,api_mode:$('#online-api-mode').value});
+    const sj=await save.json();if(!save.ok)throw Error(sj.error||'Save provider before fetching models.');
+    $('#online-key').value='';
+    const r=await post('/api/online/providers/models',{id}),j=await r.json();
+    if(!r.ok)throw Error(j.error||'Model discovery failed.');
+    $('#online-models').value=j.models.join('\n');
+    $('#online-status').textContent='Found '+j.models.length+' model IDs. Save provider to use the refreshed list.';
+  }catch(error){$('#online-status').textContent=error.message;}
+  finally{b.disabled=false;}
+};
+$('#online-test').onclick=async()=>{
+  const b=$('#online-test');b.disabled=true;$('#online-status').textContent='Testing API…';
+  try{
+    const id=$('#online-id').value.trim();
+    const save=await post('/api/online/providers',{id,name:$('#online-name').value,base_url:$('#online-base').value,
+      api_key:$('#online-key').value,models:$('#online-models').value,api_mode:$('#online-api-mode').value});
+    const sj=await save.json();if(!save.ok)throw Error(sj.error||'Save provider before testing.');
+    $('#online-key').value='';
+    const r=await post('/api/online/providers/test',{id}),j=await r.json();
+    if(!r.ok)throw Error(j.error||'Provider test failed.');
+    $('#online-status').textContent='Connected · '+j.provider+' / '+j.model+' · '+(j.api_mode==='responses'?'Responses API':'Chat Completions')+' · '+(j.message||'API responded');
+    await Promise.all([loadOnlineProviders(),loadModels()]);
+  }catch(error){$('#online-status').textContent=error.message;}
+  finally{b.disabled=false;}
+};
+$('#online-delete').onclick=async()=>{
+  const id=$('#online-id').value.trim();if(!id||!confirm('Delete the saved provider '+id+' and its API key from this PC?'))return;
+  try{
+    const r=await fetch('/api/online/providers/'+encodeURIComponent(id),{method:'DELETE'}),j=await r.json();
+    if(!r.ok)throw Error(j.error||'Could not delete provider.');
+    $('#online-key').value='';$('#online-status').textContent='Provider deleted.';
+    await Promise.all([loadOnlineProviders(),loadModels()]);
+  }catch(error){$('#online-status').textContent=error.message;}
+};
 
 async function refreshRemoteAccess(){
   const box=$('#remote-access-status');if(!box)return;
@@ -1145,9 +1778,13 @@ async function refreshRemoteAccess(){
     }
     box.append(el('strong','',state.paired?'A phone is paired.':'Phone pairing is enabled.'));
     (state.addresses||[]).forEach(ip=>{
-      const row=el('div','remote-access-address','http://'+ip+':'+state.port);
+      const row=el('div','remote-access-address','https://'+ip+':'+state.port);
       box.append(row);
     });
+    if(state.tls_fingerprint){
+      box.append(el('p','remote-access-countdown','Compare this SHA-256 certificate fingerprint with the value shown on the phone before confirming pairing:'));
+      box.append(el('div','remote-access-fingerprint',state.tls_fingerprint));
+    }
     if(state.pair_code){
       box.append(el('p','remote-access-code-label','Enter this one-time code in the Android companion:'));
       box.append(el('div','remote-access-code',state.pair_code));
@@ -1189,11 +1826,13 @@ async function refreshResourceOverview(){
     box.innerHTML='';
     box.append(el('div','nm','This PC · storage and memory'));
     box.append(el('div','ds',`RAM: ${fmtBytes(h.ram_available)} free of ${fmtBytes(h.ram_total)} · Disk: ${fmtBytes(h.disk_free)} free of ${fmtBytes(h.disk_total)}`));
-    box.append(el('div','ds',`Installed in Ollama: ${resourceState.installed_models.length} models · Downloaded GGUF files: ${resourceState.downloaded_models.length} · Safe orphan cache: ${fmtBytes(resourceState.temporary_cleanup.bytes)}`));
+    box.append(el('div','ds',`Installed in Ollama: ${resourceState.installed_models.length} models (${fmtBytes(resourceState.installed_model_bytes)}) · Downloaded GGUF files: ${resourceState.downloaded_models.length} (${fmtBytes(resourceState.downloaded_model_bytes)}) · Safe temporary files: ${fmtBytes(resourceState.temporary_cleanup.bytes)}`));
     $('#memory-saver').checked=!!resourceState.memory_saver;
-    $('#resource-status').textContent=resourceState.loaded_models.length
-      ? 'Currently loaded in RAM: '+resourceState.loaded_models.join(', ')
-      : 'No Ollama model is currently loaded in RAM.';
+    $('#resource-status').textContent=!resourceState.ollama_available
+      ? (resourceState.ollama_error||'Ollama is not running. Start it to manage installed models.')
+      : resourceState.loaded_models.length
+        ? 'Currently loaded in RAM: '+resourceState.loaded_models.join(', ')
+        : (resourceState.loaded_models_error||'Ollama is running. No model is currently loaded in RAM.');
   }catch(error){box.textContent='Storage information unavailable: '+error.message;}
 }
 async function refreshHardware(){
@@ -1283,7 +1922,7 @@ async function refreshInstalledModels(){
   if(!resourceState)await refreshResourceOverview();
   box.innerHTML='';
   const models=resourceState?.installed_models||[];
-  if(!models.length){box.append(el('div','item','No Ollama models installed yet, or Ollama is unavailable.'));return;}
+  if(!models.length){box.append(el('div','item',resourceState?.ollama_available?'No models installed in Ollama yet.':(resourceState?.ollama_error||'Ollama is not running. Start it to view installed models.')));return;}
   models.forEach(model=>{
     const row=el('div','item'),main=el('div','main');
     main.append(el('div','nm',model.name));
@@ -1381,7 +2020,7 @@ async function loadTools(){
 // ----- design library -----
 const lib = $('#lib'), chatMain = document.querySelector('main');
 let libReady = false, libItems = [], libCur = 'tokens', pvTheme = 'light', pvSize = null;
-function openLib(){ chatMain.hidden = true; gov.hidden = true; $('#govBtn').setAttribute('aria-pressed','false'); lib.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'true'); if (!libReady) loadLib(); }
+function openLib(){ chatMain.hidden = true; $('#academy').hidden=true; $('#learningBtn').setAttribute('aria-pressed','false'); gov.hidden = true; $('#govBtn').setAttribute('aria-pressed','false'); lib.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'true'); if (!libReady) loadLib(); }
 function closeLib(){ lib.hidden = true; chatMain.hidden = false; $('#libBtn').setAttribute('aria-pressed', 'false'); input.focus(); }
 $('#libBtn').onclick = () => lib.hidden ? openLib() : closeLib();
 $('#lib-back').onclick = closeLib;
@@ -1391,7 +2030,7 @@ const codeBlock = (label, text) => {
   const w = el('div', 'codeblock'); w.append(el('h4', '', label));
   const pre = el('pre', '', text || '(empty)'); pre.tabIndex = 0; pre.setAttribute('aria-label', label);
   const cp = el('button', 'copy', 'Copy'); cp.type = 'button'; cp.setAttribute('aria-label', 'Copy ' + label);
-  cp.onclick = () => { navigator.clipboard.writeText(text); cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy', 1200); };
+  cp.onclick = async () => { const ok = await copyTextToClipboard(text); cp.textContent = ok ? 'Copied' : 'Copy failed'; announce(ok ? 'Code copied.' : 'Clipboard copy failed.'); setTimeout(() => cp.textContent = 'Copy', 1200); };
   w.append(pre, cp); return w;
 };
 function seg(label, options, get, set){
@@ -1415,22 +2054,23 @@ function mkTabs(items, idp){
 const bullets = arr => { const u = el('ul'); (arr || []).forEach(x => u.append(el('li', '', x))); return u; };
 const section = (title, ...kids) => { const s = el('div', 'lib-sec'); s.append(el('h3', '', title), ...kids); return s; };
 
-let libMode = 'components', libTemplates = [], libPresets = [], libPatterns = [], libReferences = [];
+let libMode = 'components', libTemplates = [], libProjects = [], libPresets = [], libPatterns = [], libReferences = [];
 async function loadLib(){
-  [libItems, libTemplates, libPresets, libPatterns, libReferences] = await Promise.all([
-    J('/api/design/components'), J('/api/design/templates'), J('/api/design/presets'), J('/api/design/patterns'), J('/api/design/references')
+  [libItems, libTemplates, libProjects, libPresets, libPatterns, libReferences] = await Promise.all([
+    J('/api/design/components'), J('/api/design/templates'), J('/api/design/projects'), J('/api/design/presets'), J('/api/design/patterns'), J('/api/design/references')
   ]);
   libReady = true; renderLibList(); refreshProposalCount(); showLib(libCur);
 }
 function setLibMode(mode){
   libMode = mode;
-  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references'],['images','lib-images']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
+  [['components','lib-components'],['templates','lib-templates'],['projects','lib-projects'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references'],['images','lib-images']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
   $('#lib-new').hidden = mode !== 'components';
-  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : mode === 'images' ? 'Search real product, fashion, food or lifestyle photography' : 'Search open-source UI references and licences';
-  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':mode==='images'?'Image library':'Open-source references');
+  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'projects' ? 'Search complete starter projects' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : mode === 'images' ? 'Search real product, fashion, food or lifestyle photography' : 'Search open-source UI references and licences';
+  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='projects'?'Starter projects':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':mode==='images'?'Image library':'Open-source references');
   renderLibList();
   if(mode==='components') showLib('tokens');
   else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
+  else if(mode==='projects') showLib('project:'+((libProjects[0]||{}).name||''));
   else if(mode==='themes') showLib('preset:'+((libPresets[0]||{}).name||''));
   else if(mode==='patterns') showLib('pattern:'+((libPatterns[0]||{}).name||''));
   else if(mode==='images') showLib('images');
@@ -1438,6 +2078,7 @@ function setLibMode(mode){
 }
 $('#lib-components').onclick=()=>setLibMode('components');
 $('#lib-templates').onclick=()=>setLibMode('templates');
+$('#lib-projects').onclick=()=>setLibMode('projects');
 $('#lib-themes').onclick=()=>setLibMode('themes');
 $('#lib-patterns').onclick=()=>setLibMode('patterns');
 $('#lib-references').onclick=()=>setLibMode('references');
@@ -1464,6 +2105,12 @@ function renderLibList(){
     libPatterns.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'pattern:'+c.name,c.purpose));
   } else if(libMode==='images') {
     add('Search the image library','images','Openverse, optional Unsplash and workspace uploads');
+  } else if(libMode==='projects') {
+    let last='';
+    libProjects.filter(project=>!q||(project.title+' '+project.purpose+' '+project.category+' '+project.name+' '+(project.files||[]).join(' ')).toLowerCase().includes(q)).forEach(project=>{
+      if(project.category!==last){box.append(el('div','grp',project.category));last=project.category;}
+      add(project.title,'project:'+project.name,project.purpose);
+    });
   } else {
     libReferences.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+c.license+' '+c.ecosystem).toLowerCase().includes(q)).forEach(c=>add(c.title,'reference:'+c.name,c.license+' / '+c.ecosystem));
   }
@@ -1481,6 +2128,7 @@ function showLib(name){
   if (name === 'proposals') return renderProposals();
   if (name === 'new') return renderNew();
   if (name === 'images') return renderImageLibrary();
+  if (name.startsWith('project:')) return renderStarterProject(name.slice(8));
   if (name.startsWith('template:')) return renderTemplate(name.slice(9));
   if (name.startsWith('preset:')) return renderPreset(name.slice(7));
   if (name.startsWith('pattern:')) return renderPattern(name.slice(8));
@@ -1488,12 +2136,71 @@ function showLib(name){
   return renderComponent(name);
 }
 
+async function renderStarterProject(name){
+  const d=$('#lib-detail');d.innerHTML='';
+  const project=libProjects.find(item=>item.name===name);
+  if(!project){d.append(el('p','muted','Choose a starter project from the list.'));return;}
+  const head=el('div','lib-h');head.append(el('h2','',project.title),el('span','chip','Editable project'));
+  d.append(head,el('p','muted',project.purpose));
+  d.append(section('Included source files',bullets(project.files||[])));
+  d.append(el('div','template-notice','This is a real multi-file starter folder, not one long HTML document. Extract it and open the folder in VS Code or another code editor. Replace sample text, images, prices and contact information before publishing.'));
+  const actions=el('div','template-actions');
+  const hasWebPreview=(project.files||[]).some(file=>/\.html?$/i.test(file));
+  const openButton=el('button','mini',hasWebPreview?'Open home page in Visual Studio':'Flutter source · download to open');openButton.type='button';
+  if(!hasWebPreview){
+    openButton.disabled=true;
+    actions.append(el('div','template-notice','This is a Flutter/Dart mobile app, not an HTML website. Download the project ZIP, extract it, then open the folder in VS Code or Android Studio. Run flutter pub get, flutter analyze and flutter test before building.'));
+  }else{
+    openButton.onclick=async()=>{
+      openButton.disabled=true;openButton.textContent='Opening…';
+      try{
+        const response=await fetch('/api/design/projects/'+encodeURIComponent(name));
+        const payload=await response.json();
+        if(!response.ok)throw new Error(payload.error||'Starter project could not be opened.');
+        const files=payload.files||{};
+        const htmlName=files['index.html']?'index.html':(files['Birthday.html']?'Birthday.html':Object.keys(files).find(file=>file.endsWith('.html')));
+        const cssName=files['styles.css']?'styles.css':(files['Birthday.css']?'Birthday.css':Object.keys(files).find(file=>file.endsWith('.css')));
+        const jsName=files['script.js']?'script.js':(files['Birthday.js']?'Birthday.js':Object.keys(files).find(file=>file.endsWith('.js')));
+        if(!htmlName)throw new Error('This starter has no HTML page to preview.');
+        $('#studioBtn').click();
+        document.dispatchEvent(new CustomEvent('goks-load-starter-project',{detail:{
+          title:payload.title||project.title,html:files[htmlName]||'',css:cssName?files[cssName]:'',js:jsName?files[jsName]:''
+        }}));
+      }catch(error){note(error.message,true);}
+      finally{openButton.disabled=false;openButton.textContent='Open home page in Visual Studio';}
+    };
+  }
+  actions.append(openButton);
+  const button=el('button','mini primary','Download project ZIP');button.type='button';
+  button.onclick=async()=>{
+    button.disabled=true;button.textContent='Preparing ZIP…';
+    try{
+      const response=await fetch('/api/design/projects/'+encodeURIComponent(name)+'/export');
+      if(!response.ok){const payload=await response.json();throw new Error(payload.error||'Project export failed.');}
+      const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='goks-'+name+'-starter.zip';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+      note(project.title+' starter project downloaded.');
+    }catch(error){note(error.message,true);}
+    finally{button.disabled=false;button.textContent='Download project ZIP';}
+  };
+  actions.append(button);d.append(actions);
+}
+
+
 async function renderImageLibrary(){
   const d=$('#lib-detail'); d.innerHTML='';
   const head=el('div','lib-h');
   head.append(el('h2','','Image library'),el('span','chip','Real photography'));
   d.append(head);
   d.append(el('p','muted','Search real product, fashion, food and lifestyle photographs. Openverse filters for commercial-use licences. Unsplash is available when the official API key is configured. Workspace uploads can be inserted too.'));
+  try{
+    const media=await J('/api/media/status');
+    const status=el('div','template-notice');
+    status.textContent='Generation services: images — '+(media.image_generation?.configured?'connected ('+media.image_generation.mode+')':'not connected')+
+      '; videos — '+(media.video_generation?.configured?'connected ('+media.video_generation.mode+')':'not connected')+
+      '. Add a compatible generation endpoint in the app environment. Text chat providers do not automatically create media.';
+    d.append(status);
+  }catch(_){}
   const controls=el('div','template-actions');
   const provider=el('select');
   provider.setAttribute('aria-label','Image provider');
@@ -1716,7 +2423,7 @@ $('#lib-export').onclick = async () => {
 };
 // ----- Goks rules, research and project safety centre -----
 const gov = $('#gov');
-function openGov(){ chatMain.hidden=true; lib.hidden=true; $('#libBtn').setAttribute('aria-pressed','false'); gov.hidden=false; $('#govBtn').setAttribute('aria-pressed','true'); refreshGovernance(); }
+function openGov(){ chatMain.hidden=true; $('#academy').hidden=true; $('#learningBtn').setAttribute('aria-pressed','false'); lib.hidden=true; $('#libBtn').setAttribute('aria-pressed','false'); gov.hidden=false; $('#govBtn').setAttribute('aria-pressed','true'); refreshGovernance(); }
 function closeGov(){ gov.hidden=true; chatMain.hidden=false; $('#govBtn').setAttribute('aria-pressed','false'); input.focus(); }
 $('#govBtn').onclick=openGov; $('#gov-back').onclick=closeGov; $('#gov-refresh').onclick=refreshGovernance;
 function govItem(parent,title,meta,body){const w=el('div','gov-item');w.append(el('strong','',title));if(meta)w.append(el('div','gov-meta',meta));if(body)w.append(el('div','gov-output',body));parent.append(w);return w;}
@@ -1746,12 +2453,122 @@ $('#project-validate').onclick=async()=>{const path=$('#project-path').value.tri
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && controller && !dlg.open) controller.abort(); });
 
-loadModels(); pollStatus(); loadChats(); setInterval(pollStatus, 4000); setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
+async function loadReleaseInfo(){
+  const fallback={version:'1.4.0',published:'2026-12-23',summary:'Simpler guidance, reliable clipboard actions, conversation sharing and company attribution.',changes:['Added copy and share actions for individual messages and full conversations.','Improved clipboard support for pasting and copying in the desktop app.','Expanded the Guide with plain-language steps for the main features.','Added Adegoke Technologies Limited company details.','Removed unnecessary provider capability wording from the online provider setup page.']};
+  let data=fallback;
+  try{const r=await fetch('/static/release.json?'+Date.now(),{cache:'no-store'});if(r.ok)data=await r.json();}catch(e){}
+  const v='v'+(data.version||fallback.version);
+  $('#installed-version').textContent=v;$('#about-version').textContent=v;
+  $('#update-summary').textContent=data.summary||fallback.summary;
+  const box=$('#release-notes');box.innerHTML='';
+  const entry=el('div','release-entry');entry.append(el('h4','',v+' · '+(data.published||fallback.published)));
+  const ul=el('ul');(data.changes||fallback.changes).forEach(item=>ul.append(el('li','',item)));entry.append(ul);box.append(entry);
+  $('#version-status').textContent='Version bundled with this app';
+}
+function openInfoPage(id){
+  const pages=['guide','updates','about'];
+  document.querySelector('main').hidden=true;$('#lib').hidden=true;$('#studio').hidden=true;$('#gov').hidden=true;$('#academy').hidden=true;$('#learningBtn').setAttribute('aria-pressed','false');
+  pages.forEach(name=>{const node=$('#'+name);if(node)node.hidden=name!==id;});
+  ['guideBtn','updatesBtn','aboutBtn'].forEach(name=>$('#'+name).setAttribute('aria-pressed',name.toLowerCase().startsWith(id)?'true':'false'));
+  $('#libBtn').setAttribute('aria-pressed','false');$('#govBtn').setAttribute('aria-pressed','false');
+  if(id==='updates'||id==='about')loadReleaseInfo();
+}
+function hideInfoPanels(){
+  ['guide','updates','about'].forEach(id=>$('#'+id).hidden=true);
+  ['guideBtn','updatesBtn','aboutBtn'].forEach(id=>$('#'+id).setAttribute('aria-pressed','false'));
+}
+function closeInfoPage(){
+  hideInfoPanels();document.querySelector('main').hidden=false;input.focus();
+}
+function openAcademy(){document.querySelector('main').hidden=true;$('#lib').hidden=true;$('#studio').hidden=true;$('#gov').hidden=true;['guide','updates','about'].forEach(id=>$('#'+id).hidden=true);$('#academy').hidden=false;$('#learningBtn').setAttribute('aria-pressed','true');['libBtn','studioBtn','govBtn','guideBtn','updatesBtn','aboutBtn'].forEach(id=>$('#'+id).setAttribute('aria-pressed','false'));}
+function closeAcademy(){ $('#academy').hidden=true;$('#learningBtn').setAttribute('aria-pressed','false');document.querySelector('main').hidden=false;input.focus(); }
+$('#learningBtn').onclick=()=>$('#academy').hidden?openAcademy():closeAcademy();
+$('#academy-back').onclick=closeAcademy;
+$('#guideBtn').onclick=()=>openInfoPage('guide');
+$('#updatesBtn').onclick=()=>openInfoPage('updates');
+$('#aboutBtn').onclick=()=>openInfoPage('about');
+document.querySelectorAll('.info-back').forEach(b=>b.onclick=closeInfoPage);
+$('#welcome-guide-link').onclick=e=>{e.preventDefault();openInfoPage('guide');};
+$('#update-refresh').onclick=loadReleaseInfo;
+$('#update-check').onclick=async()=>{
+  const button=$('#update-check'),status=$('#update-check-status'),link=$('#release-download');
+  button.disabled=true;button.textContent='Checking…';status.textContent='Checking the latest published GitHub release…';
+  try{
+    const response=await fetch('/api/updates/check',{cache:'no-store'});
+    const result=await response.json();
+    if(!response.ok)throw Error(result.message||'Could not check for updates.');
+    if(result.status==='update_available'){
+      status.textContent='Update available: '+result.latest_version+' (installed: '+result.current_version+'). Close Workbench before running the installer.';
+      const installer=result.assets?.windows_setup;
+      if(installer){link.href=installer;link.textContent='Download Windows installer '+result.latest_version;}
+      else{link.href=result.release_url;link.textContent='Open release '+result.latest_version;}
+      if(result.release_notes){
+        const box=$('#release-notes'),entry=el('div','release-entry');
+        entry.append(el('h4','',result.latest_version+' · Published '+(result.published_at||'date unavailable')));
+        entry.append(el('p','',result.release_notes.slice(0,3000)));
+        box.prepend(entry);
+      }
+    }else if(result.status==='current'){
+      status.textContent='You are using the latest published version ('+result.current_version+').';
+      link.href=result.release_url||'https://github.com/DorisTech-alt/WorkspaceGoks/releases';
+      link.textContent='View published releases';
+    }else{
+      status.textContent=result.message||'No published release is available yet.';
+      link.href='https://github.com/DorisTech-alt/WorkspaceGoks/releases';
+      link.textContent='Open project releases';
+    }
+  }catch(error){
+    status.textContent=error.message+' The installed version has not changed.';
+  }finally{button.disabled=false;button.textContent='Check for updates';}
+};
+$('#app-rail').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||['guideBtn','updatesBtn','aboutBtn'].includes(b.id))return;
+  hideInfoPanels();
+  if(b.id==='new'||b.id==='brainBtn'){ $('#academy').hidden=true;$('#learningBtn').setAttribute('aria-pressed','false');document.querySelector('main').hidden=false; }
+
+});
+async function restoreCurrentChat(){
+  const savedId=sid;
+  try{
+    const response=await fetch('/api/chats/'+encodeURIComponent(savedId),{cache:'no-store'});
+    if(response.ok){
+      const messages=await response.json();
+      if(Array.isArray(messages)&&messages.length)renderHistory(messages);
+      else persistChatId(crypto.randomUUID());
+    }else persistChatId(crypto.randomUUID());
+  }catch(_){/* Retain the saved ID during a temporary local server restart. */}
+  await loadChats(chatListQuery);
+}
+loadModels();pollStatus();restoreCurrentChat();loadReleaseInfo();
+setInterval(pollStatus,4000);
+setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 </script>
 <script>
 (()=>{const b=document.getElementById("mobile-menu-toggle"),r=document.getElementById("app-rail");if(!b||!r)return;const close=()=>{r.classList.remove("mobile-open");b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Open navigation");};b.addEventListener("click",()=>{const open=r.classList.toggle("mobile-open");b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",open?"Close navigation":"Open navigation");});r.addEventListener("click",e=>{if(e.target.closest("button")&&e.target.id!=="mobile-menu-toggle")close();});document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();
 </script>
 <script src="/static/subagents.js"></script>
+<script src="/static/learning-academy.js"></script>
 <script src="/static/design-studio.js"></script>
+<script>
+(()=>{
+  const button=document.getElementById("theme-toggle");
+  if(!button)return;
+  const current=()=>document.documentElement.dataset.theme==="dark"?"dark":"light";
+  const paint=()=>{
+    const dark=current()==="dark";
+    button.textContent=dark?"Light":"Dark";
+    button.setAttribute("aria-label",dark?"Switch to light theme":"Switch to dark theme");
+    button.setAttribute("aria-pressed",String(dark));
+    button.title=dark?"Switch to light theme":"Switch to dark theme";
+  };
+  button.addEventListener("click",()=>{
+    const next=current()==="dark"?"light":"dark";
+    document.documentElement.dataset.theme=next;
+    try{localStorage.setItem("goks-theme",next);}catch(_){}
+    paint();
+  });
+  paint();
+})();
+</script>
 </body>
 </html>

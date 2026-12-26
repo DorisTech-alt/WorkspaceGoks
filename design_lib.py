@@ -16,12 +16,13 @@ from paths import DATA
 LIB = DATA / "libraries" / "design-system"
 COMPONENTS = LIB / "components"
 TEMPLATES = LIB / "templates"
+PROJECTS = LIB / "projects"
 PRESETS = LIB / "presets"
 PATTERNS = LIB / "patterns"
 VERSIONS = LIB / "versions"
 PROPOSALS = LIB / "proposals"
 REFERENCES_FILE = LIB / "references.json"
-for _d in (COMPONENTS, TEMPLATES, PRESETS, PATTERNS, VERSIONS, PROPOSALS):
+for _d in (COMPONENTS, TEMPLATES, PROJECTS, PRESETS, PATTERNS, VERSIONS, PROPOSALS):
     _d.mkdir(parents=True, exist_ok=True)
 
 CATEGORY_ORDER = ["Foundations", "Controls", "Feedback", "Navigation", "Layout and data", "Goks", "Pages and flows"]
@@ -344,6 +345,88 @@ def template_export(name: str):
     return buf.getvalue(), f"goks-template-{name}.zip"
 
 
+
+def list_projects() -> list:
+    """List editable multi-file starter projects in the design library."""
+    results = []
+    if not PROJECTS.is_dir():
+        return results
+    for folder in sorted(PROJECTS.iterdir()):
+        if not folder.is_dir() or folder.is_symlink() or not NAME_RE.fullmatch(folder.name):
+            continue
+        try:
+            metadata = json.loads((folder / "project.json").read_text("utf-8"))
+        except (OSError, ValueError):
+            continue
+        files = sorted(
+            path.relative_to(folder).as_posix()
+            for path in folder.rglob("*")
+            if path.is_file() and not path.is_symlink()
+            and not any(part.startswith(".") for part in path.relative_to(folder).parts)
+        )
+        results.append({
+            "name": folder.name,
+            "title": str(metadata.get("title") or folder.name.replace("-", " ").title())[:120],
+            "category": str(metadata.get("category") or "Starter project")[:80],
+            "purpose": str(metadata.get("purpose") or "")[:500],
+            "files": files,
+        })
+    return results
+
+
+def get_project(name: str) -> dict | None:
+    """Read the source files for one approved starter project."""
+    if not NAME_RE.fullmatch(str(name or "")):
+        return None
+    folder = (PROJECTS / name).resolve()
+    if folder.parent != PROJECTS.resolve() or not folder.is_dir():
+        return None
+    try:
+        metadata = json.loads((folder / "project.json").read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
+    project_files = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or path.is_symlink():
+            continue
+        relative = path.relative_to(folder)
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".dart", ".yaml", ".yml", ".arb", ".xml", ".properties", ".gradle", ".kts", ".sh"}:
+            continue
+        try:
+            project_files[relative.as_posix()] = path.read_text("utf-8")
+        except OSError:
+            continue
+    return {**metadata, "files": project_files}
+
+
+def project_export(name: str):
+    """Package one starter project without following links or accepting paths."""
+    if not NAME_RE.fullmatch(str(name or "")):
+        raise ValueError("Choose a valid starter project.")
+    folder = (PROJECTS / name).resolve()
+    if folder.parent != PROJECTS.resolve() or not folder.is_dir():
+        raise ValueError("Starter project not found.")
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        count = 0
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file() or path.is_symlink():
+                continue
+            relative = path.relative_to(folder)
+            if any(part.startswith(".") for part in relative.parts):
+                continue
+            if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".dart", ".yaml", ".yml", ".arb", ".xml", ".properties", ".gradle", ".kts", ".sh"}:
+                continue
+            archive.write(path, f"{name}/{relative.as_posix()}")
+            count += 1
+        if not count:
+            raise ValueError("This starter project does not contain exportable files.")
+    return buffer.getvalue(), f"goks-{name}-starter.zip"
+
+
+
 def list_references() -> list:
     try:
         records = json.loads(REFERENCES_FILE.read_text("utf-8"))
@@ -372,6 +455,11 @@ BASE_CSS = """*{box-sizing:border-box}
 body{margin:0;padding:var(--gk-space-4);background:var(--gk-color-bg);color:var(--gk-color-ink);
 font:var(--gk-text-md)/1.55 var(--gk-font-sans)}
 h1,h2,h3{line-height:1.25;margin:0 0 var(--gk-space-2)}
+:where(h1,h2,h3){text-wrap:balance;overflow-wrap:anywhere}
+:where(p,li){text-wrap:pretty}
+:where(input,select,textarea){font-family:inherit}
+:focus-visible{outline:3px solid var(--gk-color-accent);outline-offset:3px}
+@media(pointer:coarse){:where(button,select,input:not([type=checkbox],[type=radio])){min-height:44px}}
 .gk-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 """
 
@@ -611,6 +699,20 @@ def build_export():
         files[f"templates/{item['name']}/template.json"] = json.dumps({k: v for k, v in item.items() if k not in ("html", "css")}, indent=2)
         template_docs.append(f"\n## {item.get('title', item['name'])}\n\n{item.get('industry', '')} · {item.get('purpose', '')}\n\nTheme preset: {item.get('themePreset', 'base')}\n")
     files["TEMPLATES.md"] = "".join(template_docs)
+    project_docs = ["# Editable starter projects\n\nEach folder contains real source files you can open and change in VS Code.\n"]
+    for project in list_projects():
+        root = PROJECTS / project["name"]
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.is_symlink():
+                continue
+            relative = path.relative_to(root)
+            if any(part.startswith(".") for part in relative.parts):
+                continue
+            if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md"}:
+                continue
+            files[f"projects/{project['name']}/{relative.as_posix()}"] = path.read_text("utf-8")
+        project_docs.append(f"\n## {project['title']}\n\n{project['purpose']}\n\nFiles: " + ", ".join(project["files"]) + "\n")
+    files["STARTER_PROJECTS.md"] = "".join(project_docs)
     pattern_docs = ["# UX patterns and playbooks\n", "Reusable interaction guidance for production-facing interfaces.\n"]
     for pattern in list_patterns():
         item = get_pattern(pattern["name"])
@@ -652,6 +754,7 @@ def build_export():
         "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", "Project-owned"), "source": c.get("source", "")} for c in comps],
         "design_token_version": t.get("version", "1.0.0"),
         "templates": [{"name": x["name"], "industry": x.get("industry", ""), "version": x.get("version", "1.0.0"), "themePreset": x.get("themePreset", "")} for x in all_templates()],
+        "starter_projects": list_projects(),
         "ux_patterns": list_patterns(),
         "theme_presets": list_presets(),
         "open_source_references": [{"name": x.get("name"), "title": x.get("title"), "license": x.get("license"), "source_url": x.get("source_url"), "docs_url": x.get("docs_url"), "license_url": x.get("license_url")} for x in list_references()],

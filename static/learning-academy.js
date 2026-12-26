@@ -48,6 +48,11 @@ const courses = [
 {title:"Supervised and unsupervised learning",simple:"Supervised learning uses examples with known answers. Classification predicts a category; regression predicts a number. Unsupervised learning looks for patterns without supplied answers.",terms:[["Supervised learning","Learning from examples that include the correct answer."],["Unsupervised learning","Finding structure in data without known answer labels."],["Classification","Predicting a category, such as spam or not spam."],["Regression","Predicting a numeric value, such as a price."],["Clustering","Grouping similar data points together."]],code:"from sklearn.model_selection import train_test_split\nfrom sklearn.ensemble import RandomForestClassifier\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nmodel = RandomForestClassifier(random_state=42)\nmodel.fit(X_train, y_train)",practice:"Classify spam detection, house-price prediction and customer grouping as classification, regression or clustering.",questions:["What is the difference between classification and regression?","When might clustering be useful?"]},
 {title:"Training, testing and overfitting",simple:"A model should work on new examples, not only the examples it studied. Overfitting happens when a model learns the training data too closely and performs poorly on new data.",terms:[["Training set","Data used to fit a model."],["Test set","Separate data used to estimate performance on unseen examples."],["Overfitting","When a model learns training details too closely and does not generalise."],["Generalisation","How well a model works on new data."],["Data leakage","When information that should not be available enters model training or evaluation."]],code:"from sklearn.metrics import accuracy_score\npredictions = model.predict(X_test)\nprint(accuracy_score(y_test, predictions))",practice:"Explain why testing a model on the same data used to train it can give a misleading score.",questions:["What is overfitting?","What is data leakage and why is it dangerous?"]},
 {title:"From a model to a real project",simple:"A real machine learning project includes a clear problem, reliable data, a baseline, model training, fair evaluation, documentation and a plan to monitor the model after release.",terms:[["Baseline","A simple starting method used to compare more complex models."],["Pipeline","A repeatable series of data preparation and model steps."],["Deployment","Making a model available in an application or service."],["Monitoring","Checking a live model for errors, changing data and falling performance."]],code:"# Record the problem and success measure\n# Record where the data came from\n# Explain cleaning and train/test split\n# Compare a baseline with your chosen model\n# Record test results and known limits",practice:"Write a project plan for predicting whether a customer may leave a service. Include risks and how you would measure success.",questions:["Why do we need a baseline?","What should be monitored after deployment?"]}
+]},{title:"Advanced model development",lessons:[
+{title:"Confusion matrix and classification metrics",simple:"A classification model can make different kinds of mistakes. A confusion matrix counts correct and incorrect predictions. Precision tells you how often positive predictions are correct. Recall tells you how many real positive cases were found. Choose metrics based on the cost of each mistake.",terms:[["Confusion matrix","A table comparing predicted classes with actual classes."],["Precision","True positives divided by all predicted positives."],["Recall","True positives divided by all actual positives."],["F1 score","The harmonic mean of precision and recall."],["Threshold","The score boundary used to turn a probability into a class prediction."]],code:"from sklearn.metrics import classification_report, confusion_matrix\nprint(confusion_matrix(y_test, predictions))\nprint(classification_report(y_test, predictions, zero_division=0))",practice:"For a fraud detector, explain whether missing a real fraud case or wrongly blocking a normal payment is more costly. Choose suitable metrics and explain why.",questions:["What is the difference between precision and recall?","When can accuracy hide poor model performance?"]},
+{title:"Cross-validation and data pipelines",simple:"A single train/test split can give an unstable result. Cross-validation repeats training and validation on different parts of the training data. A pipeline keeps preparation steps and the model together so each step is fitted only on the training part of each split.",terms:[["Cross-validation","A method that evaluates a model across multiple training and validation splits."],["Stratification","Keeping class proportions similar across data splits."],["Pipeline","A sequence of data preparation and model steps that can be fitted and evaluated together."],["Data leakage","When information from outside the training process improperly affects model fitting or evaluation."]],code:"from sklearn.pipeline import make_pipeline\nfrom sklearn.impute import SimpleImputer\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import LogisticRegression\nfrom sklearn.model_selection import cross_val_score\nmodel = make_pipeline(SimpleImputer(), StandardScaler(), LogisticRegression(max_iter=1000))\nscores = cross_val_score(model, X, y, cv=5, scoring=\"f1\")\nprint(scores.mean())",practice:"Explain why you should fit an imputer and scaler inside a pipeline instead of preparing the full dataset before cross-validation.",questions:["What problem does cross-validation help with?","How can preprocessing cause data leakage?"]},
+{title:"Class imbalance and decision thresholds",simple:"Some datasets contain many examples of one class and very few of another. A model can appear accurate by mostly predicting the common class. Review class counts, use suitable metrics, and choose a decision threshold based on the real costs of errors.",terms:[["Class imbalance","A situation where some target classes have far fewer examples than others."],["Resampling","Changing the training data distribution by over-sampling or under-sampling."],["Decision threshold","The score cut-off used to assign a predicted class."],["Calibration","How closely predicted probabilities match observed outcome frequencies."]],code:"from sklearn.metrics import precision_recall_curve\nprobabilities = model.predict_proba(X_test)[:, 1]\nprecision, recall, thresholds = precision_recall_curve(y_test, probabilities)\nprint(\"Candidate thresholds:\", thresholds[:5])",practice:"Plan how to evaluate a fraud model when only 1% of transactions are fraud. Include a baseline, metrics and threshold review.",questions:["Why can accuracy be misleading with rare classes?","Why should a decision threshold reflect the cost of errors?"]},
+{title:"Deployment, drift and model monitoring",simple:"A model can become less useful after release because real-world data or user behaviour changes. Monitor input quality, prediction rates, error rates when labels become available, latency and group-level performance. Keep a safe way to investigate and roll back changes.",terms:[["Data drift","A change in the distribution of model inputs over time."],["Concept drift","A change in the relationship between inputs and the outcome."],["Model monitoring","Ongoing checks of model quality, safety and service performance."],["Rollback","Returning to a previously working version after a problem."]],code:"# Record model version and training data reference\n# Monitor input quality, latency and prediction rates\n# Compare performance when trusted labels arrive\n# Investigate drift before retraining or replacing a model",practice:"Write a monitoring checklist for a deployed customer churn model. Include a drift signal, a quality measure and a rollback condition.",questions:["What is the difference between data drift and concept drift?","Why should a deployed model have a rollback plan?"]}
 ]}]},
 {id:"engineering",title:"Professional developer skills",category:"Software engineering",summary:"Learn the tools and habits used to build, test, work with teams and release reliable software.",skills:["Git and GitHub","Command line","APIs and JSON","Databases","Testing and debugging","Deployment and security"],modules:[{title:"Work like a developer",lessons:[
 {title:"Git and version control",simple:"Git records changes to your project. It lets you see what changed, return to earlier versions and work with other developers without passing files around by hand.",terms:[["Version control","A system for recording and managing file changes."],["Repository","A project folder tracked by Git."],["Commit","A saved record of a set of changes."],["Branch","A separate line of work used to make changes safely."],["Merge","Combining changes from one branch into another."]],code:"git status\ngit add .\ngit commit -m \"Add contact form\"\ngit push",practice:"Create a small project, make a change, commit it and explain what the commit records.",questions:["What problem does version control solve?","What is a Git branch?"]},
@@ -73,6 +78,15 @@ dataCourse.modules.push(
 ]}
 );
 
+courses.push({
+id:"sql",title:"SQL and databases",category:"Data skills",summary:"Learn to read, filter, group and join data with safe, read-only SQL practice.",
+skills:["Tables and rows","SELECT and WHERE","Sorting and limits","Aggregate functions","GROUP BY and HAVING","INNER JOIN and LEFT JOIN"],
+modules:[{title:"SQL foundations",lessons:[
+{title:"Tables, rows and columns",simple:"A database stores organised information in tables. A table has columns that describe each field and rows that hold individual records. SQL is the language used to ask questions about relational data.",terms:[["Relational database","A database that stores related information in tables."],["Table","A collection of rows with the same named columns."],["Primary key","A column or set of columns that uniquely identifies a row."],["SQL","Structured Query Language, used with relational databases."]],code:"SELECT employee_name, department\nFROM employees;",practice:"Run the example, then change the selected columns to show each employee's city.",questions:["What is the difference between a row and a column?","What does a primary key identify?"]},
+{title:"Filter and sort records",simple:"SELECT chooses the columns to show. WHERE keeps only rows that match a condition. ORDER BY sorts the result, and LIMIT controls how many rows are returned.",terms:[["WHERE","Filters rows using a condition."],["ORDER BY","Sorts result rows."],["LIMIT","Restricts the number of returned rows."],["Predicate","A condition that evaluates to true or false."]],code:"SELECT employee_name, city, salary\nFROM employees\nWHERE salary >= 50000\nORDER BY salary DESC\nLIMIT 5;",practice:"Find employees in Lagos and sort them by salary from highest to lowest.",questions:["Which clause filters rows?","How do you sort highest values first?"]},
+{title:"Aggregate data with GROUP BY",simple:"Aggregate functions calculate a result from several rows. GROUP BY creates one result group for each value or combination of values. HAVING filters groups after the calculation.",terms:[["Aggregate function","A function such as COUNT, SUM, AVG, MIN or MAX that summarises rows."],["GROUP BY","Groups rows that share the same values."],["HAVING","Filters grouped results."],["NULL","A marker for missing or unknown data, not the number zero."]],code:"SELECT department, COUNT(*) AS staff_count, ROUND(AVG(salary), 2) AS average_salary\nFROM employees\nGROUP BY department\nHAVING COUNT(*) >= 2\nORDER BY average_salary DESC;",practice:"Count sales by product and calculate total quantity sold.",questions:["How is HAVING different from WHERE?","What does COUNT(*) count?"]},
+{title:"Join related tables",simple:"A JOIN combines rows from related tables. An INNER JOIN keeps matching rows. A LEFT JOIN keeps every row from the left table and adds matching data from the right table when it exists.",terms:[["JOIN","Combines rows from two or more tables."],["INNER JOIN","Returns rows with a match on both sides."],["LEFT JOIN","Keeps every left-side row, even when no right-side match exists."],["Join key","The columns used to match related records."]],code:"SELECT employees.employee_name, sales.sale_date, products.product_name, sales.quantity\nFROM sales\nINNER JOIN employees ON sales.employee_id = employees.employee_id\nINNER JOIN products ON sales.product_id = products.product_id\nORDER BY sales.sale_date;",practice:"Join sales to employees and show each employee's sales count. Check that your joins do not multiply rows unexpectedly.",questions:["What happens to unmatched rows in an INNER JOIN?","Why should you check row counts after a JOIN?"]}
+]}]});
 const storageKey="workspacegoks:learning-progress:v1";
 let progress={},activeCourse="python",activeLesson="",searchTerm="";
 try{progress=JSON.parse(localStorage.getItem(storageKey)||"{}")||{};}catch(_){}
@@ -99,10 +113,10 @@ python:[["What does a Python function return when it has no return statement?","
 html:[["What does semantic HTML describe?","The meaning of page structure","Only colours","Server logic",0],["What should an informative image have?","A random filename","Useful alt text","A CSS animation",1]],
 css:[["Which layout is designed for rows and columns?","CSS Grid","HTML","JSON",0],["What is padding?","Space outside the border","Space inside the border","Text size",1]],
 javascript:[["Which method listens for a click?","addEventListener","querySelectorAllText","onStyle",0],["Which keyword declares a value that cannot be reassigned?","var","const","repeat",1]],
-"data-science":[["What should you check before trusting a dataset?","Only its file name","Missing values, duplicates and types","Only the first row",1],["Does correlation prove causation?","Yes, always","No","Only for large datasets",1],["Why check row counts after a join?","To detect unexpected row multiplication","To change column colours","To remove all nulls",0]],
-"machine-learning":[["What is overfitting?","Model performs well on unseen data","Model memorises training details and generalises poorly","Model has no features",1],["What is data leakage?","A chart has no title","Test information improperly enters training","A CSV is compressed",1]],
+"data-science":[["What should you check before trusting a dataset?","Only its file name","Missing values, duplicates and types","Only the first row",1],["Does correlation prove causation?","Yes, always","No","Only for large datasets",1],["Why check row counts after a join?","To detect unexpected row multiplication","To change column colours","To remove all nulls",0],["What does a 95% confidence interval describe?","A range from a method with stated long-run coverage","A 95% chance that this fixed interval contains the truth","The full range of all possible values",0],["Why should an A/B test have a stopping rule?","To stop when the result looks exciting","To reduce misleading repeated checks","To guarantee a positive result",1],["How should time-series data be split for testing?","Shuffle all rows randomly","Train on later dates and test on earlier dates","Train on earlier dates and test on later dates",2]],
+"machine-learning":[["What is overfitting?","Model performs well on unseen data","Model memorises training details and generalises poorly","Model has no features",1],["What is data leakage?","A chart has no title","Test information improperly enters training","A CSV is compressed",1],["What does precision measure?","The share of predicted positives that are truly positive","The share of all actual positives found","The average training time",0],["Why use cross-validation?","To evaluate a model across several training and validation splits","To make a model always accurate","To remove the need for a test set",0]],
 math:[["What does a derivative measure?","Rate of change","Total row count","Text length",0],["What is a vector?","A single word","An ordered list of values","A database server",1]],
-engineering:[["What is a Git commit?","A saved change record","A web address","A database query",0],["Authentication checks…","What a user can do","Who a user is","How fast a server is",1]]
+engineering:[["What is a Git commit?","A saved change record","A web address","A database query",0],["Authentication checks…","What a user can do","Who a user is","How fast a server is",1]],sql:[["Which SQL clause filters rows?","WHERE","ORDER BY","GROUP BY",0],["Which function counts rows?","SUM","COUNT","ROUND",1],["Which join keeps every row from the left table?","INNER JOIN","LEFT JOIN","CROSS JOIN",1],["Which clause filters grouped results?","WHERE","HAVING","LIMIT",1]]
 };
 const projectBank = {
 python:[["Personal expense tracker","Read expenses, categorise them, calculate totals and handle invalid input."],["File organiser","Sort sample files by type, preview planned moves and log actions before applying them."]],
@@ -112,14 +126,85 @@ javascript:[["Interactive task list","Add, complete and remove tasks. Keep the i
 "data-science":[["Retail sales analysis","Clean a sample sales dataset, inspect missing values, group revenue by region and write a short findings report."],["Delivery performance study","Join delivery and order tables, compare median delivery times and explain uncertainty and data limits."],["A/B experiment report","Define a hypothesis, primary metric, guardrails, sample plan and a clear interpretation of results."]],
 "machine-learning":[["Customer churn model","Build a baseline classifier, split data correctly, compare metrics and explain fairness and privacy risks."],["Time-series forecast","Compare a naive baseline with a forecast using a chronological holdout period."]],
 math:[["Model a real pattern","Choose a real-world quantity, define a function, graph it and explain what its parameters mean."]],
-engineering:[["Tested REST API","Build a small API client with input validation, error handling and automated tests."]]
+engineering:[["Tested REST API","Build a small API client with input validation, error handling and automated tests."]],sql:[["Sales summary","Write a grouped report showing total quantity and sales count for each product."],["Employee performance report","Join employees and sales to compare sales activity by department. Check row counts and explain any missing matches."]]
 };
+
+const quizExplanations = {
+python:["A function without an explicit return statement returns None. It does not automatically return zero or False.","bool is Python's built-in Boolean type. It stores True or False.","Python uses def to begin a function definition."],
+html:["Semantic elements describe the purpose of content, such as main, nav and article.","Useful alt text communicates the meaning of an informative image."],
+css:["CSS Grid is designed to place items in rows and columns.","Padding is the space between content and its border. Margin is outside the border."],
+javascript:["addEventListener registers a function to respond to an event such as a click.","const prevents reassignment of the variable binding, but does not deeply freeze an object."],
+"data-science":["Check missing values, duplicate records, data types and invalid values before analysis.","Correlation alone does not establish cause and effect. Confounding and study design matter.","Unexpected row multiplication can inflate totals and counts after a join.","A 95% confidence interval comes from a method designed to cover the true parameter in 95% of repeated samples under its assumptions.","A planned stopping rule helps prevent misleading conclusions from repeated unplanned significance checks.","Use earlier observations for training and later observations for testing so future information does not leak into the past."],
+"machine-learning":["Overfitting means a model learns training examples too closely and performs poorly on new data.","Data leakage occurs when information unavailable at prediction time improperly influences training or evaluation.","Precision is true positives divided by all predicted positives. It answers: when the model says positive, how often is it right?","Cross-validation repeats training and validation across different splits to estimate how stable model performance is."],
+math:["A derivative measures how quickly a function changes with respect to its input.","A vector is an ordered collection of values."],
+engineering:["A commit records a snapshot of project changes in version control.","Authentication verifies identity. Authorisation determines what that identity may do."]
+};
+const projectRubrics = {
+python:[["Validate input and edge cases","Use clear functions and readable code","Add automated tests and useful errors"],["Preview file changes before applying them","Handle file errors safely","Record actions in a clear log"]],
+html:[["Use semantic page structure","Provide labels and meaningful alt text","Support keyboard navigation"]],
+css:[["Use Grid or Flexbox appropriately","Adapt to phone and desktop sizes","Keep spacing and contrast consistent"]],
+javascript:[["Validate empty and invalid input","Support add, complete and remove actions","Keep interactions keyboard accessible"]],
+"data-science":[["State the analysis question and success measure","Check missing values, duplicates and data types","Use suitable summaries and visualisations","Explain findings, limits and privacy"],["Join tables with correct keys","Check row counts and join cardinality","Compare suitable statistics and uncertainty","Write clear conclusions with caveats"],["Write a testable hypothesis","Choose a primary metric and guardrails","Plan random assignment and sample size","Interpret results without overstating certainty"]],
+"machine-learning":[["Define a useful baseline","Split data without leakage","Select suitable metrics and compare results","Discuss fairness, privacy and monitoring"],["Keep time order in training and testing","Compare against a naive baseline","Measure forecast errors on later periods","Explain seasonality and limitations"]],
+math:[["Define variables and assumptions","Choose a suitable mathematical model","Show calculations or plots","Explain what the result means"]],
+engineering:[["Validate inputs and handle errors","Add automated tests for normal and edge cases","Document API behaviour and status codes","Protect secrets and restrict access"]],sql:[["State the business question","Use correct filters, grouping and joins","Check totals and row counts","Explain the result in plain language"]]
+};
+const quizScoreKey = "workspacegoks:academy-quiz-scores:v1";
+function renderProjectCards(course, projects, saved) {
+  return projects.map((project, index) => {
+    const card=document.createElement("article"); card.className="academy-project-card";
+    const completeLabel=document.createElement("label"); completeLabel.className="academy-project";
+    const complete=document.createElement("input"); complete.type="checkbox"; complete.dataset.project=String(index);
+    complete.checked=!!saved["project:"+course.id+":"+index];
+    const summary=document.createElement("span");
+    const title=document.createElement("strong"); title.textContent=project[0];
+    const description=document.createElement("small"); description.textContent=project[1];
+    summary.append(title,description); completeLabel.append(complete,summary); card.append(completeLabel);
+    const rubric=document.createElement("div"); rubric.className="academy-rubric";
+    (projectRubrics[course.id]?.[index]||[]).forEach((criterion,criterionIndex)=>{
+      const label=document.createElement("label"), box=document.createElement("input");
+      box.type="checkbox"; box.dataset.rubric=index+":"+criterionIndex;
+      box.checked=!!saved["rubric:"+course.id+":"+index+":"+criterionIndex];
+      label.append(box,document.createTextNode(criterion)); rubric.append(label);
+    });
+    card.append(rubric);
+    const evidenceLabel=document.createElement("label"); evidenceLabel.className="academy-evidence-label";
+    evidenceLabel.append(document.createTextNode("Project notes or evidence"));
+    const evidence=document.createElement("textarea"); evidence.rows=3; evidence.dataset.evidence=String(index);
+    evidence.placeholder="Record what you built, decisions you made and what you learned.";
+    evidence.value=saved["evidence:"+course.id+":"+index]||"";
+    evidenceLabel.append(evidence); card.append(evidenceLabel);
+    return card;
+  });
+}
+
 const starter = {html:'<main>\n  <h1>My first project</h1>\n  <p>Change this text and run the preview.</p>\n  <button id="hello">Say hello</button>\n  <p id="message"></p>\n</main>',css:'body { font-family: system-ui; padding: 24px; }\nmain { max-width: 520px; margin: auto; }\nbutton { padding: 10px 14px; }',js:'document.querySelector("#hello").addEventListener("click", () => {\n  document.querySelector("#message").textContent = "Great work!";\n});'};
 const draftKey = "workspacegoks:academy-drafts:v1";
 function renderActivities(entry){
  const c=entry.course, quiz=quizBank[c.id]||[], projects=projectBank[c.id]||[];
- const editorSection=document.querySelector(".academy-practice"); editorSection.hidden=!["html","css","javascript"].includes(c.id);
+ const webPractice=document.querySelector(".academy-practice"), sqlPractice=document.querySelector(".academy-sql-practice"), pythonPractice=document.querySelector(".academy-python-practice");
+ if(webPractice)webPractice.hidden=!["html","css","javascript"].includes(c.id);
+ if(sqlPractice)sqlPractice.hidden=c.id!=="sql";
+ if(pythonPractice)pythonPractice.hidden=!["python","data-science","machine-learning"].includes(c.id);
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
+ const pythonStarters={
+ python:`name = "Ada"
+for number in range(1, 4):
+    print(f"Hello, {name}! Number {number}")`,
+ "data-science":`import pandas as pd
+sales = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})
+print(sales.groupby("region")["revenue"].sum())`,
+ "machine-learning":`from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
+X = [[20], [25], [40], [45], [60], [65]]
+y = [0, 0, 0, 1, 1, 1]
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.33, random_state=42)
+model = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)
+print("Accuracy:", model.score(X_test, y_test))`
+}
+ const pythonEditor=$("academy-python-editor");
+  if(pythonPractice && !pythonPractice.hidden) refreshPythonStatus();
+ if(pythonEditor)pythonEditor.value=saved["python:"+c.id]||pythonStarters[c.id]||pythonStarters.python;
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
  $("academy-editor-html").value=draft.html; $("academy-editor-css").value=draft.css; $("academy-editor-js").value=draft.js;
@@ -127,8 +212,52 @@ function renderActivities(entry){
  $("academy-run-status").textContent="Preview is paused.";
  $("academy-quiz-result").textContent="";
  $("academy-quiz").innerHTML=quiz.map((q,i)=>'<fieldset class="academy-quiz-question"><legend>'+esc((i+1)+". "+q[0])+'</legend>'+[q[1],q[2],q[3]].filter(Boolean).map((v,k)=>'<label><input type="radio" name="academy-q-'+i+'" value="'+k+'"> '+esc(v)+'</label>').join("")+'</fieldset>').join("")+'<button type="button" id="academy-check-quiz">Check answers</button>';
- $("academy-projects").innerHTML=projects.map((p,i)=>'<label class="academy-project"><input type="checkbox" data-project="'+i+'" '+(saved["project:"+c.id+":"+i]?"checked":"")+'><span><strong>'+esc(p[0])+'</strong><small>'+esc(p[1])+'</small></span></label>').join("");
+ $("academy-projects").replaceChildren(...renderProjectCards(c,projects,saved));
 }
+async function refreshPythonStatus(){
+ const status=$("academy-python-status"), button=$("academy-run-python");
+ if(!status||!button)return;
+ status.textContent="Checking Docker and the approved Python image…";
+ button.disabled=true;
+ try{
+  const response=await fetch("/api/academy/python/status",{cache:"no-store"});
+  const data=await response.json();
+  status.textContent=data.message||"Python setup status is unavailable.";
+  button.disabled=!data.available;
+ }catch(_){
+  status.textContent="Could not check Python setup. Make sure Workbench is running.";
+  button.disabled=true;
+ }
+}
+async function runPythonPractice(){
+ const button=$("academy-run-python"), output=$("academy-python-output"), status=$("academy-python-status");
+ button.disabled=true; status.textContent="Starting the isolated Python runner…"; output.textContent="";
+ const saved=JSON.parse(localStorage.getItem(draftKey)||"{}"); saved["python:"+activeCourse]=$("academy-python-editor").value; localStorage.setItem(draftKey,JSON.stringify(saved));
+ try{
+  const response=await fetch("/api/academy/python/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("academy-python-editor").value})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"The exercise could not be run.");
+  output.textContent=(data.stdout||"")+(data.stderr?"\n"+data.stderr:"")||"(No output)";
+  status.textContent="Finished · "+data.duration_ms+" ms · exit code "+data.exit_code;
+ }catch(error){output.textContent=error.message;status.textContent="Python exercise not completed.";}
+ finally{button.disabled=false;}
+}
+async function runSqlPractice(){
+ const button=$("academy-run-sql"), output=$("academy-sql-results"), status=$("academy-sql-status");
+ button.disabled=true; status.textContent="Running read-only query…"; output.replaceChildren();
+ try{
+  const response=await fetch("/api/academy/sql",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query:$("academy-sql-editor").value})});
+  const data=await response.json();
+  if(!response.ok||!data.ok)throw new Error(data.error||"The query could not be run.");
+  const table=document.createElement("table"),thead=document.createElement("thead"),headRow=document.createElement("tr"),tbody=document.createElement("tbody");
+  data.columns.forEach(name=>{const th=document.createElement("th");th.textContent=name;headRow.append(th);});thead.append(headRow);
+  data.rows.forEach(row=>{const tr=document.createElement("tr");row.forEach(value=>{const td=document.createElement("td");td.textContent=value===null?"NULL":String(value);tr.append(td);});tbody.append(tr);});
+  table.append(thead,tbody);output.append(table);
+  status.textContent=data.row_count+" row(s) · "+data.duration_ms+" ms"+(data.truncated?" · first 100 rows shown":"");
+ }catch(error){const message=document.createElement("p");message.className="academy-sql-error";message.textContent=error.message;output.append(message);status.textContent="Query not completed.";}
+ finally{button.disabled=false;}
+}
+
 function runStudentPreview(){
  const htmlCode=$("academy-editor-html").value, cssCode=$("academy-editor-css").value, jsCode=$("academy-editor-js").value;
  const doc='<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src \'none\'; form-action \'none\'; object-src \'none\'; base-uri \'none\'; frame-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; font-src data:;"><style>'+cssCode.replace(/<\/style/gi,'<\\/style')+'</style></head><body>'+htmlCode+'<script>'+jsCode.replace(/<\/script/gi,'<\\/script')+'<\\/script></body></html>';
@@ -139,6 +268,35 @@ function runStudentPreview(){
  saved[activeCourse]={html:htmlCode,css:cssCode,js:jsCode};
  localStorage.setItem(draftKey,JSON.stringify(saved));
 }
-\nfunction init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{if(e.target.id!=="academy-check-quiz")return;const qs=quizBank[activeCourse]||[];let score=0;qs.forEach((q,i)=>{const selected=document.querySelector("input[name=academy-q-"+i+"]:checked");if(selected&&Number(selected.value)===q[4])score++;});$("academy-quiz-result").textContent="You scored "+score+" of "+qs.length+". Review the lesson and try again.";});$("academy-projects").addEventListener("change",e=>{if(!e.target.matches("[data-project]"))return;const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");saved["project:"+activeCourse+":"+e.target.dataset.project]=e.target.checked;localStorage.setItem(draftKey,JSON.stringify(saved));});render();}
+
+function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-run-sql").addEventListener("click",runSqlPractice);$("academy-run-python").addEventListener("click",runPythonPractice);$("academy-check-python").addEventListener("click",refreshPythonStatus);$("academy-copy-build").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .");$("academy-python-status").textContent="Build command copied.";}catch(_){$("academy-python-status").textContent="Copy is unavailable. Select and copy the command shown above.";}});$("academy-reset-python").addEventListener("click",()=>{const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");delete saved["python:"+activeCourse];localStorage.setItem(draftKey,JSON.stringify(saved));const entry=find(activeCourse,activeLesson);if(entry)renderActivities(entry);$("academy-python-output").textContent="";});$("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
+  if(e.target.id!=="academy-check-quiz")return;
+ const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
+ let score=0;
+ const feedback=qs.map((q,i)=>{
+  const selected=document.querySelector("input[name=academy-q-"+i+"]:checked");
+  const correct=!!selected&&Number(selected.value)===q[4];
+  if(correct)score++;
+  const answer=[q[1],q[2],q[3]].filter(Boolean)[q[4]];
+  const item=document.createElement("li"); item.className=correct?"is-correct":"is-incorrect";
+  const heading=document.createElement("strong"); heading.textContent=correct?"Correct":"Review this answer";
+  const detail=document.createElement("span"); detail.textContent=explanations[i]||("Correct answer: "+answer);
+  item.append(heading,detail); return item;
+ });
+ const scores=JSON.parse(localStorage.getItem(quizScoreKey)||"{}"), previous=scores[activeCourse];
+ scores[activeCourse]={latest:score,total:qs.length,best:Math.max(score,previous?.best||0)};
+ localStorage.setItem(quizScoreKey,JSON.stringify(scores));
+ $("academy-quiz-result").textContent="Score: "+score+" of "+qs.length+". Best: "+scores[activeCourse].best+" of "+qs.length+".";
+ let panel=$("academy-quiz-feedback");
+ if(!panel){panel=document.createElement("ol");panel.id="academy-quiz-feedback";panel.className="academy-quiz-feedback";$("academy-quiz").append(panel);}
+ panel.replaceChildren(...feedback);
+});$("academy-projects").addEventListener("change",e=>{
+ if(!e.target.matches("[data-project],[data-rubric],[data-evidence]"))return;
+ const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
+ if(e.target.matches("[data-project]"))saved["project:"+activeCourse+":"+e.target.dataset.project]=e.target.checked;
+ else if(e.target.matches("[data-rubric]")){const parts=e.target.dataset.rubric.split(":");saved["rubric:"+activeCourse+":"+parts[0]+":"+parts[1]]=e.target.checked;}
+ else saved["evidence:"+activeCourse+":"+e.target.dataset.evidence]=e.target.value;
+ localStorage.setItem(draftKey,JSON.stringify(saved));
+});render();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();

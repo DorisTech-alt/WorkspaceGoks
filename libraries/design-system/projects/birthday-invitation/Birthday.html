@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="You're invited to celebrate.">
+  <title>You're Invited — Birthday Celebration</title>
+  <link rel="stylesheet" href="Birthday.css">
+  <script src="Birthday.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="#home" aria-label="Birthday celebration home">A DAY TO CELEBRATE</a>
+    <a class="header-link" href="#rsvp">RSVP <span aria-hidden="true">↗</span></a>
+  </header>
+  <main id="home">
+    <section class="hero">
+      <p class="eyebrow">A special day is coming</p>
+      <p class="pre-title">YOU'RE INVITED TO</p>
+      <h1>A birthday<br><em>to remember.</em></h1>
+      <p class="intro">An afternoon of good music, beautiful people, delicious food and memories worth keeping.</p>
+      <a class="button" href="#details">See the details</a>
+      <div class="hero-stamp" aria-hidden="true">SAVE<br>THE<br>DATE</div>
+    </section>
+    <section class="details" id="details">
+      <div><p class="eyebrow">The celebration</p><h2>Let's make<br>some memories.</h2></div>
+      <div class="detail-list">
+        <p><span>DATE</span><strong>Saturday · 20 June 2027</strong></p>
+        <p><span>TIME</span><strong>3:00 PM — 8:00 PM</strong></p>
+        <p><span>PLACE</span><strong>The Garden House · Lagos</strong></p>
+        <p><span>DRESS CODE</span><strong>Garden party · A touch of colour</strong></p>
+      </div>
+    </section>
+    <section class="countdown">
+      <p class="eyebrow">Counting down to the day</p>
+      <div class="timer" aria-live="polite">
+        <div><strong id="days">—</strong><span>Days</span></div>
+        <div><strong id="hours">—</strong><span>Hours</span></div>
+        <div><strong id="minutes">—</strong><span>Minutes</span></div>
+        <div><strong id="seconds">—</strong><span>Seconds</span></div>
+      </div>
+    </section>
+    <section class="rsvp" id="rsvp">
+      <p class="eyebrow">Save your seat</p><h2>Will you join us?</h2>
+      <p>Kindly reply by 10 June so we can save a place for you.</p>
+      <form id="rsvp-form">
+        <label>Your name<input name="name" autocomplete="name" required maxlength="80" placeholder="Full name"></label>
+        <label>Email address<input name="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+        <label>Will you attend?<select name="attendance" required><option value="">Choose an answer</option><option>Yes, I'll be there</option><option>Sorry, I can't make it</option></select></label>
+        <button class="button" type="submit">Send RSVP</button>
+        <p class="form-message" id="form-message" role="status"></p>
+      </form>
+    </section>
+  </main>
+  <footer><span>A DAY TO CELEBRATE</span><span>Made with love · 2027</span></footer>
+</body>
+</html>

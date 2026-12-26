@@ -1,0 +1,32 @@
+{
+  "name": "mobile-onboarding-flow",
+  "title": "Mobile app onboarding flow",
+  "industry": "Mobile apps",
+  "category": "Onboarding",
+  "purpose": "A welcoming three-step onboarding sequence with progress, benefits and an accessible demo CTA.",
+  "themePreset": "saas-indigo",
+  "tags": [
+    "mobile",
+    "onboarding",
+    "welcome",
+    "setup",
+    "responsive"
+  ],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 980,
+  "responsive": "Optimised for narrow mobile screens and desktop preview.",
+  "accessibility": [
+    "Progress is described in text, not colour alone.",
+    "Actions have descriptive labels.",
+    "All profile details and setup steps are fictional placeholders."
+  ],
+  "avoid": [
+    "This is a presentation-only onboarding screen; it does not create an account.",
+    "Do not collect identity documents or sensitive profile information in this sample flow."
+  ],
+  "html": "<div class=\"page onboarding\"><header><div class=\"brand\">NORTHSTAR</div><span>Already have an account? <a href=\"#signin\">Sign in</a></span></header><main><section class=\"welcome\"><div class=\"visual\"><div class=\"orbit orbit-one\"></div><div class=\"orbit orbit-two\"></div><div class=\"phone\"><div class=\"phone-top\"></div><div class=\"phone-card\"><small>YOUR WEEKLY OVERVIEW</small><strong>Everything in one place.</strong><div class=\"mini-bars\"><i></i><i></i><i></i><i></i><i></i></div></div><div class=\"phone-row\"></div><div class=\"phone-row short\"></div></div></div><div class=\"copy\"><p class=\"eyebrow\">A better way to stay on top</p><h1>Make space for what matters.</h1><p class=\"muted\">Bring your projects, plans and progress together with a calmer daily workflow.</p><div class=\"progress\"><span class=\"done\"></span><span></span><span></span></div><small class=\"step-label\">Step 1 of 3 · Welcome</small><ul><li>One clear view of your priorities</li><li>Simple tools that work together</li><li>Progress you can understand at a glance</li></ul><button type=\"button\">Continue demo setup</button><p class=\"note\">Preview only · No account will be created.</p></div></section><section class=\"steps\"><article><b>01</b><strong>Get organised</strong><small>Bring your work into one place.</small></article><article><b>02</b><strong>Make it yours</strong><small>Choose the views that fit your day.</small></article><article><b>03</b><strong>Move forward</strong><small>See progress and next steps clearly.</small></article></section><footer>NORTHSTAR <span>Product onboarding concept · Demo content</span></footer></main></div>",
+  "css": "*{box-sizing:border-box}.page{max-width:1120px;margin:auto;padding:clamp(18px,3vw,40px);color:var(--gk-color-ink)}header,footer{display:flex;justify-content:space-between;align-items:center;gap:12px}header{padding:12px 0 18px;border-bottom:1px solid var(--gk-color-line);font-size:.78rem;color:var(--gk-color-inkMuted)}header a{color:var(--gk-color-accent);font-weight:700}.brand{font-weight:900;letter-spacing:.16em;color:var(--gk-color-ink)}.welcome{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:clamp(24px,5vw,70px);padding:55px 0}.visual{position:relative;display:grid;place-items:center;min-height:420px;border-radius:25px;background:linear-gradient(145deg,#e8e9ff,#f5f3ff);overflow:hidden}.orbit{position:absolute;border:1px solid #bcbaf0;border-radius:50%;width:330px;height:330px}.orbit-two{width:430px;height:430px;border-color:#d1cff8}.phone{position:relative;width:210px;height:350px;border:8px solid #20233e;border-radius:28px;background:#fff;padding:20px 13px;box-shadow:0 22px 40px #29275135}.phone-top{height:8px;width:55px;border-radius:20px;background:#d8d9e7;margin:0 auto 30px}.phone-card{display:grid;gap:12px;padding:17px;border-radius:14px;background:#5d57b4;color:#fff}.phone-card small{font-size:.55rem;opacity:.8}.phone-card strong{font-size:1rem;line-height:1.3}.mini-bars{display:flex;align-items:end;gap:6px;height:45px}.mini-bars i{display:block;width:17px;border-radius:4px;background:#c1c0ff;height:45%}.mini-bars i:nth-child(2){height:75%}.mini-bars i:nth-child(3){height:56%}.mini-bars i:nth-child(4){height:90%}.mini-bars i:nth-child(5){height:65%}.phone-row{height:34px;margin-top:15px;border-radius:8px;background:#f0eff9}.phone-row.short{width:65%;margin-top:8px}.copy{max-width:480px}.eyebrow{text-transform:uppercase;font-size:.7rem;letter-spacing:.13em;font-weight:800;color:var(--gk-color-accent)}h1{font-size:clamp(2rem,4.5vw,3.5rem);letter-spacing:-.06em;line-height:1.05;margin:9px 0 15px}.muted{color:var(--gk-color-inkMuted);line-height:1.6}.progress{display:flex;gap:7px;margin:24px 0 8px}.progress span{height:5px;flex:1;border-radius:99px;background:var(--gk-color-surfaceAlt)}.progress .done{background:var(--gk-color-accent)}.step-label{font-size:.7rem;color:var(--gk-color-inkMuted)}ul{display:grid;gap:10px;padding:0;margin:24px 0;list-style:none;font-size:.84rem}li:before{content:'✓';color:var(--gk-color-success);font-weight:900;margin-right:10px}button{width:100%;min-height:48px;border:0;border-radius:10px;background:var(--gk-color-accent);color:var(--gk-color-onAccent);font:inherit;font-weight:800}.note{text-align:center;font-size:.68rem;color:var(--gk-color-inkMuted)}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.steps article{display:grid;gap:8px;padding:18px;border:1px solid var(--gk-color-line);border-radius:13px;background:var(--gk-color-surface)}.steps b{color:var(--gk-color-accent)}.steps small{color:var(--gk-color-inkMuted)}footer{padding-top:24px;margin-top:25px;border-top:1px solid var(--gk-color-line);font-size:.72rem;color:var(--gk-color-inkMuted)}@media(max-width:760px){header,footer{align-items:flex-start;flex-direction:column}.welcome{grid-template-columns:1fr;padding:28px 0;gap:26px}.visual{min-height:350px}.phone{transform:scale(.88)}.steps{grid-template-columns:1fr}}"
+}

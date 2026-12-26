@@ -4,9 +4,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.ClipboardManager;
+import android.content.ClipData;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.graphics.Insets;
 import android.net.Uri;
+import android.net.http.SslCertificate;
+import android.net.http.SslError;
 import android.os.Bundle;
 import android.os.Build;
 import android.security.keystore.KeyGenParameterSpec;
@@ -19,6 +24,9 @@ import android.view.WindowInsets;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.JavascriptInterface;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -33,12 +41,24 @@ import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.Inet4Address;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.security.cert.Certificate;
+import java.security.cert.CertificateException;
+import java.security.cert.X509Certificate;
+import java.util.Locale;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 import java.util.Base64;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -53,8 +73,10 @@ public final class MainActivity extends Activity {
     private static final String TOKEN_KEY = "encrypted_session";
     private static final String IP_KEY = "paired_laptop_ip";
     private static final String PORT_KEY = "paired_laptop_port";
+    private static final String FINGERPRINT_KEY = "pinned_laptop_fingerprint";
     private static final String KEY_ALIAS = "WorkspaceGoks.Companion.SessionKey";
-    private static final int DEFAULT_PORT = 8765;
+    private static final int DEFAULT_PORT = 8766;
+    private String activeFingerprint = "";
 
     private final ExecutorService network = Executors.newSingleThreadExecutor();
     private SharedPreferences preferences;
@@ -189,7 +211,7 @@ public final class MainActivity extends Activity {
         laptopLabel.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         card.addView(laptopLabel);
 
-        ipInput = input("Example: 192.168.1.20:8765", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        ipInput = input("https://192.168.1.20:8766", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         String savedIp = preferences.getString(IP_KEY, "");
         if (!savedIp.isEmpty()) ipInput.setText(savedIp);
         LinearLayout.LayoutParams fieldParams = params(-1, -2);
@@ -220,22 +242,27 @@ public final class MainActivity extends Activity {
         card.addView(reopen, reopenParams);
         String rememberedIp = preferences.getString(IP_KEY, "");
         String rememberedToken = readToken();
+        String rememberedFingerprint = readFingerprint();
         activePort = preferences.getInt(PORT_KEY, DEFAULT_PORT);
-        reopen.setEnabled(!rememberedIp.isEmpty() && rememberedToken != null);
-        reopen.setOnClickListener(v -> openLaptop(rememberedIp, activePort, rememberedToken));
+        reopen.setEnabled(!rememberedIp.isEmpty() && rememberedToken != null
+            && rememberedFingerprint != null && !rememberedFingerprint.isEmpty());
+        reopen.setOnClickListener(v -> openLaptop(rememberedIp, activePort, rememberedToken, rememberedFingerprint));
 
         connectionStatus = text(
-            "On your laptop: open Workbench → Connections → Connect your phone to this laptop → Enable phone pairing.",
+            "On your laptop: open Workbench → Connections → Enable phone pairing. Enter the HTTPS address and compare the SHA-256 fingerprint before sending the pairing code.",
             13, 0xFF60747B);
         connectionStatus.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams statusParams = params(-1, -2);
         statusParams.topMargin = dp(16);
         card.addView(connectionStatus, statusParams);
+        String savedFingerprint = preferences.getString(FINGERPRINT_KEY, "");
+        if (readToken() != null && savedFingerprint.isEmpty()) {
+            connectionStatus.setText("Your saved session predates encrypted pairing. On the laptop, disable and re-enable phone pairing, then pair again using HTTPS and the displayed certificate fingerprint.");
+        }
 
         TextView privacy = text(
-            "Access is off until you pair. The phone receives no broad storage, contacts or location permission. " +
-            "Files and tools remain controlled by the access level and approval settings inside Workbench. " +
-            "Only use this on a Wi-Fi network you trust.",
+            "The companion uses HTTPS with a certificate fingerprint you compare against the laptop before pairing. " +
+            "Only use this with the fingerprint displayed in Workbench. The phone receives no broad storage, contacts or location permission.",
             13, 0xFF60747B);
         privacy.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams privacyParams = params(-1, -2);
@@ -258,11 +285,27 @@ public final class MainActivity extends Activity {
         String rawAddress = ipInput.getText().toString().trim();
         String ip = rawAddress;
         int port = DEFAULT_PORT;
-        int separator = rawAddress.lastIndexOf(':');
-        if (separator > 0) {
-            ip = rawAddress.substring(0, separator).trim();
-            try { port = Integer.parseInt(rawAddress.substring(separator + 1).trim()); }
-            catch (NumberFormatException ignored) { port = -1; }
+        try {
+            if (rawAddress.contains("://")) {
+                Uri parsed = Uri.parse(rawAddress);
+                if (!"https".equalsIgnoreCase(parsed.getScheme())
+                    || parsed.getUserInfo() != null
+                    || (parsed.getPath() != null && !parsed.getPath().isEmpty() && !"/".equals(parsed.getPath()))
+                    || parsed.getQuery() != null || parsed.getFragment() != null) {
+                    throw new IllegalArgumentException("Enter the HTTPS address shown by Workbench, without a path or query.");
+                }
+                ip = parsed.getHost();
+                port = parsed.getPort() > 0 ? parsed.getPort() : DEFAULT_PORT;
+            } else {
+                int separator = rawAddress.lastIndexOf(':');
+                if (separator > 0) {
+                    ip = rawAddress.substring(0, separator).trim();
+                    port = Integer.parseInt(rawAddress.substring(separator + 1).trim());
+                }
+            }
+        } catch (Exception ignored) {
+            ip = "";
+            port = -1;
         }
         String code = pinInput.getText().toString().trim();
         if (!isPrivateIpv4(ip) || port < 1 || port > 65535) {
@@ -276,10 +319,10 @@ public final class MainActivity extends Activity {
         final String selectedIp = ip;
         final int selectedPort = port;
         new AlertDialog.Builder(this)
-            .setTitle("Allow laptop connection?")
-            .setMessage("WorkspaceGoks Companion will connect to " + selectedIp + ":" + selectedPort + " on your private Wi-Fi and open the Workbench session you approve with the pairing code. Continue?")
+            .setTitle("Inspect laptop identity")
+            .setMessage("Before sending your pairing code, the companion will read the laptop's public TLS certificate fingerprint. You must compare it with the fingerprint shown in Workbench Connections.")
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Allow connection", (dialog, which) -> pairWithLaptop(selectedIp, selectedPort, code))
+            .setPositiveButton("Read fingerprint", (dialog, which) -> inspectLaptopIdentity(selectedIp, selectedPort, code))
             .show();
     }
 
@@ -297,17 +340,117 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void pairWithLaptop(String ip, int port, String code) {
+    private void inspectLaptopIdentity(String ip, int port, String code) {
         connectButton.setEnabled(false);
-        connectionStatus.setText("Requesting access from your laptop…");
+        connectionStatus.setText("Reading the public laptop certificate. No pairing code is sent yet…");
         network.execute(() -> {
-            HttpURLConnection connection = null;
             try {
-                URL url = new URL("http://" + ip + ":" + port + "/api/remote/pair");
-                connection = (HttpURLConnection) url.openConnection();
+                String fingerprint = inspectLaptopFingerprint(ip, port);
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("Compare laptop fingerprint")
+                    .setMessage("SHA-256 certificate fingerprint:\n\n" + fingerprint +
+                        "\n\nCompare every group with the fingerprint shown on the laptop in Workbench → Connections. Only continue when they match exactly.")
+                    .setNegativeButton("Cancel", (dialog, which) -> connectButton.setEnabled(true))
+                    .setPositiveButton("Fingerprint matches", (dialog, which) ->
+                        pairWithLaptop(ip, port, code, fingerprint))
+                    .setOnCancelListener(dialog -> connectButton.setEnabled(true))
+                    .show());
+            } catch (Exception ex) {
+                runOnUiThread(() -> {
+                    connectionStatus.setText("Could not inspect the laptop's HTTPS certificate: " + ex.getMessage() +
+                        "\nCheck the HTTPS port, Wi-Fi and Windows Firewall.");
+                    connectButton.setEnabled(true);
+                });
+            }
+        });
+    }
+
+    private SSLContext trustAllContext() throws Exception {
+        X509TrustManager trustAll = new X509TrustManager() {
+            @Override public void checkClientTrusted(X509Certificate[] chain, String authType) { }
+            @Override public void checkServerTrusted(X509Certificate[] chain, String authType) { }
+            @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, new TrustManager[]{trustAll}, new SecureRandom());
+        return context;
+    }
+
+    private String certificateFingerprint(byte[] encodedCertificate) throws Exception {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(encodedCertificate);
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < digest.length; i++) {
+            if (i > 0) result.append(':');
+            result.append(String.format(Locale.US, "%02X", digest[i] & 0xFF));
+        }
+        return result.toString();
+    }
+
+    private String inspectLaptopFingerprint(String ip, int port) throws Exception {
+        // This trust-on-first-use handshake sends no HTTP request, cookie or pairing code.
+        SSLContext context = trustAllContext();
+        try (SSLSocket socket = (SSLSocket) context.getSocketFactory().createSocket()) {
+            socket.connect(new InetSocketAddress(ip, port), 7000);
+            socket.setSoTimeout(7000);
+            socket.startHandshake();
+            Certificate[] chain = socket.getSession().getPeerCertificates();
+            if (chain.length == 0) throw new CertificateException("Laptop did not present a certificate.");
+            return certificateFingerprint(chain[0].getEncoded());
+        }
+    }
+
+    private SSLContext pinnedSslContext(String expectedFingerprint) throws Exception {
+        X509TrustManager pinned = new X509TrustManager() {
+            @Override public void checkClientTrusted(X509Certificate[] chain, String authType) { }
+            @Override public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
+                if (chain == null || chain.length == 0) {
+                    throw new CertificateException("Laptop did not present a certificate.");
+                }
+                try {
+                    String actual = certificateFingerprint(chain[0].getEncoded());
+                    if (!expectedFingerprint.equals(actual)) {
+                        throw new CertificateException("Laptop certificate fingerprint changed. Recheck the identity in Workbench before pairing again.");
+                    }
+                } catch (CertificateException ex) {
+                    throw ex;
+                } catch (Exception ex) {
+                    throw new CertificateException("Could not verify the laptop certificate.", ex);
+                }
+            }
+            @Override public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
+        };
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, new TrustManager[]{pinned}, new SecureRandom());
+        return context;
+    }
+
+    private HttpsURLConnection openPinnedConnection(URL url, String expectedFingerprint) throws Exception {
+        HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
+        connection.setSSLSocketFactory(pinnedSslContext(expectedFingerprint).getSocketFactory());
+        // Hostname verification is replaced by an exact SHA-256 certificate pin
+        // that the user compared against the laptop's local Workbench display.
+        connection.setHostnameVerifier((hostname, session) -> {
+            try {
+                Certificate[] chain = session.getPeerCertificates();
+                return chain.length > 0 &&
+                    expectedFingerprint.equals(certificateFingerprint(chain[0].getEncoded()));
+            } catch (Exception ex) {
+                return false;
+            }
+        });
+        connection.setConnectTimeout(7000);
+        connection.setReadTimeout(7000);
+        return connection;
+    }
+
+    private void pairWithLaptop(String ip, int port, String code, String fingerprint) {
+        connectionStatus.setText("Sending the pairing code over the pinned HTTPS connection…");
+        network.execute(() -> {
+            HttpsURLConnection connection = null;
+            try {
+                URL url = new URL("https://" + ip + ":" + port + "/api/remote/pair");
+                connection = openPinnedConnection(url, fingerprint);
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(7000);
-                connection.setReadTimeout(7000);
                 connection.setDoOutput(true);
                 connection.setRequestProperty("Content-Type", "application/json");
                 byte[] body = new JSONObject().put("code", code).toString().getBytes(StandardCharsets.UTF_8);
@@ -321,12 +464,12 @@ public final class MainActivity extends Activity {
                     throw new IllegalStateException(response.optString("error", "Laptop pairing was refused."));
                 }
                 String token = response.getString("token");
-                savePairing(ip, port, token);
-                runOnUiThread(() -> openLaptop(ip, port, token));
+                savePairing(ip, port, token, fingerprint);
+                runOnUiThread(() -> openLaptop(ip, port, token, fingerprint));
             } catch (Exception ex) {
                 runOnUiThread(() -> {
                     connectionStatus.setText("Could not connect: " + ex.getMessage() +
-                        "\nCheck the IP, code, same Wi-Fi and Windows Firewall private-network prompt.");
+                        "\nCheck the HTTPS port, fingerprint, pairing code and same Wi-Fi network.");
                     connectButton.setEnabled(true);
                 });
             } finally {
@@ -345,10 +488,12 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void savePairing(String ip, int port, String token) throws Exception {
+    private void savePairing(String ip, int port, String token, String fingerprint) throws Exception {
         String encrypted = encrypt(token);
-        preferences.edit().putString(IP_KEY, ip).putInt(PORT_KEY, port).putString(TOKEN_KEY, encrypted).apply();
+        preferences.edit().putString(IP_KEY, ip).putInt(PORT_KEY, port)
+            .putString(TOKEN_KEY, encrypted).putString(FINGERPRINT_KEY, fingerprint).apply();
         activePort = port;
+        activeFingerprint = fingerprint;
     }
 
     private String readToken() {
@@ -356,9 +501,13 @@ public final class MainActivity extends Activity {
             String saved = preferences.getString(TOKEN_KEY, null);
             return saved == null ? null : decrypt(saved);
         } catch (Exception ex) {
-            preferences.edit().remove(TOKEN_KEY).apply();
+            preferences.edit().remove(TOKEN_KEY).remove(FINGERPRINT_KEY).apply();
             return null;
         }
+    }
+
+    private String readFingerprint() {
+        return preferences.getString(FINGERPRINT_KEY, "");
     }
 
     private SecretKey getSecretKey() throws Exception {
@@ -393,20 +542,21 @@ public final class MainActivity extends Activity {
         return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
     }
 
-    private void openLaptop(String ip, int port, String token) {
+    private void openLaptop(String ip, int port, String token, String fingerprint) {
         activePort = port;
-        String baseUrl = "http://" + ip + ":" + port;
+        activeFingerprint = fingerprint;
+        String baseUrl = "https://" + ip + ":" + port;
         CookieManager cookies = CookieManager.getInstance();
         cookies.setAcceptCookie(true);
         cookies.removeAllCookies(removed -> cookies.setCookie(
-            baseUrl, "goks_session=" + token + "; Path=/; HttpOnly; SameSite=Strict",
+            baseUrl, "goks_session=" + token + "; Path=/; Secure; HttpOnly; SameSite=Strict",
             saved -> {
                 cookies.flush();
-                runOnUiThread(() -> showWorkspace(ip, port, baseUrl));
+                runOnUiThread(() -> showWorkspace(ip, port, baseUrl, fingerprint));
             }));
     }
 
-    private void showWorkspace(String ip, int port, String baseUrl) {
+    private void showWorkspace(String ip, int port, String baseUrl, String fingerprint) {
         root = column();
         root.setBackgroundColor(0xFFF4F7F8);
 
@@ -424,42 +574,128 @@ public final class MainActivity extends Activity {
 
         webView = new WebView(this);
         webView.setBackgroundColor(0xFFF4F7F8);
-        webView.getSettings().setJavaScriptEnabled(true);
-        webView.getSettings().setDomStorageEnabled(true);
-        webView.getSettings().setLoadsImagesAutomatically(true);
-        webView.getSettings().setSupportZoom(false);
+        WebSettings webSettings = webView.getSettings();
+        webSettings.setJavaScriptEnabled(true);
+        webSettings.setDomStorageEnabled(true);
+        webSettings.setLoadsImagesAutomatically(true);
+        webSettings.setSupportZoom(false);
+        webSettings.setAllowFileAccess(false);
+        webSettings.setAllowContentAccess(false);
+        webSettings.setAllowFileAccessFromFileURLs(false);
+        webSettings.setAllowUniversalAccessFromFileURLs(false);
+        webSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            webSettings.setSafeBrowsingEnabled(true);
+        }
         webView.setWebChromeClient(new WebChromeClient());
+        // The WebView only keeps the pinned, paired laptop origin in-app.
+        // Expose the phone clipboard there so its Paste/Copy controls work
+        // even when Android WebView denies the browser clipboard API.
+        webView.addJavascriptInterface(new CompanionClipboardBridge(), "GoksNativeClipboard");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (uri.getHost() != null && uri.getHost().equals(ip) && uri.getPort() == port) return false;
-                try {
-                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri));
-                } catch (Exception ignored) { }
+                boolean sameLaptop = "https".equalsIgnoreCase(uri.getScheme())
+                    && ip.equals(uri.getHost()) && uri.getPort() == port;
+                if (sameLaptop) return false;
+                if ("https".equalsIgnoreCase(uri.getScheme())) {
+                    try {
+                        startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, uri));
+                    } catch (Exception ignored) { }
+                }
                 return true;
+            }
+
+            @Override
+            public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
+                try {
+                    Bundle certificateState = SslCertificate.saveState(error.getCertificate());
+                    byte[] encoded = certificateState.getByteArray("x509-certificate");
+                    if (encoded != null && fingerprint.equals(certificateFingerprint(encoded))) {
+                        handler.proceed();
+                    } else {
+                        handler.cancel();
+                    }
+                } catch (Exception ex) {
+                    handler.cancel();
+                }
             }
         });
         root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         applySafeAreaInsets(root);
-        disconnect.setOnClickListener(v -> disconnectFromLaptop(ip, port, readToken()));
+        disconnect.setOnClickListener(v -> disconnectFromLaptop(ip, port, readToken(), fingerprint));
         webView.loadUrl(baseUrl + "/");
     }
 
-    private void disconnectFromLaptop(String ip, int port, String token) {
+    private final class CompanionClipboardBridge {
+        private static final int MAX_CLIPBOARD_CHARS = 2 * 1024 * 1024;
+
+        @JavascriptInterface
+        public boolean copyText(String value) {
+            if (value == null || value.length() > MAX_CLIPBOARD_CHARS) return false;
+            try {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard == null) return false;
+                clipboard.setPrimaryClip(ClipData.newPlainText("WorkspaceGoks", value));
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Copied to clipboard", Toast.LENGTH_SHORT).show());
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public boolean shareText(String value) {
+            if (value == null || value.trim().isEmpty() || value.length() > MAX_CLIPBOARD_CHARS) return false;
+            try {
+                Intent send = new Intent(Intent.ACTION_SEND);
+                send.setType("text/plain");
+                send.putExtra(Intent.EXTRA_TEXT, value);
+                Intent chooser = Intent.createChooser(send, "Share from WorkspaceGoks");
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(chooser);
+                    } catch (RuntimeException ignored) {
+                        Toast.makeText(MainActivity.this, "No share app is available", Toast.LENGTH_SHORT).show();
+                    }
+                });
+                return true;
+            } catch (RuntimeException ignored) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public String readText() {
+            try {
+                ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard == null || !clipboard.hasPrimaryClip()) return "";
+                ClipData clip = clipboard.getPrimaryClip();
+                if (clip == null || clip.getItemCount() == 0) return "";
+                CharSequence value = clip.getItemAt(0).coerceToText(MainActivity.this);
+                if (value == null) return "";
+                return value.length() > MAX_CLIPBOARD_CHARS
+                    ? value.subSequence(0, MAX_CLIPBOARD_CHARS).toString()
+                    : value.toString();
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+    }
+
+    private void disconnectFromLaptop(String ip, int port, String token, String fingerprint) {
         new AlertDialog.Builder(this)
             .setTitle("Disconnect from laptop?")
             .setMessage("This removes the companion's saved session and revokes this phone's pairing on the laptop.")
             .setNegativeButton("Stay connected", null)
             .setPositiveButton("Disconnect", (dialog, which) -> network.execute(() -> {
                 try {
-                    if (token != null) {
-                        URL url = new URL("http://" + ip + ":" + port + "/api/remote/unpair");
-                        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+                    if (token != null && fingerprint != null && !fingerprint.isEmpty()) {
+                        URL url = new URL("https://" + ip + ":" + port + "/api/remote/unpair");
+                        HttpsURLConnection connection = openPinnedConnection(url, fingerprint);
                         connection.setRequestMethod("POST");
-                        connection.setConnectTimeout(4000);
-                        connection.setReadTimeout(4000);
                         connection.setDoOutput(true);
                         connection.setRequestProperty("Cookie", "goks_session=" + token);
                         connection.setRequestProperty("Content-Type", "application/json");
@@ -470,7 +706,8 @@ public final class MainActivity extends Activity {
                         connection.disconnect();
                     }
                 } catch (Exception ignored) { }
-                preferences.edit().remove(TOKEN_KEY).remove(IP_KEY).remove(PORT_KEY).apply();
+                preferences.edit().remove(TOKEN_KEY).remove(IP_KEY).remove(PORT_KEY)
+                    .remove(FINGERPRINT_KEY).apply();
                 CookieManager.getInstance().removeAllCookies(removed -> runOnUiThread(this::showConnectScreen));
             }))
             .show();

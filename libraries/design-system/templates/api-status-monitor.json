@@ -1,0 +1,33 @@
+{
+  "name": "api-status-monitor",
+  "title": "API status monitor",
+  "industry": "Developer tools",
+  "category": "Status page",
+  "purpose": "A public status page showing overall service health, current incidents and recent uptime history.",
+  "themePreset": "minimal-studio",
+  "tags": [
+    "api",
+    "status",
+    "monitor",
+    "uptime",
+    "incident",
+    "developer"
+  ],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 1050,
+  "responsive": "Desktop, tablet and mobile layouts.",
+  "accessibility": [
+    "Service state is written in plain text.",
+    "Incident updates include dates and clear descriptions.",
+    "Status is not communicated by colour alone."
+  ],
+  "avoid": [
+    "All service uptime and incident details are made-up demo data.",
+    "Do not connect this sample to a real monitoring service without verifying its API and access rules."
+  ],
+  "html": "<div class=\"status-page\"><header><div class=\"brand\"><span class=\"mark\">S</span><div><strong>STATUS / NORTHSTAR</strong><small>System health</small></div></div><span class=\"updated\">Updated just now · Demo</span></header><main><section class=\"hero\"><span class=\"check\">✓</span><div><h1>All systems operational</h1><p>All services are running normally.</p></div></section><section class=\"services\"><div class=\"service\"><div><strong>Public API</strong><small>Core API requests</small></div><span class=\"state\">Operational</span></div><div class=\"service\"><div><strong>Dashboard</strong><small>Web application</small></div><span class=\"state\">Operational</span></div><div class=\"service\"><div><strong>Authentication</strong><small>Sign-in and sessions</small></div><span class=\"state\">Operational</span></div><div class=\"service\"><div><strong>File storage</strong><small>Uploads and downloads</small></div><span class=\"state\">Operational</span></div><div class=\"service\"><div><strong>Notifications</strong><small>Email and webhooks</small></div><span class=\"state\">Operational</span></div></section><section class=\"panel\"><div class=\"head\"><div><p class=\"eyebrow\">Uptime</p><h2>Last 30 days</h2></div><b>99.98%</b></div><div class=\"bars\"><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:55%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i><i style=\"height:92%\"></i><i style=\"height:95%\"></i><i style=\"height:98%\"></i></div><div class=\"legend\"><span>30 days ago</span><span>Today</span></div></section><section class=\"panel incidents\"><p class=\"eyebrow\">Incident history</p><h2>Recent updates</h2><article><span class=\"dot\"></span><div><strong>No active incidents</strong><small>All services are currently operational.</small></div><time>Today</time></article><article><span class=\"dot resolved\"></span><div><strong>Scheduled maintenance completed</strong><small>Database maintenance · All services restored.</small></div><time>Dec 18</time></article></section><footer>Northstar Status <span>Illustrative status page · Sample uptime values</span></footer></main></div>",
+  "css": "*{box-sizing:border-box}.status-page{max-width:960px;margin:auto;padding:clamp(16px,3vw,38px);color:var(--gk-color-ink)}header,.brand,.hero,.service,.head,.legend,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding-bottom:18px;border-bottom:1px solid var(--gk-color-line)}.brand{justify-content:flex-start}.brand>div{display:grid;gap:3px}.brand strong{font-size:.82rem;letter-spacing:.08em}.brand small,.updated{font-size:.68rem;color:var(--gk-color-inkMuted)}.mark,.check{display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:var(--gk-color-surfaceAlt);color:var(--gk-color-accent);font-weight:900}.hero{justify-content:flex-start;margin:28px 0;padding:19px;border:1px solid var(--gk-color-line);border-radius:12px;background:var(--gk-color-surface)}.check{width:44px;height:44px;border-radius:50%;background:#e4f5eb;color:#237b50;font-size:1.2rem}.hero h1{font-size:clamp(1.3rem,3vw,1.8rem);margin:0}.hero p{margin:5px 0 0;color:var(--gk-color-inkMuted);font-size:.82rem}.services,.panel{border:1px solid var(--gk-color-line);border-radius:12px;background:var(--gk-color-surface)}.services{padding:0 17px}.service{padding:15px 0;border-bottom:1px solid var(--gk-color-line)}.service:last-child{border:0}.service strong{font-size:.82rem}.service small{display:block;color:var(--gk-color-inkMuted);margin-top:4px;font-size:.7rem}.state{font-size:.7rem;color:var(--gk-color-success);font-weight:800}.panel{padding:18px;margin-top:14px}.eyebrow{text-transform:uppercase;font-size:.68rem;letter-spacing:.13em;font-weight:800;color:var(--gk-color-accent)}h2{font-size:.95rem;margin:4px 0}.head b{font-size:1.2rem}.bars{height:75px;display:flex;gap:3px;align-items:end;margin-top:18px}.bars i{flex:1;min-width:2px;border-radius:3px 3px 0 0;background:var(--gk-color-success);opacity:.82}.legend{font-size:.65rem;color:var(--gk-color-inkMuted);padding-top:8px}.incidents article{display:flex;align-items:flex-start;gap:10px;padding:14px 0;border-top:1px solid var(--gk-color-line)}.incidents article div{flex:1}.incidents strong{font-size:.78rem}.incidents small{display:block;color:var(--gk-color-inkMuted);font-size:.7rem;margin-top:4px}.incidents time{font-size:.68rem;color:var(--gk-color-inkMuted)}.dot{width:9px;height:9px;border-radius:50%;background:var(--gk-color-success);margin-top:4px}.dot.resolved{background:var(--gk-color-accent)}footer{margin-top:22px;padding-top:15px;border-top:1px solid var(--gk-color-line);font-size:.68rem;color:var(--gk-color-inkMuted)}@media(max-width:560px){header,footer{align-items:flex-start;flex-direction:column}.service{align-items:flex-start}.hero{align-items:flex-start}.services{padding:0 12px}}"
+}

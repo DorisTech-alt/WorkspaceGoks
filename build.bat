@@ -23,7 +23,14 @@ if errorlevel 1 goto fail
 python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon assets\workbench.ico ^
   --add-data "static;static" --add-data "skills;skills" --add-data "knowledge;knowledge" --add-data "libraries;libraries" --add-data "governance;governance" --add-data "mcp.example.json;." --add-data "GOVERNANCE.md;." ^
   --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil ^
-  app.py
+  --add-data "PRODUCT-RIGHTS.md;." --version-file version_info.txt app.py
+if errorlevel 1 goto fail
+
+if not exist "Dockerfile.academy-python" goto fail
+if not exist "PYTHON_PRACTICE_SETUP.md" goto fail
+copy /y "Dockerfile.academy-python" "dist\Workbench\Dockerfile.academy-python" >nul
+if errorlevel 1 goto fail
+copy /y "PYTHON_PRACTICE_SETUP.md" "dist\Workbench\PYTHON_PRACTICE_SETUP.md" >nul
 if errorlevel 1 goto fail
 
 set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"

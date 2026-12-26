@@ -1,0 +1,15 @@
+{
+  "name": "beauty-storefront",
+  "title": "Luma beauty shop website",
+  "category": "Beauty and e-commerce",
+  "purpose": "A responsive multi-page beauty storefront with home, shop, about and contact pages, mobile menu and demo shopping-bag interaction.",
+  "files": [
+    "index.html",
+    "shop.html",
+    "about.html",
+    "contact.html",
+    "styles.css",
+    "script.js",
+    "README.md"
+  ]
+}

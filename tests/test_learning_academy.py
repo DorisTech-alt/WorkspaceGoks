@@ -66,6 +66,53 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn('sandbox="allow-scripts"', html)
         self.assertIn('id="academy-code-preview"', html)
         self.assertIn("Content-Security-Policy", script)
+        for directive in ("connect-src", "form-action", "object-src", "base-uri", "frame-src"):
+            with self.subTest(csp_directive=directive):
+                self.assertIn(directive, script)
+        self.assertNotIn('sandbox="allow-scripts allow-same-origin"', html)
+
+
+    def test_practice_tools_are_limited_to_supported_course_types(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        self.assertIn('webPractice.hidden=!["html","css","javascript"].includes(c.id)', script)
+        self.assertIn('sqlPractice.hidden=c.id!=="sql"', script)
+        self.assertIn('pythonPractice.hidden=!["python","data-science","machine-learning"].includes(c.id)', script)
+
+
+    def test_advanced_machine_learning_course_covers_real_world_evaluation(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        for topic in ("Confusion matrix and classification metrics",
+                      "Cross-validation and data pipelines",
+                      "Class imbalance and decision thresholds",
+                      "Deployment, drift and model monitoring"):
+            with self.subTest(topic=topic):
+                self.assertIn(topic, script)
+        self.assertIn("precision_recall_curve", script)
+        self.assertIn("cross_val_score", script)
+
+    def test_quizzes_explain_answers_and_projects_have_assessable_rubrics(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        for feature in ("quizExplanations", "academy-quiz-scores:v1", "academy-quiz-feedback",
+                        "projectRubrics", "data-rubric", "data-evidence"):
+            with self.subTest(feature=feature):
+                self.assertIn(feature, script)
+        css = (ROOT / "static" / "learning-academy.css").read_text(encoding="utf-8")
+        self.assertIn(".academy-rubric", css)
+
+    def test_python_practice_is_available_for_data_science_and_machine_learning(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        self.assertIn('"data-science","machine-learning"', script)
+        self.assertIn("pythonStarters", script)
+        self.assertIn('saved["python:"+c.id]', script)
+
+    def test_sql_course_and_read_only_practice_are_available(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id:"sql",title:"SQL and databases"', script)
+        self.assertIn('id="academy-sql-editor"', html)
+        self.assertIn('id="academy-run-sql"', html)
+        self.assertIn('fetch("/api/academy/sql"', script)
+        self.assertIn("Only SELECT queries", (ROOT / "academy_sql.py").read_text(encoding="utf-8"))
 
 if __name__ == "__main__":
     unittest.main()

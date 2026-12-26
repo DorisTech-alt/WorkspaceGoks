@@ -1,0 +1,112 @@
+name: Publish verified release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to publish (for example v1.4.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the requested release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+
+      - name: Validate tag and matching release metadata
+        id: target
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Use a version tag such as v1.4.0."; exit 1; }
+          TARGET_SHA="$(git rev-parse "$RELEASE_TAG^{commit}")"
+          git show "$RELEASE_TAG:static/release.json" > "$RUNNER_TEMP/release.json"
+          python - "$RUNNER_TEMP/release.json" "$RELEASE_TAG" <<'PY'
+          import json, pathlib, sys
+          metadata = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+          expected = sys.argv[2][1:]
+          if metadata.get("version") != expected:
+              raise SystemExit(f"Tag version {expected} does not match app metadata {metadata.get('version')!r}.")
+          PY
+          echo "sha=$TARGET_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Require successful Windows, Android and compatibility checks for this exact commit
+        id: runs
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh run list --workflow build-windows.yml --commit "$TARGET_SHA" --json databaseId,headSha,status,conclusion --limit 50 > "$RUNNER_TEMP/windows-runs.json"
+          gh run list --workflow android-companion.yml --commit "$TARGET_SHA" --json databaseId,headSha,status,conclusion --limit 50 > "$RUNNER_TEMP/android-runs.json"
+          gh run list --workflow quality.yml --commit "$TARGET_SHA" --json databaseId,headSha,status,conclusion --limit 50 > "$RUNNER_TEMP/quality-runs.json"
+          python - "$RUNNER_TEMP/windows-runs.json" "$RUNNER_TEMP/android-runs.json" "$RUNNER_TEMP/quality-runs.json" "$TARGET_SHA" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, pathlib, sys
+          target = sys.argv[4]
+          selected = []
+          required = (
+              ("windows_run_id", sys.argv[1]),
+              ("android_run_id", sys.argv[2]),
+              ("quality_run_id", sys.argv[3]),
+          )
+          for name, filename in required:
+              runs = json.loads(pathlib.Path(filename).read_text())
+              matches = [r for r in runs if r.get("headSha") == target and r.get("status") == "completed" and r.get("conclusion") == "success"]
+              if not matches:
+                  raise SystemExit(f"No successful {name.replace('_run_id', '')} build exists for commit {target}.")
+              selected.append((name, str(matches[0]["databaseId"])))
+          for name, value in selected:
+              print(f"{name}={value}")
+          PY
+
+      - name: Download tested build artifacts
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINDOWS_RUN_ID: ${{ steps.runs.outputs.windows_run_id }}
+          ANDROID_RUN_ID: ${{ steps.runs.outputs.android_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets/windows-setup release-assets/windows-portable release-assets/android
+          gh run download "$WINDOWS_RUN_ID" --name Workbench-Windows-Setup --dir release-assets/windows-setup
+          gh run download "$WINDOWS_RUN_ID" --name Workbench-Windows-Portable --dir release-assets/windows-portable
+          gh run download "$ANDROID_RUN_ID" --name WorkspaceGoks-Android-Release --dir release-assets/android
+          test -s release-assets/windows-setup/WorkbenchSetup.exe
+          test -s release-assets/android/app-release.apk
+          test -n "$(find release-assets/windows-portable -type f -print -quit)"
+          cp release-assets/windows-setup/WorkbenchSetup.exe release-assets/WorkspaceGoks-Setup.exe
+          cp release-assets/android/app-release.apk release-assets/WorkspaceGoks-Companion.apk
+          (cd release-assets/windows-portable && zip -qr ../WorkspaceGoks-Windows-Portable.zip .)
+          (cd release-assets && sha256sum WorkspaceGoks-Setup.exe WorkspaceGoks-Companion.apk WorkspaceGoks-Windows-Portable.zip > SHA256SUMS.txt)
+
+      - name: Publish or update the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          assets=(
+            release-assets/WorkspaceGoks-Setup.exe
+            release-assets/WorkspaceGoks-Windows-Portable.zip
+            release-assets/WorkspaceGoks-Companion.apk
+            release-assets/SHA256SUMS.txt
+          )
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" --verify-tag --title "WorkspaceGoks $RELEASE_TAG" --generate-notes
+          fi

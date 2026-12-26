@@ -1,10 +1,16 @@
 name: Quality checks
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
       - main
       - qa/ui-layout-quality
+      - qa/*
+      - feat/*
   pull_request:
     branches:
       - main
@@ -33,19 +39,66 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Check browser JavaScript syntax
+        run: |
+          node --check static/design-studio.js
+          node --check static/subagents.js
+          node --check static/learning-academy.js
+
       - name: Install application and browser-test dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt playwright
 
       - name: Compile Python sources
-        run: python -m compileall -q .
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m compileall -q . 2>&1 | tee "$RUNNER_TEMP/compile.log"
 
       - name: Run unit and regression tests
-        run: python -m unittest discover -s tests -v
+        shell: bash
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/unittest.log"
+
+      - name: Build isolated Academy data science image
+        run: docker build --pull -f docker/academy-python/Dockerfile -t workspacegoks-academy-python:3.12 .
+
+      - name: Run isolated Academy data science integration test
+        shell: bash
+        run: |
+          python - <<'PY'
+          import academy_python
+
+          status = academy_python.runner_status()
+          if not status["available"]:
+              raise SystemExit(status["message"])
+
+          code = """import numpy as np
+          import pandas as pd
+          from scipy import stats
+          from sklearn.tree import DecisionTreeClassifier
+
+          frame = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})
+          print(frame.groupby("region")["revenue"].sum().to_dict())
+          print("Mean:", float(np.mean([1, 2, 3])))
+          print("Median:", float(stats.sem([1, 2, 3])))
+          model = DecisionTreeClassifier(random_state=42).fit([[0], [1], [2], [3]], [0, 0, 1, 1])
+          print("Prediction:", int(model.predict([[2]])[0]))
+          """
+
+          result = academy_python.run_student_code(code)
+          if result["exit_code"] != 0 or "North" not in result["stdout"] or "Prediction:" not in result["stdout"]:
+              raise SystemExit(f"Isolated data science exercise failed: {result}")
+          print("Isolated Python runner executed pandas, NumPy, SciPy and scikit-learn successfully.")
+          PY
 
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
+
+      - name: Verify Studio handoff, chat history and exported website
+        run: python .github/scripts/site_chat_smoke.py
 
       - name: Run responsive browser and preview checks
         env:
@@ -59,6 +112,44 @@ jobs:
           name: workbench-ui-quality-screenshots
           path: ${{ runner.temp }}/ui-artifacts/
           if-no-files-found: ignore
+
+      - name: Upload Python diagnostic logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbench-python-diagnostics
+          path: |
+            ${{ runner.temp }}/compile.log
+            ${{ runner.temp }}/unittest.log
+          if-no-files-found: ignore
+
+  flutter-starter:
+    name: Flutter starter analysis and widget tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.29.0"
+          channel: stable
+          cache: true
+          cache-key: flutter-starter
+
+      - name: Resolve Flutter dependencies
+        working-directory: libraries/design-system/projects/flutter-beauty-store
+        run: flutter pub get
+
+      - name: Analyze Flutter source
+        working-directory: libraries/design-system/projects/flutter-beauty-store
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter widget tests
+        working-directory: libraries/design-system/projects/flutter-beauty-store
+        run: flutter test --no-pub
 
   android-debug-apk:
     name: Android compatibility build
@@ -84,7 +175,18 @@ jobs:
 
       - name: Build debug APK and run Android lint
         working-directory: android-companion
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon --stacktrace :app:assembleDebug :app:lintDebug 2>&1 | tee "$RUNNER_TEMP/android-gradle.log"
+
+      - name: Upload Android build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbench-android-build-diagnostics
+          path: ${{ runner.temp }}/android-gradle.log
+          if-no-files-found: ignore
 
       - name: Verify APK package and Android API compatibility
         shell: bash
@@ -105,3 +207,47 @@ jobs:
           path: android-companion/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  android-emulator-smoke:
+    name: Install and launch on Android ${{ matrix.api-level }}
+    needs: android-debug-apk
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_I_WANT_MY_TCG: "yes"
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [26, 35]
+    steps:
+      - name: Check out Android smoke-test script
+        uses: actions/checkout@v4
+
+      - name: Download debug APK
+        uses: actions/download-artifact@v4
+        with:
+          name: WorkspaceGoks-Companion-debug
+          path: ./apk
+
+      - name: Install and launch on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.api-level == 35 && 'google_atd' || 'google_apis' }}
+          arch: x86_64
+          profile: pixel_2
+          cores: 4
+          ram-size: 3072M
+          heap-size: 768M
+          emulator-boot-timeout: 1200
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
+          script: bash .github/scripts/android_emulator_smoke.sh "${{ matrix.api-level }}"
+
+      - name: Upload emulator screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: WorkspaceGoks-Android-API-${{ matrix.api-level }}-smoke
+          path: ./workspacegoks-android-api${{ matrix.api-level }}.png
+          if-no-files-found: error
+          retention-days: 14

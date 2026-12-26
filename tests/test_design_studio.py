@@ -100,7 +100,7 @@ class DesignStudioStorageTests(unittest.TestCase):
         })
         with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
             page = zipped.read("index.html").decode()
-            self.assertIn('<article class="studio-product">', page)
+            self.assertIn('<article class="studio-product" data-goks-node-id="product-1">', page)
             self.assertIn('src="assets/product.png"', page)
             self.assertIn("Leather shoulder bag", page)
             self.assertEqual(zipped.read("assets/product.png"), PIXEL_PNG)
@@ -283,6 +283,8 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertIn("<main class=", page)
 
     def test_reusable_components_save_list_and_return_nested_children(self):
+        storage = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(design_studio, 'COMPONENTS', storage))
         record = design_studio.save_component("Premium Hero", "Premium hero", [
             {"id": "hero-sect-001", "type": "section", "text": "Hero"},
             {"id": "hero-head-001", "type": "heading", "text": "A reusable headline", "parent_id": "hero-sect-001"},
@@ -330,6 +332,9 @@ class DesignStudioProviderTests(unittest.TestCase):
             package = json.loads(zipped.read("package.json"))
             self.assertEqual(package["scripts"]["dev"], "vite")
             self.assertEqual(package["scripts"]["build"], "vite build")
+            vercel = json.loads(zipped.read("vercel.json"))
+            self.assertEqual(vercel["buildCommand"], "npm run build")
+            self.assertEqual(vercel["outputDirectory"], "dist")
             self.assertIn("react", package["dependencies"])
             app = zipped.read("src/App.jsx").decode()
             self.assertIn("<SectionBlock", app)
@@ -427,6 +432,126 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertEqual(safe["nodes"], [])
 
 
+
+
+    def test_vue_vite_export_contains_deployable_project_and_local_asset(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            workspace = Path(temporary) / "workspace"
+            asset_dir = workspace / "design-assets"
+            asset_dir.mkdir(parents=True)
+            (asset_dir / "wallet.png").write_bytes(PIXEL_PNG)
+            with patch.dict(os.environ, {"WORKSPACE": str(workspace)}):
+                archive = design_studio.export_vue_document({
+                    "id": "vue-design-0001", "title": "Vue wallet concept",
+                    "nodes": [
+                        {"id": "vue-heading-0001", "type": "heading", "text": "Wallet UI"},
+                        {"id": "vue-image-00001", "type": "image", "src": "/files/design-assets/wallet.png",
+                         "alt": "Wallet illustration"},
+                    ],
+                })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            expected = {
+                "package.json", "vite.config.js", "index.html", "src/main.js",
+                "src/App.vue", "src/styles.css", "design.json", "README.md",
+                "ASSET_CREDITS.md", "DEPLOYMENT.md", "netlify.toml", "vercel.json",
+                "wrangler.toml", "public/_redirects", "public/assets/wallet.png",
+                "electron-main.cjs", "electron-builder.yml", "Dockerfile", "docker-compose.yml",
+                "nginx.conf", "firebase.json", "amplify.yml", "SECURITY.md", ".env.example",
+                ".github/workflows/deploy-pages.yml", ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
+                "public/manifest.webmanifest", "public/service-worker.js", "public/icons/app.svg",
+            }
+            self.assertTrue(expected.issubset(files))
+            package = json.loads(zipped.read("package.json"))
+            self.assertIn("vue", package["dependencies"])
+            self.assertEqual(package["scripts"]["build"], "vite build")
+            self.assertEqual(package["main"], "electron-main.cjs")
+            self.assertEqual(package["scripts"]["desktop:dist"], "npm run build && electron-builder")
+            self.assertIn("electron", package["devDependencies"])
+            self.assertIn('base: "./"', zipped.read("vite.config.js").decode())
+            electron = zipped.read("electron-main.cjs").decode()
+            self.assertIn("contextIsolation: true", electron)
+            self.assertIn("nodeIntegration: false", electron)
+            app = zipped.read("src/App.vue").decode()
+            self.assertIn("Wallet UI", app)
+            self.assertIn("v-html", app)
+            self.assertEqual(zipped.read("public/assets/wallet.png"), PIXEL_PNG)
+            self.assertIn("cloudflare", zipped.read("DEPLOYMENT.md").decode().lower())
+
+    def test_edited_source_export_includes_javascript_and_static_hosting_presets(self):
+        page = (
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<link rel="stylesheet" href="styles.css"></head><body><main>Demo</main></body></html>'
+        )
+        archive = design_studio.export_source_project({
+            "title": "Interactive source demo", "html": page,
+            "css": "body { color: #17232b; }",
+            "js": "document.body.dataset.ready = 'true';",
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            self.assertTrue({
+                "index.html", "styles.css", "script.js", "README.md",
+                "DEPLOYMENT.md", "netlify.toml", "vercel.json",
+                "wrangler.toml", "_redirects",
+                "package.json", "electron-main.cjs", "electron-builder.yml", "Dockerfile",
+                "firebase.json", "amplify.yml", ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
+                "manifest.webmanifest", "service-worker.js", "icons/app.svg", "scripts/prepare-static.mjs",
+            }.issubset(files))
+            exported_html = zipped.read("index.html").decode()
+            self.assertIn('src="script.js" defer', exported_html)
+            self.assertIn("dataset.ready", zipped.read("script.js").decode())
+            self.assertIn('publish = "dist"', zipped.read("netlify.toml").decode())
+            self.assertIn("npx netlify deploy", zipped.read("DEPLOYMENT.md").decode())
+            package = json.loads(zipped.read("package.json"))
+            self.assertEqual(package["scripts"]["build"], "node scripts/prepare-static.mjs")
+            self.assertEqual(package["scripts"]["desktop:dist"], "npm run build && electron-builder")
+            self.assertIn('rel="manifest"', exported_html)
+
+    def test_react_export_contains_static_hosting_presets(self):
+        archive = design_studio.export_react_document({
+            "id": "react-deploy-0001", "title": "React deployment demo",
+            "nodes": [{"id": "react-heading-001", "type": "heading", "text": "Deploy safely"}],
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            self.assertEqual(zipped.namelist().count("DEPLOYMENT.md"), 1)
+            self.assertTrue({"netlify.toml", "vercel.json", "wrangler.toml",
+                             "public/_redirects", "DEPLOYMENT.md"}.issubset(files))
+            self.assertTrue({
+                "netlify.toml", "vercel.json", "wrangler.toml", "public/_redirects",
+                "DEPLOYMENT.md", "Dockerfile", "docker-compose.yml", "electron-main.cjs",
+                "electron-builder.yml", "firebase.json", "amplify.yml",
+                "public/manifest.webmanifest", "public/service-worker.js", "public/icons/app.svg",
+                ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
+            }.issubset(files))
+            package = json.loads(zipped.read("package.json"))
+            self.assertEqual(package["scripts"]["desktop:dist"], "npm run build && electron-builder")
+            self.assertIn("npm run build", zipped.read("DEPLOYMENT.md").decode())
+
+    def test_static_design_export_includes_desktop_and_pwa_configuration(self):
+        archive = design_studio.export_document({
+            "id": "static-software-0001", "title": "Static software export",
+            "nodes": [{"id": "static-heading-001", "type": "heading", "text": "Ready to build"}],
+        })
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            files = set(zipped.namelist())
+            self.assertTrue({
+                "package.json", "index.html", "styles.css", "script.js",
+                "manifest.webmanifest", "service-worker.js", "icons/app.svg",
+                "scripts/prepare-static.mjs", "electron-main.cjs", "electron-builder.yml",
+                "Dockerfile", "docker-compose.yml", "firebase.json", "amplify.yml",
+                ".github/workflows/deploy-pages.yml", ".github/workflows/build-desktop.yml", ".github/workflows/ci.yml",
+            }.issubset(files))
+            package = json.loads(zipped.read("package.json"))
+            self.assertEqual(package["scripts"]["build"], "node scripts/prepare-static.mjs")
+            page = zipped.read("index.html").decode()
+            self.assertIn('rel="manifest"', page)
+            self.assertIn("serviceWorker.register", page)
+            worker = zipped.read("service-worker.js").decode()
+            self.assertIn("CACHE_NAME", worker)
+            self.assertIn("event.respondWith", worker)
+            self.assertIn("npm run desktop:dist", zipped.read("DEPLOYMENT.md").decode())
 
 
 if __name__ == "__main__":
