@@ -1826,11 +1826,13 @@ async function refreshResourceOverview(){
     box.innerHTML='';
     box.append(el('div','nm','This PC · storage and memory'));
     box.append(el('div','ds',`RAM: ${fmtBytes(h.ram_available)} free of ${fmtBytes(h.ram_total)} · Disk: ${fmtBytes(h.disk_free)} free of ${fmtBytes(h.disk_total)}`));
-    box.append(el('div','ds',`Installed in Ollama: ${resourceState.installed_models.length} models · Downloaded GGUF files: ${resourceState.downloaded_models.length} · Safe orphan cache: ${fmtBytes(resourceState.temporary_cleanup.bytes)}`));
+    box.append(el('div','ds',`Installed in Ollama: ${resourceState.installed_models.length} models (${fmtBytes(resourceState.installed_model_bytes)}) · Downloaded GGUF files: ${resourceState.downloaded_models.length} (${fmtBytes(resourceState.downloaded_model_bytes)}) · Safe temporary files: ${fmtBytes(resourceState.temporary_cleanup.bytes)}`));
     $('#memory-saver').checked=!!resourceState.memory_saver;
-    $('#resource-status').textContent=resourceState.loaded_models.length
-      ? 'Currently loaded in RAM: '+resourceState.loaded_models.join(', ')
-      : 'No Ollama model is currently loaded in RAM.';
+    $('#resource-status').textContent=!resourceState.ollama_available
+      ? (resourceState.ollama_error||'Ollama is not running. Start it to manage installed models.')
+      : resourceState.loaded_models.length
+        ? 'Currently loaded in RAM: '+resourceState.loaded_models.join(', ')
+        : (resourceState.loaded_models_error||'Ollama is running. No model is currently loaded in RAM.');
   }catch(error){box.textContent='Storage information unavailable: '+error.message;}
 }
 async function refreshHardware(){
@@ -1920,7 +1922,7 @@ async function refreshInstalledModels(){
   if(!resourceState)await refreshResourceOverview();
   box.innerHTML='';
   const models=resourceState?.installed_models||[];
-  if(!models.length){box.append(el('div','item','No Ollama models installed yet, or Ollama is unavailable.'));return;}
+  if(!models.length){box.append(el('div','item',resourceState?.ollama_available?'No models installed in Ollama yet.':(resourceState?.ollama_error||'Ollama is not running. Start it to view installed models.')));return;}
   models.forEach(model=>{
     const row=el('div','item'),main=el('div','main');
     main.append(el('div','nm',model.name));

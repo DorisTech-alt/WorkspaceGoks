@@ -1470,28 +1470,59 @@ async def resource_overview():
     hardware = model_manager.hardware()
     installed = []
     loaded = []
+    downloaded = model_manager.downloaded_gguf_files()
+    temporary_cleanup = model_manager.temporary_cleanup_preview()
+    ollama_available = False
+    ollama_error = None
+    loaded_models_error = None
+
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            tags_response = await client.get(f"{OLLAMA}/api/tags")
-            tags_response.raise_for_status()
-            installed = [
-                {"name": item.get("name", ""), "size": int(item.get("size") or 0)}
-                for item in tags_response.json().get("models", [])
-                if item.get("name")
-            ]
-            ps_response = await client.get(f"{OLLAMA}/api/ps")
-            ps_response.raise_for_status()
-            loaded = [item.get("name") for item in ps_response.json().get("models", []) if item.get("name")]
-    except Exception:
-        pass
+            try:
+                tags_response = await client.get(f"{OLLAMA}/api/tags")
+                tags_response.raise_for_status()
+                tags_payload = tags_response.json()
+                tag_rows = tags_payload.get("models", []) if isinstance(tags_payload, dict) else []
+                installed = [
+                    {"name": item.get("name", ""), "size": max(0, int(item.get("size") or 0))}
+                    for item in tag_rows
+                    if isinstance(item, dict) and item.get("name")
+                ]
+                # Availability means the local Ollama API responded, not that it
+                # already has a model installed.
+                ollama_available = True
+            except (httpx.HTTPError, ValueError, TypeError):
+                ollama_error = "Ollama is not reachable. Start Ollama to manage installed models."
+
+            if ollama_available:
+                try:
+                    ps_response = await client.get(f"{OLLAMA}/api/ps")
+                    ps_response.raise_for_status()
+                    ps_payload = ps_response.json()
+                    ps_rows = ps_payload.get("models", []) if isinstance(ps_payload, dict) else []
+                    loaded = [
+                        item.get("name") for item in ps_rows
+                        if isinstance(item, dict) and item.get("name")
+                    ]
+                except (httpx.HTTPError, ValueError, TypeError):
+                    loaded_models_error = "Ollama responded, but the loaded-model list could not be read."
+    except (httpx.HTTPError, OSError):
+        ollama_error = "Ollama is not reachable. Start Ollama to manage installed models."
+
+    installed_model_bytes = sum(item["size"] for item in installed)
+    downloaded_model_bytes = sum(max(0, int(item.get("size") or 0)) for item in downloaded)
     return {
         "hardware": hardware,
         "installed_models": installed,
         "loaded_models": loaded,
-        "downloaded_models": model_manager.downloaded_gguf_files(),
-        "temporary_cleanup": model_manager.temporary_cleanup_preview(),
+        "downloaded_models": downloaded,
+        "temporary_cleanup": temporary_cleanup,
+        "installed_model_bytes": installed_model_bytes,
+        "downloaded_model_bytes": downloaded_model_bytes,
         "memory_saver": bool(SETTINGS.get("memory_saver")),
-        "ollama_available": bool(installed or loaded),
+        "ollama_available": ollama_available,
+        "ollama_error": ollama_error,
+        "loaded_models_error": loaded_models_error,
     }
 
 
