@@ -119,7 +119,8 @@
   function setNodeStyle(node,key,value){const target=styleSet(node);if(value===null||value==="")delete target[key];else target[key]=value;renderCanvas();}
   function responsivePreviewCSS(){
     const rules=[];for(const node of doc.nodes){for(const [mode,query] of [["tablet","(min-width:641px) and (max-width:1023px)"],["mobile","(max-width:640px)"]]){
-      const css=styleText(node.responsive?.[mode]||{});if(!css)continue;
+      const overrides=styleText(node.responsive?.[mode]||{});if(!overrides)continue;
+      const css=overrides.split(';').map(rule=>rule+' !important').join(';');
       const selector=node.type==="image"||node.type==="product"?'[data-goks-style-id="'+node.id+'"]':'[data-goks-node-id="'+node.id+'"]';rules.push("@media "+query+"{"+selector+"{"+css+"}}");
     }}return rules.join("\n");
   }
@@ -333,7 +334,7 @@
   }
   function makeDocumentHTML(preview=false){
     const nav=pageNavigationHTML(preview);
-    return (nav?nav+"\\n":"")+childrenOf(null).map(node=>makeNodeHTML(node,preview)).join("\\n");
+    return (nav?nav+"\n":"")+childrenOf(null).map(node=>makeNodeHTML(node,preview)).join("\n");
   }
   const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-node{cursor:grab}.studio-dragging{opacity:.42}.studio-drop-target{outline:2px dashed #1d6f96!important;outline-offset:4px}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
   function embeddedLibraryCSS() {
@@ -515,13 +516,22 @@
     if ($("studio-source-preview-status")) $("studio-source-preview-status").textContent = "Visual changes are reflected in the source.";
     renderSourcePreview();
   }
+  function fitSourcePreview() {
+    const frame = $("studio-source-frame");
+    if (!frame) return;
+    const stage = frame.parentElement;
+    if (!stage.clientWidth) return;
+    // Scale the rendered page, keeping the iframe's media queries at the chosen width.
+    const scale = Math.min(1, stage.clientWidth / sourcePreviewWidth);
+    frame.style.transform = `scale(${scale})`;
+    stage.style.height = Math.ceil(frame.offsetHeight * scale) + "px";
+  }
   function setSourcePreviewWidth(width) {
     sourcePreviewWidth = Number(width) || 1280;
     const frame = $("studio-source-frame");
     if (frame) {
       frame.style.width = sourcePreviewWidth + "px";
-      frame.style.maxWidth = "none";
-      frame.style.height = "720px";
+      fitSourcePreview();
     }
     document.querySelectorAll("[data-source-preview-width]").forEach(button =>
       button.setAttribute("aria-pressed", String(Number(button.dataset.sourcePreviewWidth) === sourcePreviewWidth))
@@ -996,6 +1006,7 @@
   }
   function render() {
     ensureDocumentPages();renderPageTabs();
+    $('studio-site-form').hidden = doc.pages.length !== 1 || doc.nodes.length !== 0 || sourceEdited;
     $("studio-doc-title").value = doc.title;
     $("studio-frame").title = doc.title + " preview";
     renderProperties();
@@ -1029,6 +1040,16 @@
   }
   async function loadTemplates() {
     const select=$("studio-template-select");if(!select)return;
+    const thumb = $('studio-template-thumb');
+    const frame = thumb.querySelector('iframe');
+    thumb.hidden = true;
+    select.onchange = () => {
+      thumb.hidden = !select.value;
+      if (!select.value) return;
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      frame.src = `/api/design/templates/${encodeURIComponent(select.value)}/preview?theme=${theme}`;
+      frame.style.transform = `scale(${thumb.clientWidth / 1024})`;
+    };
     try {
       const items=await request("/api/design/templates");
       select.innerHTML="";
@@ -1310,11 +1331,39 @@
       note(sourceEdited?"Edited source project ZIP downloaded. Open the extracted folder in VS Code.":"Code ZIP downloaded. Open the extracted folder in VS Code.");
     } catch(error){note(error.message,true);}
   }
+  function createSite(event) {
+    event.preventDefault();
+    if(doc.nodes.length || doc.pages.length!==1 || sourceEdited) return;
+    const brand=$('studio-brand').value.trim();
+    if(!brand){$('studio-brand').focus();return;}
+    const email=$('studio-email').value.trim();
+    const offer=$('studio-offer').value.trim() || brand;
+    function page(title,slug,headline,description,action,href){
+      const hero=uid();
+      const nodes=[
+        {id:hero,type:'section',text:brand,styles:{backgroundColor:'#123c42',color:'#a8edce',padding:'48px',borderRadius:'16px',fontWeight:'700'},responsive:{mobile:{padding:'22px'}}},
+        {id:uid(),parent_id:hero,type:'heading',text:headline,styles:{color:'#ffffff',fontSize:'64px',lineHeight:'1.08',maxWidth:'800px',marginTop:'32px'},responsive:{mobile:{fontSize:'34px'},tablet:{fontSize:'48px'}}},
+        {id:uid(),parent_id:hero,type:'paragraph',text:description,styles:{fontSize:'19px',fontWeight:'400',color:'#e0eeeb',maxWidth:'590px'}},
+        {id:uid(),parent_id:hero,type:'button',text:action,href,styles:{backgroundColor:'#a8edce',color:'#123c42',padding:'14px 22px',borderRadius:'8px',marginTop:'16px'}}
+      ];
+      return {id:uid(),title,slug,nodes};
+    }
+    const home=page('Home','index',offer,'From a first conversation to the final details, we work with you to plan and deliver your project.','Explore services','pages/services.html');
+    const services=page('Services','services','How we work','Tell us about your goals. We’ll agree on a scope, share a proposal and set a timeline before work begins.','Discuss a project','contact.html');
+    const contact=page('Contact','contact','Let’s talk','Email us at '+email+' with your project idea, preferred timeline and budget.','Send an email','mailto:'+email);
+    doc.title=brand;doc.pages=[home,services,contact];doc.active_page_id=home.id;doc.nodes=home.nodes;
+    selectedId=home.nodes[1].id;responsiveMode='desktop';
+    event.target.reset();render();
+    note('Select a section or text to edit it. Save your site, then choose Export → Static site ZIP.');
+  }
   function sendToAI() {
     syncActivePage();
     const summary={title:doc.title,theme:doc.theme,active_page_id:doc.active_page_id,pages:doc.pages.map(page=>({id:page.id,title:page.title,slug:page.slug,elements:page.nodes.map(n=>({id:n.id,parent_id:n.parent_id,type:n.type,text:n.text,alt:n.alt,src:n.src,href:n.href,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles,responsive:n.responsive,component_id:n.component_id,component_name:n.component_name}))}))};
     const inputBox=$("input");
+    const draft=inputBox.value;
     inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
+    if(draft.trim()) inputBox.value=draft+"\n\n"+inputBox.value;
+    $("studio-ai").closest('details').open=false;
     $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
     $("studioBtn").setAttribute("aria-pressed","false");
     inputBox.focus();inputBox.dispatchEvent(new Event("input",{bubbles:true}));
@@ -1392,6 +1441,7 @@
     $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("studio-exit")?.addEventListener("click",switchStudio);
+    $('studio-site-form').addEventListener('submit',createSite);
     $("studio-new")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();$("studio-js-code").value="";setActiveCodeTab("studio-html-code");doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();renderSourcePreview();note("New blank design created.");});
     $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
     $("studio-add-heading")?.addEventListener("click",()=>addNode("heading"));
@@ -1464,6 +1514,13 @@
     }
     if(previewWrap && typeof ResizeObserver!=="undefined")new ResizeObserver(layoutPreview).observe(previewWrap);
     window.addEventListener("resize",layoutPreview);
+    const sourceStage = $("studio-source-frame")?.parentElement;
+    if (sourceStage && typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(fitSourcePreview).observe(sourceStage);
+    } else {
+      window.addEventListener("resize", fitSourcePreview);
+      sourceStage?.closest("details")?.addEventListener("toggle", fitSourcePreview);
+    }
     updateZoomUI();
     $("studio-copy-html")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-html-code").value);note(ok?"HTML copied.":"Clipboard copy failed. Select the HTML and press Ctrl+C.",!ok);});
     $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});

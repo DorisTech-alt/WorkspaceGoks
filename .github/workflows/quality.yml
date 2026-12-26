@@ -97,6 +97,9 @@ jobs:
       - name: Install Chromium
         run: python -m playwright install --with-deps chromium
 
+      - name: Verify Studio handoff, chat history and exported website
+        run: python .github/scripts/site_chat_smoke.py
+
       - name: Run responsive browser and preview checks
         env:
           UI_ARTIFACT_DIR: ${{ runner.temp }}/ui-artifacts

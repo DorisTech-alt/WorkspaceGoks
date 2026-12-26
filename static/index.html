@@ -75,6 +75,12 @@ pre.code code{background:none;padding:0;color:inherit;font:inherit}
 .status,.note{font-size:0.8125rem;color:var(--muted);margin:6px 0}
 .error{color:var(--warn);font-weight:550;margin:8px 0}
 .gen{max-width:100%;border-radius:4px;margin:8px 0;display:block}
+.image-output{margin:12px 0;max-width:680px}
+.image-output figcaption{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted)}
+.image-output[aria-busy=true]{padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.image-output[aria-busy=true] figcaption:before{content:'';width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.image-output[aria-busy=true] figcaption:before{animation:image-spin .9s linear infinite}}
+@keyframes image-spin{to{transform:rotate(360deg)}}
 .gen-video{display:block;width:min(100%,760px);max-width:100%;max-height:70vh;margin:10px 0;border-radius:10px;background:#111820}
 
 .tool{border:1px solid var(--line);border-left:3px solid var(--tool);background:#fff;border-radius:4px;margin:10px 0;padding:10px 12px}
@@ -534,7 +540,7 @@ for number in range(1, 4):
   <header class="studio-head">
     <div class="studio-title"><strong>Visual studio</strong><small>Design, code and preview</small></div>
     <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
-    <button class="mini" id="studio-new" type="button">New</button>
+    <button class="mini" id="studio-new" type="button">New website</button>
     <button class="mini" id="studio-save" type="button">Save</button>
     <details class="studio-export-menu">
       <summary class="mini primary">Export</summary>
@@ -558,6 +564,14 @@ for number in range(1, 4):
   </div>
   <div class="studio-layout">
     <aside class="studio-side" aria-label="Design elements and image library">
+      <form id="studio-site-form" hidden>
+        <h3>Start a business site</h3>
+        <p class="sub">Create Home, Services and Contact pages with editable text and links. Or add blocks below to start from scratch.</p>
+        <label>Business name<input id="studio-brand" required maxlength="65" placeholder="Harbour Studio"></label>
+        <label>What you do<input id="studio-offer" maxlength="100" placeholder="Interior design in Lagos"></label>
+        <label>Public contact email<input id="studio-email" type="email" required maxlength="120" placeholder="hello@example.org"></label>
+        <button class="mini primary" id="studio-create-site" type="submit">Create 3 pages</button>
+      </form>
       <h3>Add to your design</h3>
       <p class="sub">Add blocks, then select one to edit it.</p>
       <div class="studio-tools">
@@ -624,6 +638,7 @@ for number in range(1, 4):
       <p class="sub">Start with a ready-made page.</p>
       <div class="studio-library-picker">
         <select id="studio-template-select" aria-label="Choose an approved page template"><option value="">Choose a page template…</option></select>
+        <div id="studio-template-thumb" hidden><iframe title="Selected page preview" tabindex="-1" sandbox inert></iframe></div>
         <button class="mini" id="studio-insert-template" type="button">Insert page</button>
       </div>
       <h3>Saved designs</h3>
@@ -704,7 +719,9 @@ for number in range(1, 4):
           </div>
           <span id="studio-source-preview-status" role="status" aria-live="polite">Preview updates as you type.</span>
         </div>
-        <iframe id="studio-source-frame" title="Isolated live preview of edited HTML, CSS and JavaScript" sandbox="allow-scripts"></iframe>
+        <div class="studio-source-stage">
+          <iframe id="studio-source-frame" title="Isolated live preview of edited HTML, CSS and JavaScript" sandbox="allow-scripts"></iframe>
+        </div>
       </div>
       <p class="studio-muted-link">Web, Docker and desktop app setup is included with exports. See the Guide.</p>
     </details>
@@ -1259,10 +1276,12 @@ function toolCard(e){
   cur = null; clearStatus();
   const v = e.view || e, level = v.level || 1;
   const c = el('div', 'tool lvl' + level); c.dataset.id = e.id;
+  c.dataset.tool = e.name;
   const head = el('div', 'head');
   head.append(el('span', 'level', 'Level ' + level + ' \u00b7 ' + (v.level_label || 'Read only')),
               el('span', 'state', e.needs_approval ? 'Waiting for you' : 'Running'));
   c.append(head, el('div', 'headline', v.headline || e.name));
+  if(e.name==='generate_image' && !e.needs_approval) head.querySelector('.state').textContent='Creating image…';
   const a = e.args || {};
   const det = el('details', 'tech'); det.append(el('summary', '', 'Technical details'));
   if (e.diff) { det.append(el('pre', '', a.path || ''), diffBlock(e.diff)); det.open = !!e.needs_approval; }
@@ -1272,7 +1291,28 @@ function toolCard(e){
     const ask = el('div', 'ask');
     const ok = el('button', 'run', 'Approve'), no = el('button', 'skip', 'Deny');
     ok.type = no.type = 'button';
-    const answer = yes => { post('/api/approve', {id: e.id, approved: yes}); ask.remove(); head.querySelector('.state').textContent = yes ? 'Approved, running' : STATE.denied; announce(yes ? 'Approved' : 'Denied'); };
+    const state = head.querySelector('.state');
+    state.setAttribute('role','status');
+    const answer = async yes => {
+      if(ok.disabled) return;
+      ok.disabled = no.disabled = true;
+      state.textContent = 'Sending decision…';
+      try {
+        const response = await post('/api/approve', {id:e.id,approved:yes});
+        const result = await response.json();
+        if(!ask.isConnected) return;
+        if(response.status===409){
+          state.textContent='Request expired or already answered';
+        }else if(response.ok && result.ok===true){
+          state.textContent = yes ? (e.name==='generate_image' ? 'Creating image…' : 'Approved, running') : STATE.denied;
+        }else throw new Error('Unconfirmed decision');
+        ask.remove();
+      }catch{
+        if(!ask.isConnected) return;
+        state.textContent='Decision unconfirmed. Check connection and retry.';
+        ok.disabled = no.disabled = false;
+      }
+    };
     ok.onclick = () => answer(true); no.onclick = () => answer(false);
     ask.append(ok, no); c.append(ask);
     announce('Approval needed. ' + (v.headline || e.name));
@@ -1282,7 +1322,8 @@ function toolCard(e){
 function toolResult(e){
   const c = cards[e.id]; if (!c) return;
   c.querySelector('.ask')?.remove();
-  const failed = !e.declined && /^(Error|Tool error|exit code [1-9])/.test(e.result);
+  const failed = !e.declined && (/^(Error|Tool error|exit code [1-9])/.test(e.result) ||
+    (c.dataset.tool==='generate_image' && !/^(Saved images\/|Image URL: )/.test(e.result)));
   c.querySelector('.state').textContent = e.declined ? STATE.denied : failed ? STATE.failed : STATE.done;
   if (e.declined) c.classList.add('declined');
   if (failed) c.classList.add('failed');
@@ -1310,6 +1351,31 @@ function validationCard(parent, payload){
   parent.append(card);return card;
 }
 
+function showGeneratedImage(url){
+  const figure=el('figure','image-output'), caption=el('figcaption','');
+  caption.setAttribute('role','status');
+  figure.append(caption); bot.append(figure);
+  function load(){
+    figure.setAttribute('aria-busy','true');
+    caption.textContent='Loading generated image…';
+    const image=el('img','gen');
+    image.alt='Generated image'; image.decoding='async'; image.referrerPolicy='no-referrer';
+    image.onload=()=>{
+      figure.setAttribute('aria-busy','false');
+      figure.prepend(image);
+      caption.textContent=`${image.naturalWidth} × ${image.naturalHeight} px`;
+      if(figure.isConnected) scroll();
+    };
+    image.onerror=()=>{
+      figure.setAttribute('aria-busy','false');
+      caption.textContent='Image could not load.';
+      const retry=el('button','mini','Retry loading');
+      retry.type='button'; retry.onclick=load; caption.append(retry);
+    };
+    image.src=url;
+  }
+  load(); scroll();
+}
 function handle(e){
   if (e.type === 'token') {
     clearStatus();
@@ -1318,7 +1384,7 @@ function handle(e){
   } else if (e.type === 'tool_call') toolCard(e);
   else if (e.type === 'tool_result') toolResult(e);
   else if (e.type === 'validation') validationCard(bot, e);
-  else if (e.type === 'image') { const im = el('img', 'gen'); im.src = e.url; im.alt = 'Generated image'; bot.append(im); scroll(); }
+  else if (e.type === 'image') showGeneratedImage(e.url);
   else if (e.type === 'video') { const player = el('video', 'gen-video'); player.src = e.url; player.controls = true; player.playsInline = true; player.preload = 'metadata'; player.setAttribute('aria-label','Generated video'); bot.append(player); scroll(); }
   else if (e.type === 'status') { clearStatus(); statusEl = el('div', 'status', e.text); bot.append(statusEl); }
   else if (e.type === 'notice') bot.append(el('div', 'note', e.text));
@@ -1357,7 +1423,7 @@ function redactVisibleSecrets(value){
     .replace(/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})/g,'[REDACTED_TOKEN]');
 }
 async function runChatRequest(payload,targetBot){
-  let attempt=0,receivedEvent=false,completed=false;
+  let attempt=0,receivedEvent=false,completed=false,failed=false;
   while(attempt<3){
     controller=new AbortController();
     if(attempt===0)startThinking();
@@ -1368,9 +1434,19 @@ async function runChatRequest(payload,targetBot){
       if(!res.ok){const detail=await res.text().catch(()=> '');const error=new Error(detail.slice(0,400)||('HTTP '+res.status));error.status=res.status;throw error;}
       const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
       for(;;){const {value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
-        let i;while((i=buf.indexOf('\n\n'))>=0){const frame=buf.slice(0,i);buf=buf.slice(i+2);if(frame.startsWith('data: ')){receivedEvent=true;try{handle(JSON.parse(frame.slice(6)));}catch(parseError){handle({type:'error',text:'The app received an unreadable response event. Retry the message. ('+parseError.message+')'});}}}
+        let i;
+        while((i=buf.indexOf('\n\n'))>=0){
+          const frame=buf.slice(0,i);buf=buf.slice(i+2);
+          if(!frame.startsWith('data: '))continue;
+          receivedEvent=true;
+          const event=JSON.parse(frame.slice(6));
+          if(event.type==='error')failed=true;
+          if(event.type==='done')completed=!failed;
+          handle(event);
+        }
       }
-      completed=true;break;
+      if(!completed&&!failed)throw new Error('The connection closed before the reply finished.');
+      break;
     }catch(err){
       if(err.name==='AbortError'){targetBot.append(el('div','note','Stopped.'));break;}
       const retryable=[408,429,500,502,503,504].includes(err.status); // Avoid automatic replay after an ambiguous network drop; the user gets an explicit Retry action instead.

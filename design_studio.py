@@ -581,8 +581,14 @@ def get_document(doc_id: str) -> dict | None:
         return None
 
 
-def _css(styles: dict) -> str:
-    return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
+def _css(styles: dict, *, responsive=False) -> str:
+    declarations = []
+    for key, value in styles.items():
+        if key in ALLOWED_STYLE_KEYS:
+            prop = re.sub('[A-Z]', lambda m: '-' + m.group().lower(), key)
+            # Breakpoint rules must override the inline desktop styles.
+            declarations.append(f"{prop}: {value}" + (' !important' if responsive else ''))
+    return ';'.join(declarations)
 
 
 def _responsive_css(doc: dict) -> str:
@@ -597,7 +603,7 @@ def _responsive_css(doc: dict) -> str:
                         else f'[data-goks-node-id="{node["id"]}"]')
             for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
                                       ("mobile", "(max-width: 640px)")):
-                css = _css(responsive.get(breakpoint) or {})
+                css = _css(responsive.get(breakpoint) or {}, responsive=True)
                 if css:
                     rules.append(f"@media {query} {{{selector} {{{css}}}}}")
     return "\n".join(rules)
@@ -822,7 +828,7 @@ def export_react_document(data: dict) -> bytes:
         for node in page["nodes"]:
             for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
                                       ("mobile", "(max-width: 640px)")):
-                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                css = _css(node.get("responsive", {}).get(breakpoint, {}), responsive=True)
                 if css:
                     selector = (f'[data-goks-style-id="{node["id"]}"]'
                                 if node["type"] in {"image", "product"}
@@ -1000,17 +1006,6 @@ def _deployment_files(vite: bool = True) -> dict[str, str]:
             f'pages_build_output_dir = "./{publish}"\n'
         ),
         redirect_path: "/* /index.html 200\n",
-        "DEPLOYMENT.md": (
-            "# Deployment\n\n"
-            + ("Run npm install and npm run build first.\n\n" if vite else "This is a static HTML project; no build step is required.\n\n")
-            + "Sign in with your hosting provider, then deploy the output directory. The archive includes Netlify, Vercel and Cloudflare Pages starter configuration:\n\n"
-            + "Commands:\n\n"
-            + "npx netlify deploy --prod --dir=" + publish + "\n"
-            + "npx vercel --prod\n"
-            + "npx wrangler pages deploy " + publish + " --project-name workspacegoks-design-project\n\n"
-            + "Create the site/project in the provider dashboard and authenticate with its CLI first. "
-            + "Do not place API keys or deployment tokens in source files. The included redirects support client-side routes.\n"
-        ),
     }
 
 
@@ -1332,7 +1327,8 @@ The website files are in dist/.
 
 ## Publish online
 
-Create a site with Netlify, Vercel, Cloudflare Pages or Firebase, then use the matching command:
+Create a site with Netlify, Vercel, Cloudflare Pages or Firebase and sign in with its CLI.
+Keep API keys and deployment tokens out of source files. Use the matching command:
 
     npx netlify deploy --prod --dir=dist
     npx vercel --prod
@@ -1435,7 +1431,7 @@ def export_vue_document(data: dict) -> bytes:
         for node in page["nodes"]:
             for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
                                       ("mobile", "(max-width: 640px)")):
-                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                css = _css(node.get("responsive", {}).get(breakpoint, {}), responsive=True)
                 if css:
                     selector = f'[data-goks-style-id="{node["id"]}"]' if node["type"] in {"image", "product"} else f'[data-goks-node-id="{node["id"]}"]'
                     responsive_rules.append(f"@media {query} {{{selector} {{{css}}}}}")

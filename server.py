@@ -1332,19 +1332,21 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 headline = redact_secrets(headline)
                 if diff: diff = redact_secrets(diff)
                 safe_args = redact_payload(args)
-                yield ev("tool_call", id=cid, name=name, args=safe_args, needs_approval=gated, diff=diff,
-                         level=level, level_label=LEVEL_LABELS[level], headline=headline)
-
+                call_event = ev("tool_call", id=cid, name=name, args=safe_args, needs_approval=gated, diff=diff,
+                                level=level, level_label=LEVEL_LABELS[level], headline=headline)
                 approved = True
                 if gated:
                     fut = asyncio.get_running_loop().create_future()
                     pending[cid] = fut
                     try:
+                        yield call_event
                         approved = await asyncio.wait_for(fut, 300)
                     except asyncio.TimeoutError:
                         approved = False
                     finally:
                         pending.pop(cid, None)
+                else:
+                    yield call_event
 
                 if not approved:
                     result = "The user declined to run this."
@@ -1714,9 +1716,12 @@ async def chat(request: Request):
 @app.post("/api/approve")
 async def approve(request: Request):
     b = await request.json()
-    fut = pending.get(b.get("id"))
-    if fut and not fut.done():
-        fut.set_result(bool(b.get("approved")))
+    if not isinstance(b, dict) or not isinstance(b.get('id'), str) or not isinstance(b.get('approved'), bool):
+        return JSONResponse({'ok': False, 'error': 'Invalid decision'}, status_code=400)
+    fut = pending.get(b['id'])
+    if not fut or fut.done():
+        return JSONResponse({'ok': False, 'error': 'Request no longer pending'}, status_code=409)
+    fut.set_result(b['approved'])
     return {"ok": True}
 
 

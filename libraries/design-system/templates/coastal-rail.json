@@ -1,0 +1,19 @@
+{
+  "name": "coastal-rail",
+  "title": "Coastal rail guide",
+  "industry": "Travel",
+  "category": "Route guide",
+  "purpose": "An illustrated journey with a responsive stop-by-stop itinerary.",
+  "themePreset": "commerce-atelier",
+  "tags": ["travel", "rail", "itinerary"],
+  "version": "1.0.0",
+  "status": "approved",
+  "license": "Project-owned",
+  "source": "Goks UI/UX Library",
+  "previewHeight": 960,
+  "responsive": "Side-by-side poster and headline, stacked on narrow screens.",
+  "accessibility": ["Labelled illustration and ordered itinerary"],
+  "avoid": ["Sample itinerary only. Confirm times with a rail operator before publishing."],
+  "html": "<main class='tide'><header><strong>≋ Tideline</strong><a href='#tide-stops'>Route guide</a></header><section><div><p>West coast by rail</p><h1>Follow the shoreline.</h1><p>Three stops, one day. Ride from the fishing harbour to the last lighthouse on the headland.</p><a href='#tide-stops'>Explore the stops ↓</a></div><svg viewBox='0 0 600 500' role='img' aria-label='A red train on a stone viaduct above a turquoise bay at sunset'><path fill='#f9cf99' d='M0 0H600V500H0Z'/><circle cx='401' cy='154' r='92' fill='#fff2cf'/><path fill='#789f95' d='M0 60Q130 100 189 166T410 250L600 203V320H0Z'/><path fill='#157780' d='M0 247H600V500H0Z'/><path fill='#eadeab' d='M320 253h151l-86 5zm18 15h102l-42 5zm35 17h87l-66 4zM30 381h272l-160 6z'/><path fill='#17414a' d='M0 94L99 144 158 265 221 296 0 329ZM600 105L538 182 496 314 404 352 600 384Z'/><path fill='#10323e' d='M0 273H600V490H541V356a51 51 0 0 0-102 0V490H416V356a51 51 0 0 0-102 0V490H291V356a51 51 0 0 0-102 0V490H166V356a51 51 0 0 0-102 0V490H0Z'/><path stroke='#fff2cf' stroke-width='6' d='M0 275H600'/><path fill='#bd3927' d='M85 237H427Q454 237 472 271H85Z'/><path stroke='#ffe3be' stroke-width='12' stroke-dasharray='18 5' d='M96 251H443'/><path stroke='#10323e' stroke-width='4' d='M203 237V271M319 237V271M250 84l13 6 11-12M289 106l10 4 8-9'/><path fill='#082b36' d='M0 381Q150 458 315 449T600 391V500H0Z'/></svg></section><ol id='tide-stops'><li><time>08:30</time><h2>Port Eden</h2>Breakfast at the fish market</li><li><time>11:15</time><h2>Glass Bay</h2>Walk the coastal trail</li><li><time>16:40</time><h2>North Point</h2>Sunset at the lighthouse</li></ol><footer>Sample itinerary · Times are illustrative</footer></main>",
+  "css": ".tide{max-width:1240px;margin:auto;background:#fcf6e7;color:#10323e;font:16px/1.5 system-ui,sans-serif;padding:clamp(16px,4vw,60px)}.tide header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:32px}.tide strong{font-size:1.6rem;letter-spacing:-.06em}.tide a{color:inherit;text-underline-offset:5px}.tide section{display:grid;grid-template-columns: .9fr 1.1fr;gap:5%;align-items:center}.tide svg{display:block;width:100%;border-radius:50% 50% 0 0/35% 35% 0 0}.tide h1{font:normal clamp(40px,7vw,94px)/.96 Georgia,serif;letter-spacing:-.055em;color:inherit}.tide p{max-width:36ch;margin:18px 0}.tide section a{display:inline-block;background:#10323e;color:#fcf6e7;padding:12px 20px;border-radius:24px;text-decoration:none}.tide section a:hover{background:#157780}.tide ol{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;padding:0;margin:42px 0}.tide li{border-top:2px solid currentColor;padding:18px 10px 0 0;position:relative}.tide li:before{content:'';position:absolute;left:0;top:-7px;background:#bd3927;width:12px;height:12px;border-radius:50%}.tide h2{font:normal 28px Georgia,serif;margin:4px 0;color:inherit}.tide footer{font-size:.85rem}@media(max-width:760px){.tide section,.tide ol{grid-template-columns:1fr;gap:24px}.tide li{border-top:none;border-left:2px solid;padding:0 0 22px 20px}.tide li:before{left:-7px;top:6px}.tide ol{gap:0}}[data-theme=dark] .tide{background:#10323e;color:#fcf6e7}[data-theme=dark] .tide section a{background:#f9cf99;color:#10323e}"
+}

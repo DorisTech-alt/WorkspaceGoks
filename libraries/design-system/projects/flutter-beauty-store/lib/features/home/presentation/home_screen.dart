@@ -81,19 +81,13 @@ class HomeScreen extends StatelessWidget {
         ),
         SliverPadding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
-          sliver: SliverGrid(
+          sliver: ProductGrid(
             delegate: SliverChildBuilderDelegate(
               (context, index) => ProductCard(
                 product: sampleProducts[index],
                 onAdd: () => onAddToBag(sampleProducts[index]),
               ),
               childCount: sampleProducts.take(2).length,
-            ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.66,
             ),
           ),
         ),
