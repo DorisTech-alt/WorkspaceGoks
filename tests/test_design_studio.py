@@ -283,6 +283,8 @@ class DesignStudioProviderTests(unittest.TestCase):
         self.assertIn("<main class=", page)
 
     def test_reusable_components_save_list_and_return_nested_children(self):
+        storage = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(design_studio, 'COMPONENTS', storage))
         record = design_studio.save_component("Premium Hero", "Premium hero", [
             {"id": "hero-sect-001", "type": "section", "text": "Hero"},
             {"id": "hero-head-001", "type": "heading", "text": "A reusable headline", "parent_id": "hero-sect-001"},
@@ -513,6 +515,7 @@ class DesignStudioProviderTests(unittest.TestCase):
         })
         with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
             files = set(zipped.namelist())
+            self.assertEqual(zipped.namelist().count("DEPLOYMENT.md"), 1)
             self.assertTrue({"netlify.toml", "vercel.json", "wrangler.toml",
                              "public/_redirects", "DEPLOYMENT.md"}.issubset(files))
             self.assertTrue({

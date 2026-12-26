@@ -1000,17 +1000,6 @@ def _deployment_files(vite: bool = True) -> dict[str, str]:
             f'pages_build_output_dir = "./{publish}"\n'
         ),
         redirect_path: "/* /index.html 200\n",
-        "DEPLOYMENT.md": (
-            "# Deployment\n\n"
-            + ("Run npm install and npm run build first.\n\n" if vite else "This is a static HTML project; no build step is required.\n\n")
-            + "Sign in with your hosting provider, then deploy the output directory. The archive includes Netlify, Vercel and Cloudflare Pages starter configuration:\n\n"
-            + "Commands:\n\n"
-            + "npx netlify deploy --prod --dir=" + publish + "\n"
-            + "npx vercel --prod\n"
-            + "npx wrangler pages deploy " + publish + " --project-name workspacegoks-design-project\n\n"
-            + "Create the site/project in the provider dashboard and authenticate with its CLI first. "
-            + "Do not place API keys or deployment tokens in source files. The included redirects support client-side routes.\n"
-        ),
     }
 
 
@@ -1332,7 +1321,8 @@ The website files are in dist/.
 
 ## Publish online
 
-Create a site with Netlify, Vercel, Cloudflare Pages or Firebase, then use the matching command:
+Create a site with Netlify, Vercel, Cloudflare Pages or Firebase and sign in with its CLI.
+Keep API keys and deployment tokens out of source files. Use the matching command:
 
     npx netlify deploy --prod --dir=dist
     npx vercel --prod
