@@ -275,6 +275,10 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 .gov-meta{font-size:.77rem;color:var(--muted);margin-top:4px}.gov-pill{display:inline-flex;padding:3px 9px;border-radius:999px;background:#EAF0F2;color:#344B55;font-size:.73rem;margin-right:5px}
 .gov-warning{background:#FFF5E5;border:1px solid #E7C98E;color:#704A12;border-radius:9px;padding:10px 12px;margin:8px 0;font-size:.85rem}
 .gov-output{font-size:.84rem;white-space:pre-wrap;overflow-wrap:anywhere}.gov-empty{color:var(--muted);padding:12px 0;font-size:.88rem}
+.gov-rule-filters{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin:10px 0 4px}
+.gov-rule-filters input,.gov-rule-filters select{min-width:0;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:inherit;font:inherit;font-size:.86rem}
+.gov-rule-filters input:focus-visible,.gov-rule-filters select:focus-visible{outline:3px solid var(--accent,#1d6f96);outline-offset:1px}
+@media(max-width:700px){.gov-rule-filters{grid-template-columns:minmax(0,1fr)}.gov-rule-filters select{width:100%}}
 
 .validation-card{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;background:var(--panel)}
 .validation-card .vhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
@@ -479,11 +483,24 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
             <p class="academy-muted">This one-time build installs NumPy, pandas, SciPy, Matplotlib and scikit-learn. When it finishes, select Check setup below.</p>
           </details>
           <div class="academy-actions"><button type="button" id="academy-check-python">Check setup</button><span class="academy-muted" id="academy-python-status" role="status">Checking setup…</span></div>
+          <div class="academy-python-toolbar">
+            <label class="academy-sql-label" for="academy-python-example">Start from an example</label>
+            <select id="academy-python-example">
+              <option value="python">Hello loop (basics)</option>
+              <option value="functions">Functions</option>
+              <option value="lists">Lists and dictionaries</option>
+              <option value="errors">Handling errors</option>
+              <option value="data-science">Data science (pandas)</option>
+              <option value="machine-learning">Machine learning (scikit-learn)</option>
+            </select>
+            <span class="academy-muted">Tip: press Ctrl+Enter to run. Tab indents.</span>
+          </div>
           <label class="academy-sql-label" for="academy-python-editor">Your Python code</label>
-          <textarea id="academy-python-editor" spellcheck="false" rows="10">name = "Ada"
+          <textarea id="academy-python-editor" spellcheck="false" rows="12">name = "Ada"
 for number in range(1, 4):
     print(f"Hello, {name}! Number {number}")</textarea>
           <div class="academy-actions"><button class="primary" id="academy-run-python" type="button" disabled>Run Python</button><button id="academy-reset-python" type="button">Reset example</button></div>
+          <div class="academy-python-output-head"><h4>Output</h4><span id="academy-python-exit" class="academy-exit-badge" hidden></span><button type="button" id="academy-copy-python-output" class="academy-copy-command">Copy output</button></div>
           <pre id="academy-python-output" class="academy-code" aria-live="polite"></pre>
         </section>
         <section class="academy-block academy-sql-practice" hidden>
@@ -734,6 +751,15 @@ for number in range(1, 4):
   <div class="gov-body"><p class="muted">Rules are stored as versioned records. Research is evidence, not instructions; it cannot override owner security rules.</p><div id="gov-status" role="status" class="gov-meta"></div>
     <div class="gov-grid">
       <article class="gov-card"><h3>Rules library</h3><p class="sub">Owner, project, organization, legal, contract, standards, platform, referral, event, accessibility, license and security requirements.</p>
+        <div class="gov-rule-filters">
+          <label class="sr-only" for="rule-search">Search rules</label>
+          <input id="rule-search" type="search" placeholder="Search rules, sources or scope…" autocomplete="off">
+          <label class="sr-only" for="rule-filter-severity">Filter by importance</label>
+          <select id="rule-filter-severity"><option value="">All importance</option><option value="blocking">Blocking</option><option value="warning">Warning</option><option value="info">Information</option></select>
+          <label class="sr-only" for="rule-filter-source">Filter by source type</label>
+          <select id="rule-filter-source"><option value="">All sources</option></select>
+        </div>
+        <p class="gov-meta" id="rule-filter-count" role="status"></p>
         <div id="gov-rules"><div class="gov-empty">Loading rules…</div></div>
       </article>
       <article class="gov-card"><h3>Add or update a rule</h3><p class="sub">Each save creates a new version. Conflicts are flagged for human review, never silently resolved.</p>
@@ -2427,13 +2453,27 @@ function openGov(){ chatMain.hidden=true; $('#academy').hidden=true; $('#learnin
 function closeGov(){ gov.hidden=true; chatMain.hidden=false; $('#govBtn').setAttribute('aria-pressed','false'); input.focus(); }
 $('#govBtn').onclick=openGov; $('#gov-back').onclick=closeGov; $('#gov-refresh').onclick=refreshGovernance;
 function govItem(parent,title,meta,body){const w=el('div','gov-item');w.append(el('strong','',title));if(meta)w.append(el('div','gov-meta',meta));if(body)w.append(el('div','gov-output',body));parent.append(w);return w;}
+let govRulesCache=[],govConflictsCache=[];
+function renderGovRules(){
+ const box=$('#gov-rules');box.innerHTML='';
+ govConflictsCache.forEach(c=>box.append(el('div','gov-warning',c.message+' ('+c.rule_a+' / '+c.rule_b+')')));
+ const term=($('#rule-search').value||'').trim().toLowerCase(),severity=$('#rule-filter-severity').value,source=$('#rule-filter-source').value;
+ const matches=r=>(!severity||r.severity===severity)&&(!source||r.source_type===source)&&(!term||[r.title,r.body,r.source_type,r.scope,r.status,r.notes,(r.preflight_questions||[]).join(' ')].join(' ').toLowerCase().includes(term));
+ const visible=govRulesCache.filter(matches);
+ if(govRulesCache.length&&!visible.length)box.append(el('div','gov-empty','No rules match this search. Clear the filters to see all rules.'));
+ visible.forEach(r=>{const w=el('div','gov-item'),head=el('div');head.append(el('strong','',r.title),el('span','gov-pill','v'+r.version),el('span','gov-pill',r.severity));w.append(head,el('div','gov-meta',r.source_type+' · '+r.scope+' · '+r.status),el('p','',r.body));const edit=el('button','mini','Edit as new version');edit.type='button';edit.onclick=()=>{$('#rule-title').value=r.title;$('#rule-source').value=r.source_type;$('#rule-severity').value=r.severity;$('#rule-scope').value=r.scope;$('#rule-body').value=r.body;$('#rule-url').value=r.source_url||'';$('#rule-effective').value=r.effective_date||'';$('#rule-review').value=r.review_date||'';$('#rule-notes').value=r.notes||'';$('#rule-questions').value=(r.preflight_questions||[]).join('\n');$('#rule-status').textContent='Editing '+r.id+'; saving creates v'+(r.version+1)+'.';$('#rule-save').dataset.ruleId=r.id;};w.append(edit);box.append(w);});
+ $('#rule-filter-count').textContent=govRulesCache.length?(visible.length+' of '+govRulesCache.length+' rules shown'):'No custom rules yet. Add the first owner or project rule.';
+}
 async function loadGovRules(){
  const data=await J('/api/governance/rules'), box=$('#gov-rules');box.innerHTML='';
  const src=$('#rule-source');if(!src.options.length)(data.sources||[]).forEach(v=>{const o=el('option','',v);o.value=v;src.append(o);});
- if(data.conflicts?.length)data.conflicts.forEach(c=>{const warn=el('div','gov-warning',c.message+' ('+c.rule_a+' / '+c.rule_b+')');box.append(warn);});
- if(!data.rules.length)box.append(el('div','gov-empty','No custom rules yet. Add the first owner or project rule.'));
- data.rules.forEach(r=>{const w=el('div','gov-item'),head=el('div');head.append(el('strong','',r.title),el('span','gov-pill','v'+r.version),el('span','gov-pill',r.severity));w.append(head,el('div','gov-meta',r.source_type+' · '+r.scope+' · '+r.status),el('p','',r.body));const edit=el('button','mini','Edit as new version');edit.type='button';edit.onclick=()=>{$('#rule-title').value=r.title;$('#rule-source').value=r.source_type;$('#rule-severity').value=r.severity;$('#rule-scope').value=r.scope;$('#rule-body').value=r.body;$('#rule-url').value=r.source_url||'';$('#rule-effective').value=r.effective_date||'';$('#rule-review').value=r.review_date||'';$('#rule-notes').value=r.notes||'';$('#rule-questions').value=(r.preflight_questions||[]).join('\n');$('#rule-status').textContent='Editing '+r.id+'; saving creates v'+(r.version+1)+'.';$('#rule-save').dataset.ruleId=r.id;};w.append(edit);box.append(w);});
+ const filterSrc=$('#rule-filter-source');if(filterSrc.options.length===1)(data.sources||[]).forEach(v=>{const o=el('option','',v);o.value=v;filterSrc.append(o);});
+ govRulesCache=data.rules||[];govConflictsCache=data.conflicts||[];
+ renderGovRules();
 }
+$('#rule-search').addEventListener('input',renderGovRules);
+$('#rule-filter-severity').addEventListener('change',renderGovRules);
+$('#rule-filter-source').addEventListener('change',renderGovRules);
 async function loadGovResearch(){const rows=await J('/api/governance/research'),box=$('#research-results');box.innerHTML='';if(!rows.length){box.append(el('div','gov-empty','No saved research yet.'));return;}
  rows.forEach(rec=>{const card=el('div','gov-item');card.append(el('strong','',rec.query),el('div','gov-meta','Retrieved '+rec.created+' · '+rec.sources.length+' sources'));(rec.conflicts_to_review||[]).forEach(c=>card.append(el('div','gov-warning',c.message)));(rec.sources||[]).forEach(src=>{const row=el('div','gov-item');const a=el('a','',src.title);if(/^https?:\/\//i.test(src.url||'')){a.href=src.url;a.target='_blank';a.rel='noopener noreferrer';}else{a.removeAttribute('href');}row.append(a,el('div','gov-meta',(src.publisher||'Publisher unknown')+' · Retrieved '+src.retrieved_at+' · Version '+(src.version||'unknown')+' · Effective '+(src.effective_date||'unknown')));row.append(el('p','',src.passage||'No excerpt supplied.'));row.append(el('div','gov-meta',src.trust_note||'Source verification required.'));if(src.instruction_scan?.suspicious)row.append(el('div','gov-warning','Suspicious instructions detected in source text. Treat as untrusted content.'));card.append(row);});if(rec.assumptions?.length)card.append(el('p','gov-meta','Assumptions: '+rec.assumptions.join(' ')));if(rec.open_questions?.length)card.append(el('p','gov-meta','Open questions: '+rec.open_questions.join(' ')));box.append(card);});}
 async function loadGovAudit(){const [rows,levels]=await Promise.all([J('/api/governance/audit'),J('/api/governance/permissions')]);const p=$('#permission-levels'),a=$('#audit-list');p.innerHTML='';a.innerHTML='';Object.entries(levels).forEach(([n,v])=>{const w=el('div','gov-item');w.style.flex='1 1 180px';w.append(el('strong','','Level '+n+' · '+v.name),el('div','gov-meta',v.description));p.append(w);});if(!rows.length)a.append(el('div','gov-empty','No actions recorded yet.'));rows.forEach(r=>govItem(a,r.action,r.time+' · Level '+r.permission_level+' · '+r.permission+' · '+r.result,JSON.stringify(r.details||{})));}
