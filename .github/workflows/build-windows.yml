@@ -44,6 +44,13 @@ jobs:
           --collect-submodules uvicorn --collect-submodules ddgs --collect-submodules anyio
           --collect-data docx --collect-all webview --collect-all watchdog --collect-all psutil --collect-all cryptography
           --add-data "PRODUCT-RIGHTS.md;." --version-file version_info.txt app.py
+      - name: Include Academy Python sandbox setup files
+        shell: pwsh
+        run: |
+          Copy-Item "Dockerfile.academy-python" "dist/Workbench/Dockerfile.academy-python" -Force
+          Copy-Item "PYTHON_PRACTICE_SETUP.md" "dist/Workbench/PYTHON_PRACTICE_SETUP.md" -Force
+          if (!(Test-Path "dist/Workbench/Dockerfile.academy-python")) { throw "Academy Python Dockerfile is missing from the portable app." }
+          if (!(Test-Path "dist/Workbench/PYTHON_PRACTICE_SETUP.md")) { throw "Academy Python setup guide is missing from the portable app." }
       - name: Build the setup installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
       - name: Verify Windows outputs
