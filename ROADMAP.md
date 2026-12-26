@@ -1,0 +1,46 @@
+# Goks Product Roadmap
+
+Last updated: 2026-12-26  
+Tracking issue: [#33 — Finish Goks QA integration and remaining upgrades](https://github.com/DorisTech-alt/WorkspaceGoks/issues/33)
+
+This roadmap is the working plan, not a release promise. Status refers to the actual GitHub target branch; work merged into the QA branch is not yet shipped on `main`.
+
+## Current integration gate
+
+### In progress — finish QA branch, then integrate to main
+
+1. **Model Store / Ollama overview** — [PR #32](https://github.com/DorisTech-alt/WorkspaceGoks/pull/32), open against `qa/workspacegoks-completion`. Verify fresh Python/browser, Android API 26 and 35, Windows installer and APK checks on the exact head. Merge only when all required checks pass.
+2. **QA-to-main completion** — [PR #16](https://github.com/DorisTech-alt/WorkspaceGoks/pull/16), open against `main`. Refresh it after PR #32 is merged into QA. Confirm the latest Academy, media, multi-page Studio, Flutter and model-store changes are included. Re-run all required checks on the exact updated head; merge only when green.
+3. **Release verification** — after the main merge, verify the resulting main commit, build artifacts, Windows install/launch, and Android install/launch on API 26 and API 35. Run smoke tests for chat, providers/tools, image/video generation, Learning Academy, Model Store and Visual Studio.
+
+## Next — safety and release readiness
+
+- **Python sandbox security review:** verify Docker daemon isolation, reviewed image provenance, immutable base and final image digest pins, network denial, non-root/read-only execution, process and resource limits, timeout cleanup, rate limiting, hostile-code cases, and Windows/Linux behaviour. Do not broadly enable learner code execution until this review passes.
+- **Windows release signing:** configure the real publisher certificate and signing workflow; verify signed installer metadata and signature. Keep private keys, certificates and signing secrets out of Git.
+- **Model Store reliability:** test Ollama empty, populated, unreachable and partially unavailable states; confirm installed model/GGUF disk totals, safe cleanup, pause/resume and recovery after restart. Preserve exact-name deletion and app-owned path safeguards.
+
+## Planned — learning and creator workflows
+
+- **Learning Academy:** finish interactive exercises, quizzes, practical projects and advanced data-science / machine-learning courses. Keep explanations in simple English while teaching the correct industry terms. Verify that Python practice gives clear setup guidance and never silently runs learner code in the main application process.
+- **Visual Studio:** continue professional, uncluttered UI/UX improvements; deepen vector/free-form editing, design-system token binding, reusable component workflows and framework exports. Keep multi-page editing, responsive breakpoints, HTML/CSS/JS source editing, preview, undo/redo and project export stable.
+- **Design Library and export:** evaluate React/TypeScript, Tailwind, Godot, Blender, generated test suites, screenshot capture, Git-ready bundles and APK/build-report exports. Treat each as planned until a real generated project is built and validated.
+- **Media generation:** end-to-end test configured hosted and local image/video providers, async job polling, secure media URLs, saved outputs and clear provider errors. A normal text-only model is not itself an image or video generator.
+- **Chat and provider UX:** regression-test paste, copy/share for messages and full conversations, retry, history persistence, tool-call compatibility across providers, readable search failures, responsive layouts, Help/Settings CSS isolation, Android navigation and light/dark theme.
+- **Governance and recovery:** keep versioned rules, research evidence, project preflight, checkpoints, post-change validation and rollback limits clear. Add remote recovery only through safe, provider-specific actions; local ZIP checkpoints cannot reverse arbitrary remote changes.
+
+## Completed in the QA integration branch
+
+These pull requests were merged into `qa/workspacegoks-completion`; they are not independently proof of a merge to `main`. Their inclusion in the main release is gated by PR #16.
+
+- [PR #23](https://github.com/DorisTech-alt/WorkspaceGoks/pull/23) — isolated Python practice, reviewed learning image setup, and expanded Data Science / Machine Learning course material. The dedicated sandbox security review remains outstanding.
+- [PR #24](https://github.com/DorisTech-alt/WorkspaceGoks/pull/24) — image/video generation adapters, safer media URL handling, clearer search/provider errors, and editable multi-file starter projects including `Birthday.html`, `Birthday.css`, and `Birthday.js`.
+- [PR #26](https://github.com/DorisTech-alt/WorkspaceGoks/pull/26) — multi-page responsive Visual Studio projects and Flutter/Dart starter. PR #25 was superseded by #26 and is closed; do not re-open or duplicate it.
+
+## Working rules
+
+- Use a feature branch or the QA integration branch for implementation; do not push feature work directly to `main`.
+- Check the exact PR head and latest workflow run before every merge. A green run from an earlier commit does not validate a newer head.
+- Required checks for integration include Python/browser, Windows installer, Android API 26 and 35, APK, and Flutter/container checks when affected.
+- Fix failures and rerun affected checks. Do not call a build, test, install or launch successful unless it actually ran and passed.
+- Keep runtime data, user files, local models, API keys, certificates and signing secrets out of source commits.
+- Update this roadmap and issue #33 with PR/test/release evidence as each item is completed.
