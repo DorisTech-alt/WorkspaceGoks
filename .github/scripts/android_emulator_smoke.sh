@@ -19,10 +19,11 @@ adb wait-for-device
 # The emulator runner usually completes boot first, but Package Manager can
 # become available a little later. Wait for both signals before installation.
 boot_ready=0
-for attempt in $(seq 1 60); do
+for attempt in $(seq 1 90); do
   boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   package_state="$(adb shell service check package 2>/dev/null || true)"
-  if [[ "$boot_state" == "1" ]] && grep -q "found" <<<"$package_state"; then
+  package_path="$(timeout 8s adb shell pm path android 2>/dev/null | tr -d '\r' || true)"
+  if [[ "$boot_state" == "1" ]] && grep -q "found" <<<"$package_state" && grep -q "^package:" <<<"$package_path"; then
     boot_ready=1
     break
   fi
@@ -33,6 +34,19 @@ if [[ "$boot_ready" != "1" ]]; then
   echo "Android boot or Package Manager did not become ready." >&2
   adb devices -l || true
   adb logcat -d -t 1000 || true
+  exit 1
+fi
+
+# Package Manager may answer basic service checks while the first-boot package
+# scan is still contending with permission updates. Give API 35 time to settle
+# before asking it to install another package.
+echo "Android Package Manager is responsive; allowing startup scans to settle."
+sleep 45
+package_path="$(timeout 8s adb shell pm path android 2>/dev/null | tr -d '\r' || true)"
+if ! grep -q "^package:" <<<"$package_path"; then
+  echo "Android Package Manager stopped responding before APK installation." >&2
+  adb devices -l || true
+  adb logcat -d -t 1200 || true
   exit 1
 fi
 
