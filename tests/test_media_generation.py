@@ -33,8 +33,34 @@ class MediaGenerationTests(unittest.TestCase):
         self.assertEqual(url, "https://media.example/video.mp4")
 
     def test_rejects_untrusted_plain_http_media_url(self):
-        with self.assertRaises(ValueError):
-            server._media_result({"url": "http://media.example/video.mp4"}, "video")
+        for url in (
+            "http://media.example/video.mp4",
+            "http://localhost.attacker.example/video.mp4",
+            "http://127.0.0.1.attacker.example/video.mp4",
+            "//attacker.example/video.mp4",
+            "https:///missing-host/video.mp4",
+        ):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                server._media_result({"url": url}, "video")
+
+    def test_accepts_exact_loopback_media_urls(self):
+        for url in (
+            "http://localhost:8188/output/video.mp4",
+            "http://127.0.0.1:8188/output/video.mp4",
+            "http://[::1]:8188/output/video.mp4",
+            "https://cdn.example/video.mp4?signature=abc",
+        ):
+            with self.subTest(url=url):
+                data, output_url = server._media_result({"url": url}, "video")
+                self.assertIsNone(data)
+                self.assertEqual(output_url, url)
+
+    def test_media_candidates_do_not_promote_protocol_relative_or_lookalike_hosts(self):
+        payload = {
+            "result": "//attacker.example/video.mp4",
+            "output": "http://localhost.attacker.example/video.mp4",
+        }
+        self.assertEqual(server._media_candidates(payload), [payload])
 
     def test_generated_files_use_unique_names_and_detect_png(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(server, "WORKSPACE", Path(tmp)):
