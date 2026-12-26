@@ -15,6 +15,7 @@ import time
 import uuid
 from collections import deque
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 import psutil
@@ -564,33 +565,152 @@ def _decode_media_base64(value: str) -> bytes:
     return base64.b64decode(text, validate=True)
 
 
+_MEDIA_PENDING_STATES = {"queued", "pending", "processing", "in_progress", "running", "submitted", "starting", "waiting"}
+_MEDIA_SUCCESS_STATES = {"success", "succeeded", "completed", "complete", "done", "finished"}
+_MEDIA_FAILURE_STATES = {"failed", "error", "cancelled", "canceled", "rejected"}
+_MEDIA_POLL_ATTEMPTS = 180
+_MEDIA_POLL_INTERVAL_SECONDS = 2
+
+
+def _media_candidates(payload) -> list[dict]:
+    if not isinstance(payload, dict):
+        return []
+    candidates = [payload]
+    for key in ("data", "images", "videos", "output", "result", "image", "video", "artifact", "job", "task"):
+        value = payload.get(key)
+        if isinstance(value, list):
+            candidates.extend(item for item in value if isinstance(item, dict))
+        elif isinstance(value, dict):
+            candidates.append(value)
+        elif isinstance(value, str) and value.strip().startswith(("https://", "/", "http://localhost", "http://127.0.0.1")):
+            candidates.append({"url": value.strip()})
+    return candidates
+
+
+def _media_status(payload) -> str:
+    for item in _media_candidates(payload):
+        value = item.get("status") or item.get("state")
+        if isinstance(value, str) and value.strip():
+            return value.strip().lower().replace("-", "_").replace(" ", "_")
+    return ""
+
+
+def _media_error_detail(payload) -> str:
+    for item in _media_candidates(payload):
+        error = item.get("error")
+        detail = item.get("detail") or item.get("message")
+        if isinstance(error, dict):
+            detail = detail or error.get("message") or error.get("detail")
+        elif isinstance(error, str):
+            detail = detail or error
+        if isinstance(detail, str) and detail.strip():
+            return redact_secrets(detail.strip())[:240]
+    return ""
+
+
+def _media_poll_url(payload, endpoint: str) -> str:
+    """Accept only provider-supplied polling links on the configured service origin."""
+    for item in _media_candidates(payload):
+        candidates = [
+            item.get("status_url"), item.get("poll_url"), item.get("polling_url"),
+            item.get("task_url"), item.get("operation_url"),
+        ]
+        for container_key in ("urls", "links"):
+            links = item.get(container_key)
+            if isinstance(links, dict):
+                candidates.extend(links.get(key) for key in ("status", "poll", "get"))
+        for raw in candidates:
+            if not isinstance(raw, str) or not raw.strip():
+                continue
+            try:
+                target = urlsplit(urljoin(endpoint, raw.strip()))
+                origin = urlsplit(endpoint)
+                same_origin = (
+                    target.scheme == origin.scheme
+                    and target.hostname == origin.hostname
+                    and target.port == origin.port
+                    and bool(target.netloc)
+                    and not target.username
+                    and not target.password
+                    and not target.fragment
+                )
+            except ValueError:
+                same_origin = False
+            if not same_origin:
+                raise ValueError("The media service polling URL must stay on the configured service host.")
+            return target.geturl()
+    return ""
+
+
 def _media_result(payload, kind: str) -> tuple[bytes | None, str | None]:
     """Accept common media response formats from compatible image/video APIs."""
-    if isinstance(payload, dict):
-        candidates = [payload]
-        for key in ("data", "images", "videos", "output"):
-            value = payload.get(key)
-            if isinstance(value, list):
-                candidates.extend(item for item in value if isinstance(item, dict))
-            elif isinstance(value, dict):
-                candidates.append(value)
-        base64_keys = ("image_base64", "video_base64", "b64_json", "base64")
-        url_keys = ("url", "image_url", "video_url", "output_url")
-        for item in candidates:
-            for key in base64_keys:
-                encoded = item.get(key)
-                if isinstance(encoded, str) and encoded.strip():
-                    try:
-                        return _decode_media_base64(encoded), None
-                    except (ValueError, TypeError):
-                        pass
-            for key in url_keys:
-                value = item.get(key)
-                if isinstance(value, str) and value.strip():
-                    output_url = value.strip()
-                    if output_url.startswith(("https://", "/", "http://localhost", "http://127.0.0.1")):
-                        return None, output_url
+    base64_keys = ("image_base64", "video_base64", "b64_json", "base64")
+    url_keys = ("url", "image_url", "video_url", "output_url", "result_url", "download_url")
+    for item in _media_candidates(payload):
+        for key in base64_keys:
+            encoded = item.get(key)
+            if isinstance(encoded, str) and encoded.strip():
+                try:
+                    return _decode_media_base64(encoded), None
+                except (ValueError, TypeError):
+                    pass
+        for key in url_keys:
+            value = item.get(key)
+            if isinstance(value, str) and value.strip():
+                output_url = value.strip()
+                if output_url.startswith(("https://", "/", "http://localhost", "http://127.0.0.1")):
+                    return None, output_url
     raise ValueError("The " + kind + " service replied, but did not return a supported media file or secure media URL.")
+
+
+def _poll_media_job(status_url: str, key: str, kind: str) -> tuple[bytes | None, str | None, str]:
+    headers = {"Authorization": "Bearer " + key} if key else {}
+    for attempt in range(_MEDIA_POLL_ATTEMPTS):
+        if attempt:
+            time.sleep(_MEDIA_POLL_INTERVAL_SECONDS)
+        try:
+            response = httpx.get(status_url, headers=headers, timeout=30)
+        except httpx.TimeoutException:
+            if attempt + 1 < _MEDIA_POLL_ATTEMPTS:
+                continue
+            raise RuntimeError(kind.capitalize() + " generation status check timed out.")
+        except httpx.HTTPError as exc:
+            if attempt + 1 < _MEDIA_POLL_ATTEMPTS:
+                continue
+            raise RuntimeError(kind.capitalize() + " generation status could not be reached.") from exc
+
+        if response.status_code == 429 or response.status_code >= 500:
+            if attempt + 1 < _MEDIA_POLL_ATTEMPTS:
+                continue
+        if response.status_code >= 400:
+            detail = ""
+            try:
+                detail = _media_error_detail(response.json())
+            except (ValueError, TypeError):
+                detail = redact_secrets((response.text or "")[:240])
+            raise RuntimeError(kind.capitalize() + " status check failed (HTTP " + str(response.status_code) + "). " +
+                               (detail or "Check the media service configuration."))
+
+        content_type = response.headers.get("content-type", "").lower()
+        is_media = (kind == "image" and content_type.startswith("image/")) or (kind == "video" and content_type.startswith("video/"))
+        if is_media:
+            return response.content, None, content_type
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise RuntimeError(kind.capitalize() + " status endpoint returned an unreadable response.") from exc
+
+        status = _media_status(payload)
+        if status in _MEDIA_FAILURE_STATES:
+            detail = _media_error_detail(payload)
+            raise RuntimeError(kind.capitalize() + " generation failed. " + (detail or "The provider reported that the job did not complete."))
+        try:
+            data, output_url = _media_result(payload, kind)
+            return data, output_url, content_type
+        except ValueError:
+            if status in _MEDIA_SUCCESS_STATES:
+                raise RuntimeError(kind.capitalize() + " generation completed, but the provider did not return a supported media file or URL.")
+    raise RuntimeError(kind.capitalize() + " generation did not finish before the 6-minute status-check limit. Check the provider job and try again.")
 
 
 def _save_generated_media(data: bytes, kind: str, content_type: str = "") -> str:
@@ -626,12 +746,11 @@ def _call_media_service(url: str, key: str, prompt: str, kind: str, duration: in
             detail = ""
             try:
                 payload = response.json()
-                error_obj = payload.get("error") if isinstance(payload, dict) else None
-                detail = str(payload.get("detail") or payload.get("message") or (error_obj.get("message") if isinstance(error_obj, dict) else error_obj) or "")
-            except Exception:
-                detail = response.text[:240]
+                detail = _media_error_detail(payload)
+            except (ValueError, TypeError):
+                detail = redact_secrets((response.text or "")[:240])
             raise RuntimeError(kind.capitalize() + " generation failed (HTTP " + str(response.status_code) + "). " +
-                               (detail[:240] if detail else "Check the media endpoint and model settings."))
+                               (detail or "Check the media endpoint and model settings."))
         content_type = response.headers.get("content-type", "").lower()
         if (content_type.startswith("image/") and kind == "image") or (content_type.startswith("video/") and kind == "video"):
             data, external_url = response.content, None
@@ -640,7 +759,20 @@ def _call_media_service(url: str, key: str, prompt: str, kind: str, duration: in
                 payload = response.json()
             except ValueError as exc:
                 raise RuntimeError(kind.capitalize() + " service returned an unreadable response. Check that its API format is supported.") from exc
-            data, external_url = _media_result(payload, kind)
+            status = _media_status(payload)
+            if status in _MEDIA_FAILURE_STATES:
+                detail = _media_error_detail(payload)
+                raise RuntimeError(kind.capitalize() + " generation failed. " + (detail or "The provider reported that the job did not complete."))
+            try:
+                data, external_url = _media_result(payload, kind)
+            except ValueError as media_error:
+                polling_url = _media_poll_url(payload, url)
+                if not polling_url:
+                    raise RuntimeError(
+                        kind.capitalize() + " service accepted or received the request but returned no media file, secure media URL or supported status_url/poll_url. "
+                        "Use a synchronous media endpoint or configure the provider to return a same-host polling URL."
+                    ) from media_error
+                data, external_url, content_type = _poll_media_job(polling_url, key, kind)
         if external_url:
             return (("Image URL: " if kind == "image" else "Video URL: ") + external_url)
         saved = _save_generated_media(data, kind, content_type)
