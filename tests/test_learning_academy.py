@@ -86,6 +86,12 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn("Content-Security-Policy", script)
 
 
+    def test_practice_tools_are_limited_to_supported_course_types(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        self.assertIn('webPractice.hidden=!["html","css","javascript"].includes(c.id)', script)
+        self.assertIn('sqlPractice.hidden=c.id!=="sql"', script)
+        self.assertIn('pythonPractice.hidden=!["python","data-science","machine-learning"].includes(c.id)', script)
+
     def test_advanced_machine_learning_course_covers_real_world_evaluation(self):
         script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
         for topic in ("Confusion matrix and classification metrics",
