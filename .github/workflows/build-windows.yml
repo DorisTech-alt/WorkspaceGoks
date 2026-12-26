@@ -91,7 +91,11 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $file (exit $LASTEXITCODE)." }
               $signature = Get-AuthenticodeSignature -FilePath $file
               if ($signature.Status -ne "Valid") { throw "Windows does not report a valid signature for ${file}: $($signature.Status)." }
-              Write-Host "Verified Authenticode signature: $file ($($signature.SignerCertificate.Subject))"
+              $certificateIdentity = [string]$signature.SignerCertificate.Subject
+              if ($certificateIdentity -notmatch "(?i)(Oyafunke adewunmi joel|Adegoke Technologies Limited)") {
+                throw "The signing certificate subject does not match the configured Goks publisher/company identity: $certificateIdentity"
+              }
+              Write-Host "Verified Authenticode signature and publisher identity: $file ($certificateIdentity)"
             }
             "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           }
