@@ -28,8 +28,9 @@ ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
 ALLOWED_STYLE_KEYS = {
     "color", "backgroundColor", "fontSize", "fontWeight", "textAlign", "padding",
     "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
-    "borderRadius", "width", "maxWidth", "objectFit", "display", "gap",
-    "gridTemplateColumns", "minHeight", "letterSpacing", "lineHeight",
+    "borderRadius", "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth",
+    "objectFit", "objectPosition", "aspectRatio", "display", "gap",
+    "gridTemplateColumns", "letterSpacing", "lineHeight",
 }
 IMAGE_SIGNATURES = {
     "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
@@ -61,6 +62,30 @@ def _https_url(value: str) -> str:
     return ""
 
 
+def _search_provider_get(client, url: str, **kwargs):
+    """Retry transient network and provider rate-limit/server failures."""
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = client.get(url, **kwargs)
+            if response.status_code not in {429, 500, 502, 503, 504} or attempt == 2:
+                return response
+            retry_after = response.headers.get("retry-after", "")
+            try:
+                delay = min(2.0, max(0.35, float(retry_after)))
+            except (TypeError, ValueError):
+                delay = 0.35 * (attempt + 1)
+            time.sleep(delay)
+        except httpx.HTTPError as exc:
+            last_error = exc
+            if attempt == 2:
+                raise
+            time.sleep(0.35 * (attempt + 1))
+    if last_error:
+        raise last_error
+    raise RuntimeError("Image provider request did not complete.")
+
+
 def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
     """Search openly licensed commercial-use imagery or Unsplash through its official API."""
     query = _clean_query(query)
@@ -76,7 +101,7 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
                         "configured": False,
                         "message": "Unsplash is not connected yet. Set UNSPLASH_ACCESS_KEY in the app environment, restart Goks, and search again. Openverse and local uploads work without this key.",
                     }
-                response = client.get(
+                response = _search_provider_get(client,
                     "https://api.unsplash.com/search/photos",
                     headers={"Authorization": f"Client-ID {key}"},
                     params={"query": query, "page": page, "per_page": 18, "content_filter": "high"},
@@ -115,7 +140,7 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
                 return {"provider": provider, "query": query, "results": results, "configured": True, "total": payload.get("total", len(results))}
             if provider != "openverse":
                 raise ValueError("Choose Openverse or Unsplash as the image source.")
-            response = client.get(
+            response = _search_provider_get(client,
                 "https://api.openverse.org/v1/images/",
                 params={
                     "q": query, "page": page, "page_size": 18,

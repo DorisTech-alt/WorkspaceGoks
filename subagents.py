@@ -290,6 +290,36 @@ def run_subagents(task: str, roles=None, model_ref: str = "", tool_funcs=None, t
         ),
     }
 
+def format_result_for_chat(payload) -> str:
+    """Render specialist results as readable Markdown rather than exposing a raw JSON blob."""
+    if not isinstance(payload, dict):
+        return str(payload)
+    status = str(payload.get("status") or "unknown").replace("_", " ").title()
+    completed = int(payload.get("completed") or 0)
+    failed = int(payload.get("failed") or 0)
+    lines = [f"## Specialist review · {status}", f"{completed} completed · {failed} failed"]
+    for item in payload.get("results") or []:
+        if not isinstance(item, dict):
+            continue
+        title = str(item.get("title") or item.get("role") or "Specialist")
+        role_status = str(item.get("status") or "unknown").replace("_", " ").title()
+        lines.extend(["", f"### {title} · {role_status}"])
+        if item.get("elapsed_seconds") is not None:
+            lines.append(f"Time: {item['elapsed_seconds']} seconds")
+        if item.get("tools_used"):
+            lines.append("Read-only tools used: " + ", ".join(str(x) for x in item["tools_used"][:12]))
+        result = str(item.get("result") or "").strip()
+        error = str(item.get("error") or "").strip()
+        if result:
+            lines.extend(["", result])
+        elif error:
+            lines.extend(["", "Issue: " + error])
+    boundary = str(payload.get("execution_boundary") or "").strip()
+    if boundary:
+        lines.extend(["", "**Safety boundary:** " + boundary])
+    return "\n".join(lines)[:MAX_TOTAL_RESULT_CHARS]
+
+
 def test_subagent_models(roles=None, model_ref: str = "") -> dict:
     """Perform real, low-token Ollama connectivity and generation checks for selected specialists.
 

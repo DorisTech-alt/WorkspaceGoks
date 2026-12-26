@@ -97,9 +97,33 @@ def _unprotect_api_key(value: str) -> str:
     return _dpapi_transform(payload, False).decode("utf-8")
 
 
+def _provider_error_text(value) -> str:
+    """Extract human-readable text from nested provider JSON error objects."""
+    if isinstance(value, str):
+        return " ".join(value.split())[:900]
+    if isinstance(value, list):
+        parts = [_provider_error_text(item) for item in value]
+        return "; ".join(part for part in parts if part)[:900]
+    if isinstance(value, dict):
+        for key in ("message", "detail", "error_description", "description", "reason", "error", "errors"):
+            if key in value:
+                result = _provider_error_text(value.get(key))
+                if result:
+                    return result
+        code = value.get("code") or value.get("type")
+        return ("Provider error code: " + str(code))[:300] if isinstance(code, str) and code else ""
+    return ""
+
+
 def _provider_http_error_message(status_code, detail, api_key="", operation="request"):
-    """Return actionable provider diagnostics without echoing configured credentials."""
-    safe = str(detail or "")[:1600]
+    """Return actionable provider diagnostics without dumping raw JSON or credentials."""
+    raw = str(detail or "")[:1600]
+    try:
+        payload = json.loads(raw)
+    except (TypeError, ValueError):
+        safe = " ".join(raw.split())[:900]
+    else:
+        safe = _provider_error_text(payload) or "The provider returned a structured error response."
     if api_key:
         safe = safe.replace(str(api_key), "[REDACTED]")
     safe = re.sub(
@@ -122,7 +146,7 @@ def _provider_http_error_message(status_code, detail, api_key="", operation="req
     elif status_code == 429:
         summary = "The provider rate limit or quota was reached (HTTP 429). Check request limits, daily quota, credits and billing."
     elif status_code == 400 and ("extra_content" in lower or "unsupported field" in lower):
-        summary = "The provider rejected a request field it does not support. Check the selected API protocol and whether this model supports tool calls."
+        summary = "The provider rejected a request field it does not support (HTTP 400). Check the selected API protocol and whether this model supports tool calls."
     elif status_code == 400:
         summary = "The provider rejected the request (HTTP 400). Check the model ID, context limits, API protocol and tool-call support."
     elif status_code >= 500:

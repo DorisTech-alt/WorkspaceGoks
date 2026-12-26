@@ -189,6 +189,9 @@ jobs:
       matrix:
         api-level: [26, 35]
     steps:
+      - name: Check out Android smoke-test script
+        uses: actions/checkout@v4
+
       - name: Download debug APK
         uses: actions/download-artifact@v4
         with:
@@ -208,8 +211,7 @@ jobs:
           emulator-boot-timeout: 1200
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
-          script: |
-            adb wait-for-device && adb install -r ./apk/app-debug.apk && adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1 && sleep 5 && test -n "$(adb shell pidof com.gokstech.workspacegoks.companion.debug | tr -d '\\r')" && adb logcat -d -t 2500 AndroidRuntime:E '*:S' > /tmp/workspacegoks-android-runtime.log && ! grep -q 'FATAL EXCEPTION' /tmp/workspacegoks-android-runtime.log && adb exec-out screencap -p > ./workspacegoks-android-api${{ matrix.api-level }}.png && test -s ./workspacegoks-android-api${{ matrix.api-level }}.png && file ./workspacegoks-android-api${{ matrix.api-level }}.png
+          script: bash .github/scripts/android_emulator_smoke.sh "${{ matrix.api-level }}"
 
       - name: Upload emulator screenshot
         uses: actions/upload-artifact@v4

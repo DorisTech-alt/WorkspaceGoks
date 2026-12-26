@@ -1,0 +1,12 @@
+{
+  "name": "birthday-invitation",
+  "title": "Birthday invitation website",
+  "category": "Event website",
+  "purpose": "A warm single-page birthday invitation with countdown, event details, gallery section and RSVP form.",
+  "files": [
+    "Birthday.html",
+    "Birthday.css",
+    "Birthday.js",
+    "README.md"
+  ]
+}

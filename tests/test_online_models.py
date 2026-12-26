@@ -95,6 +95,18 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertIn("API protocol", message)
         self.assertIn("tool calls", message)
 
+    def test_provider_json_errors_are_rendered_as_plain_text(self):
+        detail = (
+            '{"error":{"message":"tool_calls.0.extra_content is unsupported",'
+            '"type":"invalid_request_error"},"request_id":"req-123"}'
+        )
+        message = online_models._provider_http_error_message(400, detail, "test-secret")
+        self.assertIn("extra_content is unsupported", message)
+        self.assertIn("HTTP 400", message)
+        self.assertNotIn('{"error"', message)
+        self.assertNotIn('"request_id"', message)
+        self.assertNotIn("test-secret", message)
+
     def test_model_reference_resolves_only_configured_models(self):
         online_models.save_provider("zai-glm", "Z.ai GLM", "https://api.z.ai/api/paas/v4",
                                     "test-secret-key", "glm-5.4")

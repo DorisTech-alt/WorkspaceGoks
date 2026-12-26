@@ -75,6 +75,7 @@ pre.code code{background:none;padding:0;color:inherit;font:inherit}
 .status,.note{font-size:0.8125rem;color:var(--muted);margin:6px 0}
 .error{color:var(--warn);font-weight:550;margin:8px 0}
 .gen{max-width:100%;border-radius:4px;margin:8px 0;display:block}
+.gen-video{display:block;width:min(100%,760px);max-width:100%;max-height:70vh;margin:10px 0;border-radius:10px;background:#111820}
 
 .tool{border:1px solid var(--line);border-left:3px solid var(--tool);background:#fff;border-radius:4px;margin:10px 0;padding:10px 12px}
 .tool.declined{border-left-color:var(--muted);opacity:.75}
@@ -505,6 +506,7 @@ for number in range(1, 4):
       <div class="lib-modes" role="group" aria-label="Design library collection">
         <button class="mini" id="lib-components" type="button" aria-pressed="true">Components</button>
         <button class="mini" id="lib-templates" type="button" aria-pressed="false">Templates</button>
+        <button class="mini" id="lib-projects" type="button" aria-pressed="false">Starter projects</button>
         <button class="mini" id="lib-themes" type="button" aria-pressed="false">Themes</button>
         <button class="mini" id="lib-patterns" type="button" aria-pressed="false">Guides</button>
         <button class="mini" id="lib-references" type="button" aria-pressed="false">References</button>
@@ -867,7 +869,7 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
     <div class="actions"><button class="mini" id="mcp-save" type="button">Save connections</button><button class="mini" id="mcp-ex" type="button">Insert examples</button><span class="saved" id="mcp-ok"></span></div>
     <section class="remote-access-panel" style="margin-top:18px" aria-labelledby="online-api-title">
       <h3 id="online-api-title">Online AI providers</h3>
-      <p class="sub">Connect Google Gemini, Groq, OpenRouter, Cerebras, NVIDIA NIM, SambaNova, DeepSeek, Z.ai, Xingchi or any compatible API. Save your key, then fetch the provider's available model IDs. Free access and quotas depend on your account and model; some providers offer trials or paid-only access. Check provider pricing before use. Keys stay in this PC's local app-data folder (not encrypted by Workbench), are not synced and are never returned to the browser.</p>
+      <p class="sub">Connect Google Gemini, Groq, OpenRouter, Cerebras, NVIDIA NIM, SambaNova, DeepSeek, Z.ai, Xingchi or any compatible API. Save your key, then fetch the provider's available model IDs. Free access and quotas depend on your account and model; some providers offer trials or paid-only access. Check provider pricing before use. Keys stay in this PC's local app-data folder, are protected with Windows user encryption when available, are not synced and are never returned to the browser.</p>
       <div class="list" id="online-provider-list"><div class="item"><div class="ds">Loading providers…</div></div></div>
       <label class="f"><span>Provider preset</span><select id="online-preset"><option value="gemini">Google AI Studio · Gemini</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="cerebras">Cerebras</option><option value="nvidia">NVIDIA NIM</option><option value="sambanova">SambaNova</option><option value="deepseek">DeepSeek</option><option value="zai">Z.ai · GLM</option><option value="xingchi">Xingchi</option><option value="custom">Custom API</option></select></label>
       <label class="f"><span>API protocol</span><select id="online-api-mode"><option value="chat_completions">OpenAI Chat Completions</option><option value="responses">OpenAI Responses</option></select></label>
@@ -881,6 +883,21 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
       <div class="actions"><button class="mini" id="online-fetch-models" type="button">Fetch available models</button><button class="mini" id="online-save" type="button">Save provider</button><button class="mini" id="online-test" type="button">Test connection</button><button class="mini danger" id="online-delete" type="button">Delete provider</button><span class="saved" id="online-status" role="status"></span></div>
       <p class="sub">Save the provider, then choose one of its models in the Chat model selector.</p>
       <p class="sub"><strong>Xingchi note:</strong> use the Responses protocol and the base URL above. The provider may enforce a client allowlist; a valid API key alone does not guarantee a custom Workbench connection. Workbench will report provider restrictions and will not impersonate another client.</p>
+    </section>
+    <section class="remote-access-panel" aria-labelledby="media-config-title">
+      <h3 id="media-config-title">Image and video generation</h3>
+      <p class="sub">Connect a separate image or video service here. You can use a hosted API or a local service on this laptop. A chat model by itself does not create image or video files. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The adapter accepts a returned file, base64 media, or media URL. Providers that return a queued job can also be used when they include a same-host status URL so Goks can check until the file is ready.</p>
+      <div class="split">
+        <label class="f"><span>Image API endpoint</span><input id="media-image-url" type="url" placeholder="https://provider.example/v1/images/generations or http://127.0.0.1:8000/generate"></label>
+        <label class="f"><span>Image API key</span><input id="media-image-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
+      </div>
+      <div class="split">
+        <label class="f"><span>Video API endpoint</span><input id="media-video-url" type="url" placeholder="https://provider.example/v1/videos/generations or http://127.0.0.1:8001/generate"></label>
+        <label class="f"><span>Video API key</span><input id="media-video-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
+      </div>
+      <div class="actions"><button class="mini primary" id="media-save" type="button">Save media connections</button><span class="saved" id="media-status-message" role="status"></span></div>
+      <p class="sub" id="media-current-status">Checking saved media connections…</p>
+      <p class="sub">Use HTTPS for hosted endpoints. For local services, use a loopback address such as <code>http://127.0.0.1:port</code>. API keys are saved locally and protected with Windows user encryption when available. Leave a key blank to keep the saved one.</p>
     </section>
     <section class="remote-access-panel" aria-labelledby="remote-access-title">
       <div class="remote-access-head">
@@ -1291,6 +1308,7 @@ function handle(e){
   else if (e.type === 'tool_result') toolResult(e);
   else if (e.type === 'validation') validationCard(bot, e);
   else if (e.type === 'image') { const im = el('img', 'gen'); im.src = e.url; im.alt = 'Generated image'; bot.append(im); scroll(); }
+  else if (e.type === 'video') { const player = el('video', 'gen-video'); player.src = e.url; player.controls = true; player.playsInline = true; player.preload = 'metadata'; player.setAttribute('aria-label','Generated video'); bot.append(player); scroll(); }
   else if (e.type === 'status') { clearStatus(); statusEl = el('div', 'status', e.text); bot.append(statusEl); }
   else if (e.type === 'notice') bot.append(el('div', 'note', e.text));
   else if (e.type === 'error') { clearStatus(); bot.append(el('div', 'error', e.text)); }
@@ -1339,7 +1357,7 @@ async function runChatRequest(payload,targetBot){
       if(!res.ok){const detail=await res.text().catch(()=> '');const error=new Error(detail.slice(0,400)||('HTTP '+res.status));error.status=res.status;throw error;}
       const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
       for(;;){const {value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
-        let i;while((i=buf.indexOf('\n\n'))>=0){const frame=buf.slice(0,i);buf=buf.slice(i+2);if(frame.startsWith('data: ')){receivedEvent=true;handle(JSON.parse(frame.slice(6)));}}
+        let i;while((i=buf.indexOf('\n\n'))>=0){const frame=buf.slice(0,i);buf=buf.slice(i+2);if(frame.startsWith('data: ')){receivedEvent=true;try{handle(JSON.parse(frame.slice(6)));}catch(parseError){handle({type:'error',text:'The app received an unreadable response event. Retry the message. ('+parseError.message+')'});}}}
       }
       completed=true;break;
     }catch(err){
@@ -1528,7 +1546,38 @@ function drawMcp(status){
     box.append(row);
   });
 }
-async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await Promise.all([refreshRemoteAccess(),loadOnlineProviders()]); }
+async function loadMediaConfig(){
+  const box=$('#media-current-status');
+  try{
+    const config=await J('/api/media/config');
+    const image=config.image||{},video=config.video||{};
+    $('#media-image-url').value=image.url||'';
+    $('#media-video-url').value=video.url||'';
+    $('#media-image-key').value='';
+    $('#media-video-key').value='';
+    $('#media-image-key').placeholder=image.has_api_key?'Key saved · leave blank to keep it':'Paste image API key (optional if local service needs none)';
+    $('#media-video-key').placeholder=video.has_api_key?'Key saved · leave blank to keep it':'Paste video API key (optional if local service needs none)';
+    const label=item=>item.configured?(item.mode+' service connected'+(item.has_api_key?' · key saved':'')):'not connected';
+    box.textContent='Image: '+label(image)+'. Video: '+label(video)+'.';
+  }catch(error){box.textContent='Could not load media connections: '+error.message;}
+}
+$('#media-save').onclick=async()=>{
+  const button=$('#media-save'),status=$('#media-status-message');
+  button.disabled=true;status.textContent='Saving…';
+  try{
+    const payload={
+      image:{url:$('#media-image-url').value.trim(),api_key:$('#media-image-key').value},
+      video:{url:$('#media-video-url').value.trim(),api_key:$('#media-video-key').value}
+    };
+    const response=await post('/api/media/config',payload),data=await response.json();
+    if(!response.ok)throw Error(data.error||'Could not save media connections.');
+    $('#media-image-key').value='';$('#media-video-key').value='';
+    status.textContent='Saved. Image and video tools will appear when their services are connected.';
+    await loadMediaConfig();
+  }catch(error){status.textContent=error.message;}
+  finally{button.disabled=false;}
+};
+async function loadConnections(){ const r = await J('/api/mcp'); $('#mcp-text').value = r.config; drawMcp(r.status); if(r.contains_redacted_values) flash('#mcp-ok','Raw credentials were redacted. Replace them with ${ENV_VAR} references before saving.'); await Promise.all([refreshRemoteAccess(),loadOnlineProviders(),loadMediaConfig()]); }
 $('#mcp-save').onclick = async () => {
   const r = await post('/api/mcp', {config: $('#mcp-text').value}), j = await r.json();
   if (!r.ok) { flash('#mcp-ok', j.error); return; }
@@ -1916,22 +1965,23 @@ function mkTabs(items, idp){
 const bullets = arr => { const u = el('ul'); (arr || []).forEach(x => u.append(el('li', '', x))); return u; };
 const section = (title, ...kids) => { const s = el('div', 'lib-sec'); s.append(el('h3', '', title), ...kids); return s; };
 
-let libMode = 'components', libTemplates = [], libPresets = [], libPatterns = [], libReferences = [];
+let libMode = 'components', libTemplates = [], libProjects = [], libPresets = [], libPatterns = [], libReferences = [];
 async function loadLib(){
-  [libItems, libTemplates, libPresets, libPatterns, libReferences] = await Promise.all([
-    J('/api/design/components'), J('/api/design/templates'), J('/api/design/presets'), J('/api/design/patterns'), J('/api/design/references')
+  [libItems, libTemplates, libProjects, libPresets, libPatterns, libReferences] = await Promise.all([
+    J('/api/design/components'), J('/api/design/templates'), J('/api/design/projects'), J('/api/design/presets'), J('/api/design/patterns'), J('/api/design/references')
   ]);
   libReady = true; renderLibList(); refreshProposalCount(); showLib(libCur);
 }
 function setLibMode(mode){
   libMode = mode;
-  [['components','lib-components'],['templates','lib-templates'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references'],['images','lib-images']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
+  [['components','lib-components'],['templates','lib-templates'],['projects','lib-projects'],['themes','lib-themes'],['patterns','lib-patterns'],['references','lib-references'],['images','lib-images']].forEach(([m,id]) => $('#'+id).setAttribute('aria-pressed', String(m===mode)));
   $('#lib-new').hidden = mode !== 'components';
-  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : mode === 'images' ? 'Search real product, fashion, food or lifestyle photography' : 'Search open-source UI references and licences';
-  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':mode==='images'?'Image library':'Open-source references');
+  $('#lib-search').placeholder = mode === 'components' ? 'Search components' : mode === 'templates' ? 'Search page templates by industry or use case' : mode === 'projects' ? 'Search complete starter projects' : mode === 'themes' ? 'Search theme presets' : mode === 'patterns' ? 'Search UX playbooks and interaction guidance' : mode === 'images' ? 'Search real product, fashion, food or lifestyle photography' : 'Search open-source UI references and licences';
+  $('#lib-list').setAttribute('aria-label',mode==='components'?'Design components':mode==='templates'?'Page templates':mode==='projects'?'Starter projects':mode==='themes'?'Theme presets':mode==='patterns'?'UX playbooks':mode==='images'?'Image library':'Open-source references');
   renderLibList();
   if(mode==='components') showLib('tokens');
   else if(mode==='templates') showLib('template:'+((libTemplates[0]||{}).name||''));
+  else if(mode==='projects') showLib('project:'+((libProjects[0]||{}).name||''));
   else if(mode==='themes') showLib('preset:'+((libPresets[0]||{}).name||''));
   else if(mode==='patterns') showLib('pattern:'+((libPatterns[0]||{}).name||''));
   else if(mode==='images') showLib('images');
@@ -1939,6 +1989,7 @@ function setLibMode(mode){
 }
 $('#lib-components').onclick=()=>setLibMode('components');
 $('#lib-templates').onclick=()=>setLibMode('templates');
+$('#lib-projects').onclick=()=>setLibMode('projects');
 $('#lib-themes').onclick=()=>setLibMode('themes');
 $('#lib-patterns').onclick=()=>setLibMode('patterns');
 $('#lib-references').onclick=()=>setLibMode('references');
@@ -1965,6 +2016,12 @@ function renderLibList(){
     libPatterns.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+(c.tags||[]).join(' ')).toLowerCase().includes(q)).forEach(c=>add(c.title,'pattern:'+c.name,c.purpose));
   } else if(libMode==='images') {
     add('Search the image library','images','Openverse, optional Unsplash and workspace uploads');
+  } else if(libMode==='projects') {
+    let last='';
+    libProjects.filter(project=>!q||(project.title+' '+project.purpose+' '+project.category+' '+project.name+' '+(project.files||[]).join(' ')).toLowerCase().includes(q)).forEach(project=>{
+      if(project.category!==last){box.append(el('div','grp',project.category));last=project.category;}
+      add(project.title,'project:'+project.name,project.purpose);
+    });
   } else {
     libReferences.filter(c=>!q||(c.title+' '+c.purpose+' '+c.name+' '+c.license+' '+c.ecosystem).toLowerCase().includes(q)).forEach(c=>add(c.title,'reference:'+c.name,c.license+' / '+c.ecosystem));
   }
@@ -1982,6 +2039,7 @@ function showLib(name){
   if (name === 'proposals') return renderProposals();
   if (name === 'new') return renderNew();
   if (name === 'images') return renderImageLibrary();
+  if (name.startsWith('project:')) return renderStarterProject(name.slice(8));
   if (name.startsWith('template:')) return renderTemplate(name.slice(9));
   if (name.startsWith('preset:')) return renderPreset(name.slice(7));
   if (name.startsWith('pattern:')) return renderPattern(name.slice(8));
@@ -1989,12 +2047,65 @@ function showLib(name){
   return renderComponent(name);
 }
 
+async function renderStarterProject(name){
+  const d=$('#lib-detail');d.innerHTML='';
+  const project=libProjects.find(item=>item.name===name);
+  if(!project){d.append(el('p','muted','Choose a starter project from the list.'));return;}
+  const head=el('div','lib-h');head.append(el('h2','',project.title),el('span','chip','Editable project'));
+  d.append(head,el('p','muted',project.purpose));
+  d.append(section('Included source files',bullets(project.files||[])));
+  d.append(el('div','template-notice','This is a real multi-file starter folder, not one long HTML document. Extract it and open the folder in VS Code or another code editor. Replace sample text, images, prices and contact information before publishing.'));
+  const actions=el('div','template-actions');
+  const openButton=el('button','mini','Open home page in Visual Studio');openButton.type='button';
+  openButton.onclick=async()=>{
+    openButton.disabled=true;openButton.textContent='Opening…';
+    try{
+      const response=await fetch('/api/design/projects/'+encodeURIComponent(name));
+      const payload=await response.json();
+      if(!response.ok)throw new Error(payload.error||'Starter project could not be opened.');
+      const files=payload.files||{};
+      const htmlName=files['index.html']?'index.html':(files['Birthday.html']?'Birthday.html':Object.keys(files).find(file=>file.endsWith('.html')));
+      const cssName=files['styles.css']?'styles.css':(files['Birthday.css']?'Birthday.css':Object.keys(files).find(file=>file.endsWith('.css')));
+      const jsName=files['script.js']?'script.js':(files['Birthday.js']?'Birthday.js':Object.keys(files).find(file=>file.endsWith('.js')));
+      if(!htmlName)throw new Error('This starter has no HTML page to preview.');
+      $('#studioBtn').click();
+      document.dispatchEvent(new CustomEvent('goks-load-starter-project',{detail:{
+        title:payload.title||project.title,html:files[htmlName]||'',css:cssName?files[cssName]:'',js:jsName?files[jsName]:''
+      }}));
+    }catch(error){note(error.message,true);}
+    finally{openButton.disabled=false;openButton.textContent='Open home page in Visual Studio';}
+  };
+  actions.append(openButton);
+  const button=el('button','mini primary','Download project ZIP');button.type='button';
+  button.onclick=async()=>{
+    button.disabled=true;button.textContent='Preparing ZIP…';
+    try{
+      const response=await fetch('/api/design/projects/'+encodeURIComponent(name)+'/export');
+      if(!response.ok){const payload=await response.json();throw new Error(payload.error||'Project export failed.');}
+      const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download='goks-'+name+'-starter.zip';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+      note(project.title+' starter project downloaded.');
+    }catch(error){note(error.message,true);}
+    finally{button.disabled=false;button.textContent='Download project ZIP';}
+  };
+  actions.append(button);d.append(actions);
+}
+
+
 async function renderImageLibrary(){
   const d=$('#lib-detail'); d.innerHTML='';
   const head=el('div','lib-h');
   head.append(el('h2','','Image library'),el('span','chip','Real photography'));
   d.append(head);
   d.append(el('p','muted','Search real product, fashion, food and lifestyle photographs. Openverse filters for commercial-use licences. Unsplash is available when the official API key is configured. Workspace uploads can be inserted too.'));
+  try{
+    const media=await J('/api/media/status');
+    const status=el('div','template-notice');
+    status.textContent='Generation services: images — '+(media.image_generation?.configured?'connected ('+media.image_generation.mode+')':'not connected')+
+      '; videos — '+(media.video_generation?.configured?'connected ('+media.video_generation.mode+')':'not connected')+
+      '. Add a compatible generation endpoint in the app environment. Text chat providers do not automatically create media.';
+    d.append(status);
+  }catch(_){}
   const controls=el('div','template-actions');
   const provider=el('select');
   provider.setAttribute('aria-label','Image provider');
