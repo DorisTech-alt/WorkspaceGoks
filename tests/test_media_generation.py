@@ -45,6 +45,80 @@ class MediaGenerationTests(unittest.TestCase):
             self.assertNotEqual(first, second)
             self.assertEqual((Path(tmp) / first).read_bytes(), PNG_BYTES)
 
+    def test_video_generation_polls_async_job_until_media_is_ready(self):
+        class FakeResponse:
+            def __init__(self, payload=None, content=b"", content_type="application/json", status_code=200):
+                self._payload = payload
+                self.content = content
+                self.headers = {"content-type": content_type}
+                self.status_code = status_code
+                self.text = ""
+
+            def json(self):
+                return self._payload
+
+        post_response = FakeResponse({
+            "id": "job-123",
+            "status": "queued",
+            "status_url": "/v1/jobs/job-123",
+        })
+        poll_responses = iter([
+            FakeResponse({"status": "processing"}),
+            FakeResponse({"status": "completed", "result": {"video_url": "https://media.example/video.mp4"}}),
+        ])
+        requested = []
+        with patch.object(server.httpx, "post", return_value=post_response), \
+             patch.object(server.httpx, "get", side_effect=lambda url, **_kwargs: requested.append(url) or next(poll_responses)), \
+             patch.object(server.time, "sleep"):
+            result = server._call_media_service(
+                "https://video.example/v1/generate", "test-key", "A flower opening", "video"
+            )
+
+        self.assertEqual(result, "Video URL: https://media.example/video.mp4")
+        self.assertEqual(requested, ["https://video.example/v1/jobs/job-123"] * 2)
+
+    def test_media_polling_rejects_a_different_host(self):
+        class FakeResponse:
+            status_code = 200
+            headers = {"content-type": "application/json"}
+            content = b""
+            text = ""
+
+            @staticmethod
+            def json():
+                return {"status": "queued", "poll_url": "https://other.example/job/1"}
+
+        with patch.object(server.httpx, "post", return_value=FakeResponse()), \
+             patch.object(server.httpx, "get") as get:
+            with self.assertRaisesRegex(RuntimeError, "same-host polling URL"):
+                server._call_media_service(
+                    "https://video.example/v1/generate", "", "A flower opening", "video"
+                )
+        get.assert_not_called()
+
+    def test_media_polling_reports_failed_provider_jobs(self):
+        class FakeResponse:
+            status_code = 200
+            headers = {"content-type": "application/json"}
+            content = b""
+            text = ""
+
+            def __init__(self, payload):
+                self.payload = payload
+
+            def json(self):
+                return self.payload
+
+        post_response = FakeResponse({"status": "queued", "status_url": "/jobs/1"})
+        failed_response = FakeResponse({"status": "failed", "error": {"message": "Provider rejected this request."}})
+        with patch.object(server.httpx, "post", return_value=post_response), \
+             patch.object(server.httpx, "get", return_value=failed_response), \
+             patch.object(server.time, "sleep"):
+            with self.assertRaisesRegex(RuntimeError, "Provider rejected this request"):
+                server._call_media_service(
+                    "https://video.example/generate", "", "A flower opening", "video"
+                )
+
     def test_web_search_retries_temporary_provider_errors(self):
         attempts = {"count": 0}
 
