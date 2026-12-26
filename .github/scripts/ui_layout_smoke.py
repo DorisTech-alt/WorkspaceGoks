@@ -891,6 +891,37 @@ def main():
                 if not (Path(react_dir) / "dist" / "index.html").is_file():
                     raise AssertionError("React/Vite build did not create dist/index.html.")
                 print("React/Vite export: npm install and production build passed.")
+            vue_design = {**react_design, "id": "qa-vue-design-0001", "title": "QA Vue storefront"}
+            response = page.request.post(base_url + "/api/design/studio/export/vue", data=vue_design)
+            if response.status != 200:
+                raise AssertionError(f"Vue/Vite export returned HTTP {response.status}: {response.text()[:500]}")
+            with tempfile.TemporaryDirectory(prefix="goks-vue-vite-") as vue_dir:
+                with zipfile.ZipFile(io.BytesIO(response.body())) as generated:
+                    names = set(generated.namelist())
+                    required = {"package.json", "vite.config.js", "index.html",
+                                "src/main.js", "src/App.vue", "src/styles.css"}
+                    if not required.issubset(names):
+                        raise AssertionError("Vue/Vite export is missing required project files.")
+                    generated.extractall(vue_dir)
+                npm = shutil.which("npm")
+                if not npm:
+                    raise AssertionError("npm was not available to validate the generated Vue/Vite project.")
+                install = subprocess.run(
+                    [npm, "install", "--no-audit", "--no-fund"],
+                    cwd=vue_dir, capture_output=True, text=True, timeout=300,
+                )
+                if install.returncode:
+                    raise AssertionError("Generated Vue/Vite npm install failed:\\n" + install.stdout[-3000:] + install.stderr[-3000:])
+                build = subprocess.run(
+                    [npm, "run", "build"],
+                    cwd=vue_dir, capture_output=True, text=True, timeout=180,
+                )
+                if build.returncode:
+                    raise AssertionError("Generated Vue/Vite production build failed:\\n" + build.stdout[-3000:] + build.stderr[-3000:])
+                if not (Path(vue_dir) / "dist" / "index.html").is_file():
+                    raise AssertionError("Vue/Vite build did not create dist/index.html.")
+                print("Vue/Vite export: npm install and production build passed.")
+
             for width in (375, 768, 1440):
                 page.set_viewport_size({"width": width, "height": 1000})
                 page.wait_for_timeout(120)
