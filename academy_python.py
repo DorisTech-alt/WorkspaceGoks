@@ -3,7 +3,9 @@ import json
 import os
 import shutil
 import subprocess
+import threading
 import time
+import uuid
 
 MAX_SOURCE = 4000
 MAX_OUTPUT = 12000
@@ -58,6 +60,41 @@ def _docker_binary():
     configured = os.getenv("ACADEMY_DOCKER", "docker")
     return shutil.which(configured)
 
+
+def _capture_stream(stream, limit, parts, output_limited):
+    """Drain a Docker pipe while retaining no more than the configured limit."""
+    captured = 0
+    try:
+        while True:
+            chunk = stream.read(4096)
+            if not chunk:
+                return
+            remaining = limit - captured
+            if len(chunk) > remaining:
+                if remaining > 0:
+                    parts.append(chunk[:remaining])
+                output_limited.set()
+                return
+            parts.append(chunk)
+            captured += len(chunk)
+    except (OSError, ValueError):
+        return
+
+
+def _remove_container(binary, container_name):
+    """Best-effort cleanup, including after the Docker CLI itself is killed."""
+    try:
+        subprocess.run(
+            [binary, "rm", "--force", container_name],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+
 def runner_status():
     binary = _docker_binary()
     if not binary:
@@ -72,6 +109,7 @@ def runner_status():
         return {"available": False, "message": "The isolated Python lesson image is not installed. Ask an administrator to install the approved Academy image."}
     return {"available": True, "message": "Isolated Python practice is ready."}
 
+
 def run_student_code(source):
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Write some Python code first.")
@@ -84,29 +122,113 @@ def run_student_code(source):
     status = runner_status()
     if not status["available"]:
         raise RuntimeError(status["message"])
+
+    container_name = "goks-academy-" + uuid.uuid4().hex
     command = [
-        binary, "run", "--rm", "-i", "--network", "none", "--read-only",
+        binary, "run", "--rm", "--name", container_name, "-i",
+        "--network", "none", "--read-only",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
         "--pids-limit", "32", "--memory", "768m", "--memory-swap", "768m",
         "--cpus", "1", "--user", "65534:65534",
         "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
-        "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1", "--env", "MPLBACKEND=Agg", "--env", "MPLCONFIGDIR=/tmp/matplotlib", "--env", "XDG_CACHE_HOME=/tmp/cache", "--env", "HOME=/tmp", "--env", "OPENBLAS_NUM_THREADS=1", "--env", "OMP_NUM_THREADS=1", "--env", "MKL_NUM_THREADS=1", image,
+        "--env", "PYTHONDONTWRITEBYTECODE=1", "--env", "PYTHONUNBUFFERED=1",
+        "--env", "MPLBACKEND=Agg", "--env", "MPLCONFIGDIR=/tmp/matplotlib",
+        "--env", "XDG_CACHE_HOME=/tmp/cache", "--env", "HOME=/tmp",
+        "--env", "OPENBLAS_NUM_THREADS=1", "--env", "OMP_NUM_THREADS=1",
+        "--env", "MKL_NUM_THREADS=1", image,
         "python", "-I", "-c", _WRAPPER
     ]
+
     started = time.monotonic()
+    process = None
+    stdout_parts = []
+    stderr_parts = []
+    output_limited = threading.Event()
+    stdout_reader = None
+    stderr_reader = None
+    timed_out = False
+
     try:
-        result = subprocess.run(command, input=source, capture_output=True, text=True,
-                                timeout=MAX_SECONDS, check=False)
-    except subprocess.TimeoutExpired:
-        raise TimeoutError("Your code exceeded the 8-second safety limit. Check for a loop that never ends.")
+        process = subprocess.Popen(
+            command,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            bufsize=1,
+        )
+        stdout_reader = threading.Thread(
+            target=_capture_stream,
+            args=(process.stdout, MAX_OUTPUT, stdout_parts, output_limited),
+            daemon=True,
+        )
+        stderr_reader = threading.Thread(
+            target=_capture_stream,
+            args=(process.stderr, MAX_OUTPUT, stderr_parts, output_limited),
+            daemon=True,
+        )
+        stdout_reader.start()
+        stderr_reader.start()
+
+        try:
+            process.stdin.write(source)
+            process.stdin.close()
+        except (BrokenPipeError, OSError, ValueError):
+            pass
+
+        deadline = time.monotonic() + MAX_SECONDS
+        while process.poll() is None:
+            if output_limited.is_set():
+                break
+            if time.monotonic() >= deadline:
+                timed_out = True
+                break
+            time.sleep(0.05)
+
+        if (timed_out or output_limited.is_set()) and process.poll() is None:
+            process.kill()
+
+        try:
+            exit_code = process.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            exit_code = process.wait(timeout=2)
+
+        stdout_reader.join(timeout=2)
+        stderr_reader.join(timeout=2)
+
+        if timed_out:
+            raise TimeoutError("Your code exceeded the 20-second execution limit. Check for a loop that never ends.")
+
+        return {
+            "stdout": "".join(stdout_parts),
+            "stderr": "".join(stderr_parts),
+            "exit_code": exit_code,
+            "duration_ms": round((time.monotonic() - started) * 1000),
+            "truncated": output_limited.is_set(),
+        }
     except OSError:
         raise RuntimeError("Docker could not start the isolated Python environment.")
-    stdout = (result.stdout or "")[:MAX_OUTPUT]
-    stderr = (result.stderr or "")[:MAX_OUTPUT]
-    return {
-        "stdout": stdout,
-        "stderr": stderr,
-        "exit_code": result.returncode,
-        "duration_ms": round((time.monotonic() - started) * 1000),
-        "truncated": len(result.stdout or "") > MAX_OUTPUT or len(result.stderr or "") > MAX_OUTPUT,
-    }
+    finally:
+        if process is not None and process.poll() is None:
+            try:
+                process.kill()
+                process.wait(timeout=2)
+            except (OSError, subprocess.TimeoutExpired):
+                pass
+        for stream in (
+            process.stdin if process is not None else None,
+            process.stdout if process is not None else None,
+            process.stderr if process is not None else None,
+        ):
+            if stream is not None:
+                try:
+                    stream.close()
+                except OSError:
+                    pass
+        for reader in (stdout_reader, stderr_reader):
+            if reader is not None:
+                reader.join(timeout=1)
+        _remove_container(binary, container_name)
