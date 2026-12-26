@@ -985,6 +985,9 @@
     $("studio-frame").title = doc.title + " preview";
     renderProperties();
     renderLayers();
+    // Keep the source snapshot in step with structural visual edits unless
+    // the user is actively editing source code.
+    updateCode();
     renderCanvas();
   }
 
