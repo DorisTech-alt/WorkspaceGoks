@@ -46,6 +46,27 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertNotIn('$exeInfo.CompanyName -ne "Oyafunke adewunmi joel"', workflow)
         self.assertNotIn('$exeInfo.ProductVersion -ne "1.2.0"', workflow)
 
+    def test_tagged_windows_releases_require_verified_authenticode_signatures(self):
+        workflow = (ROOT / ".github" / "workflows" / "build-windows.yml").read_text("utf-8")
+        for marker in (
+            "WINDOWS_SIGNING_PFX_BASE64",
+            "WINDOWS_SIGNING_PFX_PASSWORD",
+            'if ($env:GITHUB_REF_TYPE -eq "tag")',
+            '$signtool.FullName sign',
+            '$signtool.FullName verify',
+            "Get-AuthenticodeSignature",
+            "certificateIdentity",
+            "Adegoke Technologies Limited",
+            "signed=false",
+            'throw "A tagged Windows release must be signed.',
+        ):
+            self.assertIn(marker, workflow)
+
+        guide = (ROOT / "WINDOWS_CODE_SIGNING.md").read_text("utf-8")
+        self.assertIn("Settings → Secrets and variables → Actions", guide)
+        self.assertIn("Do not commit the PFX file", guide)
+        self.assertIn("SmartScreen reputation is separate", guide)
+
     def test_creator_usage_terms_are_packaged(self):
         terms = (ROOT / "PRODUCT-RIGHTS.md").read_text("utf-8")
         self.assertIn("may not sell, resell, sublicense", terms)

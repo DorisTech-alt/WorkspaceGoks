@@ -53,8 +53,59 @@ jobs:
           if (!(Test-Path "dist/Workbench/PYTHON_PRACTICE_SETUP.md")) { throw "Academy Python setup guide is missing from the portable app." }
       - name: Build the setup installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss'
+      - name: Sign Windows executables when a certificate is configured
+        id: windows_signing
+        shell: pwsh
+        env:
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        run: |
+          $hasCertificate = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_BASE64)
+          $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_PASSWORD)
+          if (!$hasCertificate -or !$hasPassword) {
+            if ($env:GITHUB_REF_TYPE -eq "tag") {
+              throw "A tagged Windows release must be signed. Configure WINDOWS_SIGNING_PFX_BASE64 and WINDOWS_SIGNING_PFX_PASSWORD repository secrets."
+            }
+            Write-Warning "No Windows code-signing certificate is configured. This branch build will be explicitly marked unsigned."
+            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+            exit 0
+          }
+
+          $pfxPath = Join-Path $env:RUNNER_TEMP "goks-windows-signing.pfx"
+          try {
+            $pfxBytes = [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_BASE64)
+            [System.IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+
+            $kitsPath = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+            $signtool = Get-ChildItem -Path $kitsPath -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match "\\x64\\signtool\.exe$" } |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1
+            if (!$signtool) { throw "Windows SDK SignTool was not found on the runner." }
+
+            foreach ($file in @("dist/Workbench/Workbench.exe", "installer/WorkbenchSetup.exe")) {
+              if (!(Test-Path $file)) { throw "Cannot sign missing Windows executable: $file" }
+              & $signtool.FullName sign /f $pfxPath /p $env:WINDOWS_SIGNING_PFX_PASSWORD /fd SHA256 /tr https://timestamp.digicert.com /td SHA256 /v $file
+              if ($LASTEXITCODE -ne 0) { throw "Authenticode signing failed for $file (exit $LASTEXITCODE)." }
+              & $signtool.FullName verify /pa /all /v $file
+              if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $file (exit $LASTEXITCODE)." }
+              $signature = Get-AuthenticodeSignature -FilePath $file
+              if ($signature.Status -ne "Valid") { throw "Windows does not report a valid signature for ${file}: $($signature.Status)." }
+              $certificateIdentity = [string]$signature.SignerCertificate.Subject
+              if ($certificateIdentity -notmatch "(?i)(Oyafunke adewunmi joel|Adegoke Technologies Limited)") {
+                throw "The signing certificate subject does not match the configured Goks publisher/company identity: $certificateIdentity"
+              }
+              Write-Host "Verified Authenticode signature and publisher identity: $file ($certificateIdentity)"
+            }
+            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+          finally {
+            if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force }
+          }
       - name: Verify Windows outputs
         shell: pwsh
+        env:
+          WINDOWS_SIGNED: ${{ steps.windows_signing.outputs.signed }}
         run: |
           if (!(Test-Path "dist/Workbench/Workbench.exe")) { throw "Portable Workbench executable is missing." }
           if (!(Test-Path "installer/WorkbenchSetup.exe")) { throw "Workbench setup installer is missing." }
@@ -65,6 +116,15 @@ jobs:
           if (!$rights) { throw "Creator rights terms were not bundled into the downloadable app." }
           $exeInfo = (Get-Item "dist/Workbench/Workbench.exe").VersionInfo
           if ($exeInfo.CompanyName -ne "Adegoke Technologies Limited" -or $exeInfo.ProductVersion -ne "1.4.0") { throw "Windows executable company/version metadata is incorrect." }
+          foreach ($file in @("dist/Workbench/Workbench.exe", "installer/WorkbenchSetup.exe")) {
+            $signature = Get-AuthenticodeSignature -FilePath $file
+            if ($env:WINDOWS_SIGNED -eq "true" -and $signature.Status -ne "Valid") {
+              throw "Expected a valid Authenticode signature for $file, got $($signature.Status)."
+            }
+            if ($env:WINDOWS_SIGNED -ne "true") {
+              Write-Warning "$file is unsigned in this non-release build. Tagged release builds are blocked without a signing certificate."
+            }
+          }
           Get-FileHash "installer/WorkbenchSetup.exe" -Algorithm SHA256 | Format-List
           Get-FileHash "dist/Workbench/Workbench.exe" -Algorithm SHA256 | Format-List
       - uses: actions/upload-artifact@v4
