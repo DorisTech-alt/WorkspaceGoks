@@ -71,15 +71,28 @@ fi
 
 # Launch the declared launcher activity directly. Monkey can fail to
 # resolve launcher categories on a freshly booted API 35 emulator even when
-# Package Manager has installed the APK correctly.
+# Package Manager has installed the APK correctly. Package scanning can also
+# lag a few seconds behind a successful install on slow emulators, so retry
+# the launch with backoff before declaring failure.
 activity_name="${package_name}/com.gokstech.workspacegoks.companion.MainActivity"
 adb shell am force-stop "$package_name" || true
-launch_output="$(adb shell am start -W -n "$activity_name" 2>&1)" || {
+launch_output=""
+launched=0
+for attempt in 1 2 3 4 5 6; do
+  if launch_output="$(adb shell am start -W -n "$activity_name" 2>&1)"; then
+    launched=1
+    break
+  fi
+  echo "Launcher activity not resolvable yet (attempt $attempt); allowing Package Manager to settle."
+  echo "$launch_output"
+  sleep 10
+done
+if [[ "$launched" != "1" ]]; then
   echo "Could not start companion launcher activity:" >&2
   echo "$launch_output" >&2
   adb logcat -d -t 2500 || true
   exit 1
-}
+fi
 echo "$launch_output"
 
 app_pid=""
