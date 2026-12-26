@@ -1283,7 +1283,28 @@ function toolCard(e){
     const ask = el('div', 'ask');
     const ok = el('button', 'run', 'Approve'), no = el('button', 'skip', 'Deny');
     ok.type = no.type = 'button';
-    const answer = yes => { post('/api/approve', {id: e.id, approved: yes}); ask.remove(); head.querySelector('.state').textContent = yes ? 'Approved, running' : STATE.denied; announce(yes ? 'Approved' : 'Denied'); };
+    const state = head.querySelector('.state');
+    state.setAttribute('role','status');
+    const answer = async yes => {
+      if(ok.disabled) return;
+      ok.disabled = no.disabled = true;
+      state.textContent = 'Sending decision…';
+      try {
+        const response = await post('/api/approve', {id:e.id,approved:yes});
+        const result = await response.json();
+        if(!ask.isConnected) return;
+        if(response.status===409){
+          state.textContent='Request expired or already answered';
+        }else if(response.ok && result.ok===true){
+          state.textContent = yes ? (e.name==='generate_image' ? 'Creating image…' : 'Approved, running') : STATE.denied;
+        }else throw new Error('Unconfirmed decision');
+        ask.remove();
+      }catch{
+        if(!ask.isConnected) return;
+        state.textContent='Decision unconfirmed. Check connection and retry.';
+        ok.disabled = no.disabled = false;
+      }
+    };
     ok.onclick = () => answer(true); no.onclick = () => answer(false);
     ask.append(ok, no); c.append(ask);
     announce('Approval needed. ' + (v.headline || e.name));
