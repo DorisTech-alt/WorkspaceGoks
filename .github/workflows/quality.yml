@@ -208,38 +208,7 @@ jobs:
           emulator-boot-timeout: 1200
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -noaudio -camera-back none -camera-front none
-          script: |
-            set -euo pipefail
-            adb start-server
-            adb wait-for-device
-            # Wait for Android boot and Package Manager before attempting installation.
-            boot_ready=0
-            for attempt in 1 2 3 4 5 6; do
-              boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r' || true)"
-              package_state="$(adb shell service check package 2>/dev/null || true)"
-              if [ "$boot_state" = "1" ] && echo "$package_state" | grep -q found; then boot_ready=1; break; fi
-              sleep 5
-            done
-            test "$boot_ready" = "1" || { echo "Android boot or Package Manager did not become ready."; adb devices -l; exit 1; }
-            # A freshly booted hosted emulator can briefly drop ADB while Package Manager starts.
-            installed=0
-            for attempt in 1 2 3; do
-              if adb install -r ./apk/app-debug.apk; then installed=1; break; fi
-              echo "APK installation attempt $attempt failed; reconnecting to emulator."
-              adb reconnect device || true
-              sleep 8
-              adb wait-for-device
-            done
-            test "$installed" = "1" || { echo "APK installation failed after three attempts."; adb devices -l; exit 1; }
-            adb shell monkey -p com.gokstech.workspacegoks.companion.debug 1
-            sleep 5
-            app_pid="$(adb shell pidof com.gokstech.workspacegoks.companion.debug | tr -d '\\r')"
-            test -n "$app_pid" || { echo "Companion app did not remain running after launch."; adb logcat -d -t 2500; exit 1; }
-            adb logcat -d -t 2500 AndroidRuntime:E '*:S' > /tmp/workspacegoks-android-runtime.log
-            ! grep -q 'FATAL EXCEPTION' /tmp/workspacegoks-android-runtime.log
-            adb exec-out screencap -p > ./workspacegoks-android-api${{ matrix.api-level }}.png
-            test -s ./workspacegoks-android-api${{ matrix.api-level }}.png
-            file ./workspacegoks-android-api${{ matrix.api-level }}.png
+          script: bash .github/scripts/android_emulator_smoke.sh "${{ matrix.api-level }}"
 
       - name: Upload emulator screenshot
         uses: actions/upload-artifact@v4
