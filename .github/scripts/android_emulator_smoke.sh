@@ -64,7 +64,7 @@ for attempt in 1 2 3 4 5; do
 done
 
 if [[ "$installed" != "1" ]]; then
-  echo "APK installation failed after three attempts." >&2
+  echo "APK installation failed after five attempts." >&2
   adb devices -l || true
   adb logcat -d -t 1500 || true
   exit 1
