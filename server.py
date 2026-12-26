@@ -565,6 +565,26 @@ def _decode_media_base64(value: str) -> bytes:
     return base64.b64decode(text, validate=True)
 
 
+def _safe_media_url(value: str) -> str:
+    """Accept HTTPS media URLs or HTTP URLs on an exact loopback host only."""
+    raw = str(value or "").strip()
+    if not raw or re.search(r"[\\\\\\s]", raw):
+        return ""
+    try:
+        parsed = urlsplit(raw)
+        # Accessing port validates malformed port syntax.
+        _ = parsed.port
+    except ValueError:
+        return ""
+    if not parsed.netloc or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+        return ""
+    if parsed.scheme == "https":
+        return raw
+    if parsed.scheme == "http" and parsed.hostname.lower() in {"localhost", "127.0.0.1", "::1"}:
+        return raw
+    return ""
+
+
 _MEDIA_PENDING_STATES = {"queued", "pending", "processing", "in_progress", "running", "submitted", "starting", "waiting"}
 _MEDIA_SUCCESS_STATES = {"success", "succeeded", "completed", "complete", "done", "finished"}
 _MEDIA_FAILURE_STATES = {"failed", "error", "cancelled", "canceled", "rejected"}
@@ -582,8 +602,8 @@ def _media_candidates(payload) -> list[dict]:
             candidates.extend(item for item in value if isinstance(item, dict))
         elif isinstance(value, dict):
             candidates.append(value)
-        elif isinstance(value, str) and value.strip().startswith(("https://", "/", "http://localhost", "http://127.0.0.1")):
-            candidates.append({"url": value.strip()})
+        elif isinstance(value, str) and _safe_media_url(value):
+            candidates.append({"url": _safe_media_url(value)})
     return candidates
 
 
@@ -657,8 +677,8 @@ def _media_result(payload, kind: str) -> tuple[bytes | None, str | None]:
         for key in url_keys:
             value = item.get(key)
             if isinstance(value, str) and value.strip():
-                output_url = value.strip()
-                if output_url.startswith(("https://", "/", "http://localhost", "http://127.0.0.1")):
+                output_url = _safe_media_url(value)
+                if output_url:
                     return None, output_url
     raise ValueError("The " + kind + " service replied, but did not return a supported media file or secure media URL.")
 
