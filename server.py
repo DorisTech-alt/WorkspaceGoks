@@ -568,7 +568,7 @@ def _decode_media_base64(value: str) -> bytes:
 def _safe_media_url(value: str) -> str:
     """Accept HTTPS media URLs or HTTP URLs on an exact loopback host only."""
     raw = str(value or "").strip()
-    if not raw or re.search(r"[\\\\\\s]", raw):
+    if not raw or re.search(r"[\s\\]", raw):
         return ""
     try:
         parsed = urlsplit(raw)
