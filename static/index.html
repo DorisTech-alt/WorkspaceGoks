@@ -540,7 +540,7 @@ for number in range(1, 4):
   <header class="studio-head">
     <div class="studio-title"><strong>Visual studio</strong><small>Design, code and preview</small></div>
     <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
-    <button class="mini" id="studio-new" type="button">New</button>
+    <button class="mini" id="studio-new" type="button">New website</button>
     <button class="mini" id="studio-save" type="button">Save</button>
     <details class="studio-export-menu">
       <summary class="mini primary">Export</summary>
@@ -564,6 +564,14 @@ for number in range(1, 4):
   </div>
   <div class="studio-layout">
     <aside class="studio-side" aria-label="Design elements and image library">
+      <form id="studio-site-form" hidden>
+        <h3>Start a business site</h3>
+        <p class="sub">Create Home, Services and Contact pages with editable text and links. Or add blocks below to start from scratch.</p>
+        <label>Business name<input id="studio-brand" required maxlength="65" placeholder="Harbour Studio"></label>
+        <label>What you do<input id="studio-offer" maxlength="100" placeholder="Interior design in Lagos"></label>
+        <label>Public contact email<input id="studio-email" type="email" required maxlength="120" placeholder="hello@example.org"></label>
+        <button class="mini primary" id="studio-create-site" type="submit">Create 3 pages</button>
+      </form>
       <h3>Add to your design</h3>
       <p class="sub">Add blocks, then select one to edit it.</p>
       <div class="studio-tools">
@@ -1415,7 +1423,7 @@ function redactVisibleSecrets(value){
     .replace(/(gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{20,}|AIza[0-9A-Za-z_-]{30,})/g,'[REDACTED_TOKEN]');
 }
 async function runChatRequest(payload,targetBot){
-  let attempt=0,receivedEvent=false,completed=false;
+  let attempt=0,receivedEvent=false,completed=false,failed=false;
   while(attempt<3){
     controller=new AbortController();
     if(attempt===0)startThinking();
@@ -1426,9 +1434,19 @@ async function runChatRequest(payload,targetBot){
       if(!res.ok){const detail=await res.text().catch(()=> '');const error=new Error(detail.slice(0,400)||('HTTP '+res.status));error.status=res.status;throw error;}
       const reader=res.body.getReader(),dec=new TextDecoder();let buf='';
       for(;;){const {value,done}=await reader.read();if(done)break;buf+=dec.decode(value,{stream:true});
-        let i;while((i=buf.indexOf('\n\n'))>=0){const frame=buf.slice(0,i);buf=buf.slice(i+2);if(frame.startsWith('data: ')){receivedEvent=true;try{handle(JSON.parse(frame.slice(6)));}catch(parseError){handle({type:'error',text:'The app received an unreadable response event. Retry the message. ('+parseError.message+')'});}}}
+        let i;
+        while((i=buf.indexOf('\n\n'))>=0){
+          const frame=buf.slice(0,i);buf=buf.slice(i+2);
+          if(!frame.startsWith('data: '))continue;
+          receivedEvent=true;
+          const event=JSON.parse(frame.slice(6));
+          if(event.type==='error')failed=true;
+          if(event.type==='done')completed=!failed;
+          handle(event);
+        }
       }
-      completed=true;break;
+      if(!completed&&!failed)throw new Error('The connection closed before the reply finished.');
+      break;
     }catch(err){
       if(err.name==='AbortError'){targetBot.append(el('div','note','Stopped.'));break;}
       const retryable=[408,429,500,502,503,504].includes(err.status); // Avoid automatic replay after an ambiguous network drop; the user gets an explicit Retry action instead.

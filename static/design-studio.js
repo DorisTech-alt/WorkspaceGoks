@@ -119,7 +119,8 @@
   function setNodeStyle(node,key,value){const target=styleSet(node);if(value===null||value==="")delete target[key];else target[key]=value;renderCanvas();}
   function responsivePreviewCSS(){
     const rules=[];for(const node of doc.nodes){for(const [mode,query] of [["tablet","(min-width:641px) and (max-width:1023px)"],["mobile","(max-width:640px)"]]){
-      const css=styleText(node.responsive?.[mode]||{});if(!css)continue;
+      const overrides=styleText(node.responsive?.[mode]||{});if(!overrides)continue;
+      const css=overrides.split(';').map(rule=>rule+' !important').join(';');
       const selector=node.type==="image"||node.type==="product"?'[data-goks-style-id="'+node.id+'"]':'[data-goks-node-id="'+node.id+'"]';rules.push("@media "+query+"{"+selector+"{"+css+"}}");
     }}return rules.join("\n");
   }
@@ -1005,6 +1006,7 @@
   }
   function render() {
     ensureDocumentPages();renderPageTabs();
+    $('studio-site-form').hidden = doc.pages.length !== 1 || doc.nodes.length !== 0 || sourceEdited;
     $("studio-doc-title").value = doc.title;
     $("studio-frame").title = doc.title + " preview";
     renderProperties();
@@ -1329,11 +1331,39 @@
       note(sourceEdited?"Edited source project ZIP downloaded. Open the extracted folder in VS Code.":"Code ZIP downloaded. Open the extracted folder in VS Code.");
     } catch(error){note(error.message,true);}
   }
+  function createSite(event) {
+    event.preventDefault();
+    if(doc.nodes.length || doc.pages.length!==1 || sourceEdited) return;
+    const brand=$('studio-brand').value.trim();
+    if(!brand){$('studio-brand').focus();return;}
+    const email=$('studio-email').value.trim();
+    const offer=$('studio-offer').value.trim() || brand;
+    function page(title,slug,headline,description,action,href){
+      const hero=uid();
+      const nodes=[
+        {id:hero,type:'section',text:brand,styles:{backgroundColor:'#123c42',color:'#a8edce',padding:'48px',borderRadius:'16px',fontWeight:'700'},responsive:{mobile:{padding:'22px'}}},
+        {id:uid(),parent_id:hero,type:'heading',text:headline,styles:{color:'#ffffff',fontSize:'64px',lineHeight:'1.08',maxWidth:'800px',marginTop:'32px'},responsive:{mobile:{fontSize:'34px'},tablet:{fontSize:'48px'}}},
+        {id:uid(),parent_id:hero,type:'paragraph',text:description,styles:{fontSize:'19px',fontWeight:'400',color:'#e0eeeb',maxWidth:'590px'}},
+        {id:uid(),parent_id:hero,type:'button',text:action,href,styles:{backgroundColor:'#a8edce',color:'#123c42',padding:'14px 22px',borderRadius:'8px',marginTop:'16px'}}
+      ];
+      return {id:uid(),title,slug,nodes};
+    }
+    const home=page('Home','index',offer,'From a first conversation to the final details, we work with you to plan and deliver your project.','Explore services','pages/services.html');
+    const services=page('Services','services','How we work','Tell us about your goals. We’ll agree on a scope, share a proposal and set a timeline before work begins.','Discuss a project','contact.html');
+    const contact=page('Contact','contact','Let’s talk','Email us at '+email+' with your project idea, preferred timeline and budget.','Send an email','mailto:'+email);
+    doc.title=brand;doc.pages=[home,services,contact];doc.active_page_id=home.id;doc.nodes=home.nodes;
+    selectedId=home.nodes[1].id;responsiveMode='desktop';
+    event.target.reset();render();
+    note('Select a section or text to edit it. Save your site, then choose Export → Static site ZIP.');
+  }
   function sendToAI() {
     syncActivePage();
     const summary={title:doc.title,theme:doc.theme,active_page_id:doc.active_page_id,pages:doc.pages.map(page=>({id:page.id,title:page.title,slug:page.slug,elements:page.nodes.map(n=>({id:n.id,parent_id:n.parent_id,type:n.type,text:n.text,alt:n.alt,src:n.src,href:n.href,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles,responsive:n.responsive,component_id:n.component_id,component_name:n.component_name}))}))};
     const inputBox=$("input");
+    const draft=inputBox.value;
     inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
+    if(draft.trim()) inputBox.value=draft+"\n\n"+inputBox.value;
+    $("studio-ai").closest('details').open=false;
     $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
     $("studioBtn").setAttribute("aria-pressed","false");
     inputBox.focus();inputBox.dispatchEvent(new Event("input",{bubbles:true}));
@@ -1411,6 +1441,7 @@
     $("libBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("studio-exit")?.addEventListener("click",switchStudio);
+    $('studio-site-form').addEventListener('submit',createSite);
     $("studio-new")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();$("studio-js-code").value="";setActiveCodeTab("studio-html-code");doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();renderSourcePreview();note("New blank design created.");});
     $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
     $("studio-add-heading")?.addEventListener("click",()=>addNode("heading"));

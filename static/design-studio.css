@@ -359,3 +359,8 @@
 #studio-template-thumb{width:100%;min-width:0;aspect-ratio:4/3;overflow:hidden;border-radius:8px;border:1px solid var(--line);grid-column:1/-1;order:1;container-type:inline-size}
 #studio-template-thumb iframe{border:0;display:block;width:1024px;height:768px;transform-origin:top left;pointer-events:none}
 @supports (zoom:calc(100cqw / 1024px)){#studio-template-thumb iframe{zoom:calc(100cqw / 1024px);transform:none!important}}
+#studio-site-form:not([hidden]){display:grid;gap:10px;padding-bottom:18px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+#studio-site-form label{display:grid;gap:4px;font-size:.78rem;font-weight:600;min-width:0}
+#studio-site-form input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:inherit}
+#studio-site-form h3,#studio-site-form p{margin:0}
+#studio-site-form button{min-height:40px}

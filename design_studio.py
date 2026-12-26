@@ -581,8 +581,14 @@ def get_document(doc_id: str) -> dict | None:
         return None
 
 
-def _css(styles: dict) -> str:
-    return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
+def _css(styles: dict, *, responsive=False) -> str:
+    declarations = []
+    for key, value in styles.items():
+        if key in ALLOWED_STYLE_KEYS:
+            prop = re.sub('[A-Z]', lambda m: '-' + m.group().lower(), key)
+            # Breakpoint rules must override the inline desktop styles.
+            declarations.append(f"{prop}: {value}" + (' !important' if responsive else ''))
+    return ';'.join(declarations)
 
 
 def _responsive_css(doc: dict) -> str:
@@ -597,7 +603,7 @@ def _responsive_css(doc: dict) -> str:
                         else f'[data-goks-node-id="{node["id"]}"]')
             for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
                                       ("mobile", "(max-width: 640px)")):
-                css = _css(responsive.get(breakpoint) or {})
+                css = _css(responsive.get(breakpoint) or {}, responsive=True)
                 if css:
                     rules.append(f"@media {query} {{{selector} {{{css}}}}}")
     return "\n".join(rules)
@@ -822,7 +828,7 @@ def export_react_document(data: dict) -> bytes:
         for node in page["nodes"]:
             for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
                                       ("mobile", "(max-width: 640px)")):
-                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                css = _css(node.get("responsive", {}).get(breakpoint, {}), responsive=True)
                 if css:
                     selector = (f'[data-goks-style-id="{node["id"]}"]'
                                 if node["type"] in {"image", "product"}
@@ -1425,7 +1431,7 @@ def export_vue_document(data: dict) -> bytes:
         for node in page["nodes"]:
             for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
                                       ("mobile", "(max-width: 640px)")):
-                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                css = _css(node.get("responsive", {}).get(breakpoint, {}), responsive=True)
                 if css:
                     selector = f'[data-goks-style-id="{node["id"]}"]' if node["type"] in {"image", "product"} else f'[data-goks-node-id="{node["id"]}"]'
                     responsive_rules.append(f"@media {query} {{{selector} {{{css}}}}}")
