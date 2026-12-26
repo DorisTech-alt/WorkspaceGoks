@@ -766,7 +766,10 @@ def _call_media_service(url: str, key: str, prompt: str, kind: str, duration: in
             try:
                 data, external_url = _media_result(payload, kind)
             except ValueError as media_error:
-                polling_url = _media_poll_url(payload, url)
+                try:
+                    polling_url = _media_poll_url(payload, url)
+                except ValueError as exc:
+                    raise RuntimeError(str(exc)) from exc
                 if not polling_url:
                     raise RuntimeError(
                         kind.capitalize() + " service accepted or received the request but returned no media file, secure media URL or supported status_url/poll_url. "
@@ -878,7 +881,7 @@ def design_asset_search(query: str, provider: str = "openverse") -> str:
             lines.append("- " + str(item.get("title") or "Image") + " by " + str(item.get("creator") or "Unknown creator"))
             lines.append("  Image: " + str(item.get("src") or ""))
             lines.append("  Licence: " + str(item.get("license") or "Check source") + " · Source: " + str(item.get("source_url") or ""))
-        return "\\n".join(lines)
+        return "\n".join(lines)
     except Exception as exc:
         return "Image search is temporarily unavailable. " + redact_secrets(type(exc).__name__)
 
