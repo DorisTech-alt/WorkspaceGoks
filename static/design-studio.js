@@ -333,7 +333,7 @@
   }
   function makeDocumentHTML(preview=false){
     const nav=pageNavigationHTML(preview);
-    return (nav?nav+"\\n":"")+childrenOf(null).map(node=>makeNodeHTML(node,preview)).join("\\n");
+    return (nav?nav+"\n":"")+childrenOf(null).map(node=>makeNodeHTML(node,preview)).join("\n");
   }
   const studioCSS = `*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 40px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:22px 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650;margin:4px 0 25px}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-image-empty{display:grid;place-items:center;min-height:250px;padding:22px;text-align:center;background:#edf1f2;color:#65737b;border:1px dashed #b9c5cb;border-radius:14px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-node{cursor:grab}.studio-dragging{opacity:.42}.studio-drop-target{outline:2px dashed #1d6f96!important;outline-offset:4px}.studio-selected{outline:2px solid #1d6f96!important;outline-offset:4px;cursor:pointer}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}`;
   function embeddedLibraryCSS() {
@@ -515,13 +515,22 @@
     if ($("studio-source-preview-status")) $("studio-source-preview-status").textContent = "Visual changes are reflected in the source.";
     renderSourcePreview();
   }
+  function fitSourcePreview() {
+    const frame = $("studio-source-frame");
+    if (!frame) return;
+    const stage = frame.parentElement;
+    if (!stage.clientWidth) return;
+    // Scale the rendered page, keeping the iframe's media queries at the chosen width.
+    const scale = Math.min(1, stage.clientWidth / sourcePreviewWidth);
+    frame.style.transform = `scale(${scale})`;
+    stage.style.height = Math.ceil(frame.offsetHeight * scale) + "px";
+  }
   function setSourcePreviewWidth(width) {
     sourcePreviewWidth = Number(width) || 1280;
     const frame = $("studio-source-frame");
     if (frame) {
       frame.style.width = sourcePreviewWidth + "px";
-      frame.style.maxWidth = "none";
-      frame.style.height = "720px";
+      fitSourcePreview();
     }
     document.querySelectorAll("[data-source-preview-width]").forEach(button =>
       button.setAttribute("aria-pressed", String(Number(button.dataset.sourcePreviewWidth) === sourcePreviewWidth))
@@ -1464,6 +1473,13 @@
     }
     if(previewWrap && typeof ResizeObserver!=="undefined")new ResizeObserver(layoutPreview).observe(previewWrap);
     window.addEventListener("resize",layoutPreview);
+    const sourceStage = $("studio-source-frame")?.parentElement;
+    if (sourceStage && typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(fitSourcePreview).observe(sourceStage);
+    } else {
+      window.addEventListener("resize", fitSourcePreview);
+      sourceStage?.closest("details")?.addEventListener("toggle", fitSourcePreview);
+    }
     updateZoomUI();
     $("studio-copy-html")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-html-code").value);note(ok?"HTML copied.":"Clipboard copy failed. Select the HTML and press Ctrl+C.",!ok);});
     $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});

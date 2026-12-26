@@ -653,6 +653,10 @@ def main():
             page.locator("#studio-add-heading").click()
             page.locator("#studio-add-section").click()
             page.locator("#studio-add-copy").click()
+            canvas_body = page.frame_locator('#studio-frame').locator('body')
+            canvas_body.locator('[data-studio-type="paragraph"]').wait_for()
+            if r"\n" in canvas_body.inner_text():
+                raise AssertionError("Canvas contains literal newline escapes between layers")
             zoom_options = page.locator("details.studio-advanced")
             if not zoom_options.evaluate("(node) => node.open"):
                 zoom_options.locator("summary").click()
@@ -764,6 +768,21 @@ def main():
             if page.locator("#studio-html-code").evaluate("(node)=>node.closest('.studio-editor-shell')?.querySelector('.studio-line-numbers')?.textContent") is None:
                 raise AssertionError("The code editor is missing line numbers.")
             source_html = page.locator("#studio-html-code").input_value()
+            original_size = page.viewport_size
+            page.set_viewport_size({"width": 390, "height": 844})
+            for width in (375, 768, 1280):
+                page.locator(f'[data-source-preview-width="{width}"]').click()
+                frame = page.locator('#studio-source-frame')
+                if frame.evaluate('(el) => el.clientWidth') != width:
+                    raise AssertionError(f"Incorrect breakpoint: {width}")
+                if not frame.evaluate('''el => {
+                    const panel = el.closest('.studio-source-preview');
+                    const rect = el.getBoundingClientRect();
+                    return rect.width > 0 && rect.width <= panel.clientWidth + 1 &&
+                           panel.scrollWidth <= panel.clientWidth + 1;
+                }'''):
+                    raise AssertionError(f"Source preview overflows at {width}px")
+            page.set_viewport_size(original_size)
             if "data-goks-node-id" not in source_html or "Your next headline" not in source_html:
                 raise AssertionError("Generated source is missing stable visual element IDs.")
             page.locator("#studio-html-code").fill(source_html.replace("Your next headline", "QA source heading", 1))
