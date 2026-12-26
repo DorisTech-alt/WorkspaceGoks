@@ -62,8 +62,9 @@ The search tool finds usable images; it does not train a model on them. The AI s
 - Saved visual design documents are stored in the Goks app data directory.
 - Uploaded images are copied into the active workspace's `design-assets/` folder so that project code can reference them.
 - Uploads are limited to 15 MB and validated against supported raster image signatures. SVG is excluded to avoid importing active markup.
-- Generated design documents are limited to 100 elements and use an explicit allow-list of CSS properties. Image URLs must be HTTPS or point to the local workspace asset path.
-- The editor is a starter canvas for front-end composition. It is not a production Figma replacement: free-form vector drawing, arbitrary drag handles, component-framework export and full design-system token binding are future increments.
+- A website document supports up to 20 pages, 250 visual elements per page and 1,000 elements across the full website. Each page stores its own HTML, CSS and JavaScript source snapshot with bounded file sizes.
+- Generated design documents use an explicit allow-list of CSS properties and safe URL rules. Image URLs must be HTTPS or point to the local workspace asset path.
+- The editor is a visual front-end design and prototype workspace, not yet a complete Figma replacement. Free-form vector pen/path drawing, arbitrary rotation and positioning, multi-user collaboration and advanced live design-token binding remain future increments.
 - Commerce product, stock, price, customer and checkout data remain presentation placeholders. Real payments, authentication, inventory and order processing require a separate secure backend.
 
 ## Endpoints
@@ -178,6 +179,27 @@ Static, React and Vue exports share a common project setup. Each includes build 
 - Project hygiene: .gitignore, .env.example and SECURITY.md.
 
 The exported desktop workflows can build each operating system in GitHub Actions. To publish signed installers, add your own certificates and secret values to your build environment. Do not commit them to the project. Publishing still requires a site or app listing in the hosting account you choose.
+
+
+## Multi-page website design and responsive editing
+
+A saved Studio design can contain up to 20 pages, for example Home, Shop, About, Contact and FAQ. Use the page bar above the canvas to add a blank page, duplicate a page, rename it or delete it. Each page has its own layer tree and saved HTML, CSS and JavaScript source.
+
+The page navigation is included in the preview and in Static, React/Vite and Vue/Vite exports. Additional static HTML pages are placed in `pages/`; React and Vue exports use an in-app page switcher. Page links are generated from the page names and kept within the exported project.
+
+Use the Desktop, Tablet and Phone preview controls, then select an element and change **Edit for screen size** in Properties. Desktop styles are the default. Tablet and phone values are saved as overrides and are emitted as media queries in the exported CSS. Use **Reset phone overrides** or **Reset tablet overrides** to return that element to its desktop values for that screen size.
+
+The canvas includes image/product fit controls, element frame sizes, a resize handle on selected elements, shape blocks and dividers. Button elements can have safe HTTPS links, email/phone links, page links or section anchors. Website navigation, image credits and page source are preserved when the design is saved or exported.
+
+A multi-page project ZIP includes the ready-to-preview website plus a `source/` folder containing the saved per-page HTML, CSS and JavaScript snapshots. This keeps custom code available alongside the generated visual project. The source snapshots are not automatically merged into React/Vue components; those exporters create framework code from the visual layer tree and include the saved source folder for continued code-first editing.
+
+## Flutter starter project
+
+The Design Library also includes **Luma Beauty Flutter storefront**, a separate Flutter/Dart mobile-app starter. It contains `pubspec.yaml`, a Material 3 theme, shared product cards, Home, Shop, Bag and Profile screens, and a widget test.
+
+It is a real Dart project, not an HTML page. Download its ZIP, extract it, open the folder in VS Code or Android Studio, then run `flutter pub get`, `flutter analyze` and `flutter test`. It is a front-end sample only: product data and the bag are local demo state. Add a backend, accounts, catalogue, delivery and payment services before using it with customers.
+
+The repository's quality workflow runs Flutter analysis and widget tests for this starter.
 
 
 ## Image and video generation services

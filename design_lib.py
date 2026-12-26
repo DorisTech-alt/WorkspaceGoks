@@ -392,7 +392,7 @@ def get_project(name: str) -> dict | None:
         relative = path.relative_to(folder)
         if any(part.startswith(".") for part in relative.parts):
             continue
-        if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md"}:
+        if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".dart", ".yaml", ".yml", ".arb", ".xml", ".properties", ".gradle", ".kts", ".sh"}:
             continue
         try:
             project_files[relative.as_posix()] = path.read_text("utf-8")
@@ -417,7 +417,7 @@ def project_export(name: str):
             relative = path.relative_to(folder)
             if any(part.startswith(".") for part in relative.parts):
                 continue
-            if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".svg", ".png", ".jpg", ".jpeg", ".webp"}:
+            if path.suffix.lower() not in {".html", ".css", ".js", ".json", ".md", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".dart", ".yaml", ".yml", ".arb", ".xml", ".properties", ".gradle", ".kts", ".sh"}:
                 continue
             archive.write(path, f"{name}/{relative.as_posix()}")
             count += 1

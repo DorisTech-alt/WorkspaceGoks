@@ -26,11 +26,12 @@ MANIFEST = ROOT / "assets.json"
 MAX_ASSET_BYTES = 15 * 1024 * 1024
 ALLOWED_LICENSES = {"cc0", "pdm", "by", "by-sa"}
 ALLOWED_STYLE_KEYS = {
-    "color", "backgroundColor", "fontSize", "fontWeight", "textAlign", "padding",
-    "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
-    "borderRadius", "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth",
-    "objectFit", "objectPosition", "aspectRatio", "display", "gap",
-    "gridTemplateColumns", "letterSpacing", "lineHeight",
+    "color", "backgroundColor", "fontSize", "fontWeight", "fontFamily", "fontStyle", "textDecoration",
+    "textAlign", "padding", "paddingTop", "paddingBottom", "margin", "marginTop", "marginBottom",
+    "borderRadius", "border", "borderWidth", "borderStyle", "borderColor", "boxShadow", "opacity",
+    "width", "height", "maxWidth", "maxHeight", "minHeight", "minWidth", "objectFit", "objectPosition",
+    "aspectRatio", "display", "gap", "alignItems", "justifyContent", "flexDirection", "flexWrap",
+    "gridTemplateColumns", "letterSpacing", "lineHeight", "overflow",
 }
 IMAGE_SIGNATURES = {
     "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
@@ -253,19 +254,31 @@ def upload_asset(filename: str, mime_type: str, encoded: str, alt: str = "") -> 
     return asset
 
 
-def _safe_document(data: dict) -> dict:
-    if not isinstance(data, dict):
-        raise ValueError("Design document must be an object.")
-    title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
-    nodes = data.get("nodes") if isinstance(data.get("nodes"), list) else []
+def _safe_link(value: str) -> str:
+    value = str(value or "").strip()[:600]
+    if not value:
+        return ""
+    if value.startswith(("#", "mailto:", "tel:")):
+        return value if not re.search(r"[\r\n<>]", value) else ""
+    if re.match(r"^https://", value, re.I):
+        return _https_url(value)
+    if re.fullmatch(r"(?:pages/)?[a-z0-9]+(?:-[a-z0-9]+)*\.html", value, re.I):
+        return value
+    return ""
+
+
+def _safe_nodes(nodes) -> list[dict]:
+    if not isinstance(nodes, list):
+        return []
     if len(nodes) > 250:
-        raise ValueError("A design can contain at most 250 elements.")
+        raise ValueError("A page can contain at most 250 design elements.")
     clean_nodes, seen_ids = [], set()
     for item in nodes:
         if not isinstance(item, dict):
             continue
         kind = item.get("type")
-        if kind not in {"section", "heading", "paragraph", "button", "image", "product", "template", "library_component"}:
+        if kind not in {"section", "heading", "paragraph", "button", "image", "product",
+                        "template", "library_component", "shape", "divider"}:
             continue
         template_id = ""
         template_title = ""
@@ -291,9 +304,25 @@ def _safe_document(data: dict) -> dict:
             if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
                 continue
             value = str(value).strip()[:80]
-            if re.search(r"[;{}]|url\s*\(|expression|javascript", value, re.I):
+            if re.search(r"[;{}]|url\s*\(|expression|javascript|<|>", value, re.I):
                 continue
             safe_styles[key] = value
+        responsive = {}
+        raw_responsive = item.get("responsive") if isinstance(item.get("responsive"), dict) else {}
+        for breakpoint in ("tablet", "mobile"):
+            source = raw_responsive.get(breakpoint)
+            if not isinstance(source, dict):
+                continue
+            responsive_styles = {}
+            for key, value in source.items():
+                if key not in ALLOWED_STYLE_KEYS or not isinstance(value, (str, int, float)):
+                    continue
+                value = str(value).strip()[:80]
+                if re.search(r"[;{}]|url\s*\(|expression|javascript|<|>", value, re.I):
+                    continue
+                responsive_styles[key] = value
+            if responsive_styles:
+                responsive[breakpoint] = responsive_styles
         requested_id = str(item.get("id") or "")
         node_id = requested_id if re.fullmatch(r"[A-Za-z0-9_-]{8,64}", requested_id) and requested_id not in seen_ids else uuid.uuid4().hex
         seen_ids.add(node_id)
@@ -301,7 +330,10 @@ def _safe_document(data: dict) -> dict:
             "id": node_id,
             "type": kind, "text": str(item.get("text") or "")[:1200],
             "src": str(item.get("src") or "")[:3000], "alt": str(item.get("alt") or "")[:240],
-            "styles": safe_styles, "attribution": str(item.get("attribution") or "")[:800],
+            "styles": safe_styles, "responsive": responsive,
+            "href": _safe_link(item.get("href") or ""),
+            "shape_kind": item.get("shape_kind") if item.get("shape_kind") in {"rectangle", "ellipse"} else "rectangle",
+            "attribution": str(item.get("attribution") or "")[:800],
             "source_url": _https_url(item.get("source_url") or ""),
             "creator_url": _https_url(item.get("creator_url") or ""),
             "provider": str(item.get("provider") or "")[:40],
@@ -327,7 +359,6 @@ def _safe_document(data: dict) -> dict:
         parent = by_id.get(parent_id or "")
         if parent is None or parent["type"] != "section" or parent_id == node["id"]:
             node["parent_id"] = None
-    # Reject circular and excessively deep nesting instead of allowing recursive renderers to loop.
     for node in clean_nodes:
         visited = {node["id"]}
         parent_id = node["parent_id"]
@@ -340,14 +371,71 @@ def _safe_document(data: dict) -> dict:
             parent = by_id.get(parent_id)
             parent_id = parent["parent_id"] if parent else None
             depth += 1
+    return clean_nodes
 
+
+def _page_slug(value: str, fallback: str = "page") -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")[:48]
+    return slug or fallback
+
+
+def _safe_document(data: dict) -> dict:
+    if not isinstance(data, dict):
+        raise ValueError("Design document must be an object.")
+    title = " ".join(str(data.get("title") or "Untitled design").split())[:100] or "Untitled design"
+    clean_nodes = _safe_nodes(data.get("nodes"))
+    theme = data.get("theme") if data.get("theme") in ("light", "dark") else "light"
     doc_id = str(data.get("id") or uuid.uuid4().hex)
     if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", doc_id):
         doc_id = uuid.uuid4().hex
-    return {"id": doc_id, "title": title, "updated_at": int(time.time()),
-            "theme": data.get("theme") if data.get("theme") in ("light", "dark") else "light",
-            "nodes": clean_nodes}
 
+    pages = []
+    raw_pages = data.get("pages") if isinstance(data.get("pages"), list) else []
+    if len(raw_pages) > 20:
+        raise ValueError("A website design can contain at most 20 pages.")
+    if raw_pages:
+        seen_page_ids, seen_slugs = set(), set()
+        total_elements = 0
+        for index, item in enumerate(raw_pages):
+            if not isinstance(item, dict):
+                continue
+            page_title = " ".join(str(item.get("title") or ("Page " + str(index + 1))).split())[:80]
+            page_id = str(item.get("id") or uuid.uuid4().hex)
+            if not re.fullmatch(r"[A-Za-z0-9_-]{8,64}", page_id) or page_id in seen_page_ids:
+                page_id = uuid.uuid4().hex
+            seen_page_ids.add(page_id)
+            slug = "index" if index == 0 else _page_slug(item.get("slug") or page_title, "page-" + str(index + 1))
+            base_slug, suffix = slug, 2
+            while slug in seen_slugs:
+                slug = base_slug + "-" + str(suffix)
+                suffix += 1
+            seen_slugs.add(slug)
+            page_nodes = _safe_nodes(item.get("nodes"))
+            raw_source = item.get("source") if isinstance(item.get("source"), dict) else {}
+            page_source = {
+                "html": str(raw_source.get("html") or "")[:700_000],
+                "css": str(raw_source.get("css") or "")[:250_000],
+                "js": str(raw_source.get("js") or "")[:250_000],
+            }
+            if not any(page_source.values()):
+                page_source = {}
+            total_elements += len(page_nodes)
+            if total_elements > 1000:
+                raise ValueError("A website design can contain at most 1,000 elements across all pages.")
+            pages.append({"id": page_id, "title": page_title, "slug": slug, "nodes": page_nodes, "source": page_source})
+        if not pages:
+            pages = [{"id": uuid.uuid4().hex, "title": "Home", "slug": "index", "nodes": clean_nodes}]
+    else:
+        pages = [{"id": uuid.uuid4().hex, "title": "Home", "slug": "index", "nodes": clean_nodes}]
+
+    active_page_id = str(data.get("active_page_id") or "")
+    active_page = next((page for page in pages if page["id"] == active_page_id), pages[0])
+    active_page_id = active_page["id"]
+    clean_nodes = active_page["nodes"]
+    return {
+        "id": doc_id, "title": title, "updated_at": int(time.time()), "theme": theme,
+        "nodes": clean_nodes, "pages": pages, "active_page_id": active_page_id,
+    }
 
 def _component_slug(name: str) -> str:
     return re.sub(r"[^a-z0-9-]+", "-", (name or "").lower()).strip("-")[:48]
@@ -474,7 +562,11 @@ def list_documents() -> list[dict]:
     for path in sorted(DOCS.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)[:50]:
         try:
             doc = json.loads(path.read_text("utf-8"))
-            items.append({"id": doc.get("id"), "title": doc.get("title"), "updated_at": doc.get("updated_at"), "elements": len(doc.get("nodes", []))})
+            pages = doc.get("pages") if isinstance(doc.get("pages"), list) else []
+            all_nodes = [node for page in pages for node in (page.get("nodes") or []) if isinstance(node, dict)]
+            items.append({"id": doc.get("id"), "title": doc.get("title"), "updated_at": doc.get("updated_at"),
+                          "elements": len(all_nodes) if pages else len(doc.get("nodes", [])),
+                          "pages": len(pages) if pages else 1})
         except (OSError, ValueError):
             continue
     return items
@@ -493,10 +585,52 @@ def _css(styles: dict) -> str:
     return ";".join(f"{key}: {value}" for key, value in styles.items() if key in ALLOWED_STYLE_KEYS)
 
 
+def _responsive_css(doc: dict) -> str:
+    """Compile only validated tablet/mobile overrides into scoped media queries."""
+    rules = []
+    pages = doc.get("pages") or [{"nodes": doc.get("nodes", [])}]
+    for page in pages:
+        for node in page.get("nodes", []):
+            responsive = node.get("responsive") or {}
+            selector = (f'[data-goks-style-id="{node["id"]}"]'
+                        if node.get("type") in {"image", "product"}
+                        else f'[data-goks-node-id="{node["id"]}"]')
+            for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
+                                      ("mobile", "(max-width: 640px)")):
+                css = _css(responsive.get(breakpoint) or {})
+                if css:
+                    rules.append(f"@media {query} {{{selector} {{{css}}}}}")
+    return "\n".join(rules)
+
+
+def _page_navigation_html(pages: list[dict], current_slug: str) -> str:
+    if len(pages) < 2:
+        return ""
+    items = []
+    for page in pages:
+        slug = page["slug"]
+        if current_slug == "index":
+            href = "index.html" if slug == "index" else "pages/" + slug + ".html"
+        else:
+            href = "../index.html" if slug == "index" else slug + ".html"
+        current = ' aria-current="page"' if slug == current_slug else ""
+        items.append(f'<a href="{html.escape(href, quote=True)}"{current}>{html.escape(page["title"])}</a>')
+    return '<nav class="studio-site-nav" aria-label="Main navigation">' + "".join(items) + "</nav>"
+
+
+def _inject_page_navigation(page_html: str, pages: list[dict], current_slug: str) -> str:
+    navigation = _page_navigation_html(pages, current_slug)
+    if not navigation:
+        return page_html
+    return re.sub(r"(<body[^>]*>)", lambda match: match.group(1) + navigation, page_html, count=1, flags=re.I)
+
+
 def _library_stylesheet(doc: dict) -> str:
     """Return CSS only for approved first-party templates referenced by the document."""
     styles = []
-    for node in doc.get("nodes", []):
+    page_records = doc.get("pages") if isinstance(doc.get("pages"), list) else []
+    nodes = [node for page in page_records for node in (page.get("nodes") or [])] if page_records else doc.get("nodes", [])
+    for node in nodes:
         if node.get("type") == "template":
             template = design_lib.get_template(node.get("template_id", ""))
             if not template or template.get("status") != "approved":
@@ -535,6 +669,8 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
     kind = node["type"]
     style = _css(node["styles"])
     style_attr = f' style="{html.escape(style, quote=True)}"' if style else ""
+    node_attr = f' data-goks-node-id="{html.escape(node["id"], quote=True)}"'
+    style_id_attr = f' data-goks-style-id="{html.escape(node["id"], quote=True)}"'
     nested = "".join(_html_node(child, children, local_assets) for child in children.get(node["id"], []))
     src = node["src"]
     if local_assets and src.startswith("/files/design-assets/"):
@@ -543,30 +679,53 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return '<div class="studio-library-template"' + style_attr + '>' + str(template.get("html", "")) + "</div>"
+        return '<div class="studio-library-template"' + node_attr + style_attr + '>' + str(template.get("html", "")) + "</div>"
     if kind == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
             return ""
-        return '<div class="studio-library-component"' + style_attr + '>' + str(component.get("html", "")) + "</div>"
+        return '<div class="studio-library-component"' + node_attr + style_attr + '>' + str(component.get("html", "")) + "</div>"
     if kind == "heading":
-        return f'<h1 class="studio-heading"{style_attr}>{html.escape(node["text"])}</h1>'
+        return f'<h1 class="studio-heading"{node_attr}{style_attr}>{html.escape(node["text"])}</h1>'
     if kind == "paragraph":
-        return f'<p class="studio-copy"{style_attr}>{html.escape(node["text"])}</p>'
+        return f'<p class="studio-copy"{node_attr}{style_attr}>{html.escape(node["text"])}</p>'
     if kind == "button":
-        return f'<a class="studio-button" href="#" role="button"{style_attr}>{html.escape(node["text"] or "Learn more")}</a>'
+        href = html.escape(node.get("href") or "#", quote=True)
+        return f'<a class="studio-button" href="{href}" role="button"{node_attr}{style_attr}>{html.escape(node["text"] or "Learn more")}</a>'
     if kind == "image":
-        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_id_attr}{style_attr}>'
                  if src else f'<div class="studio-image-empty">{html.escape(node["alt"] or "Add an image from the library")}</div>')
-        return f'<figure class="studio-image">{image}{_html_credit(node)}</figure>'
+        return f'<figure class="studio-image"{node_attr}>{image}{_html_credit(node)}</figure>'
     if kind == "product":
-        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_attr}>'
+        image = (f'<img src="{html.escape(src, quote=True)}" alt="{html.escape(node["alt"], quote=True)}"{style_id_attr}{style_attr}>'
                  if src else f'<div class="studio-product-image">{html.escape(node["text"] or "Product image")}</div>')
-        return f'<article class="studio-product"><figure>{image}{_html_credit(node)}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>'
+        return f'<article class="studio-product"{node_attr}><figure>{image}{_html_credit(node)}</figure><h2>{html.escape(node["alt"] or "Product name")}</h2><p>Product details and price</p></article>'
     if kind == "section":
         label = f'<h2 class="studio-section-label">{html.escape(node["text"])}</h2>' if node["text"] else ""
-        return f'<section class="studio-section"{style_attr}>{label}{nested}</section>'
+        return f'<section class="studio-section"{node_attr}{style_attr}>{label}{nested}</section>'
+    if kind == "shape":
+        shape_class = "studio-shape studio-shape-" + node.get("shape_kind", "rectangle")
+        return f'<div class="{shape_class}" aria-hidden="true"{node_attr}{style_attr}></div>'
+    if kind == "divider":
+        return f'<hr class="studio-divider"{node_attr}{style_attr}>'
     return ""
+
+
+def _website_base_stylesheet() -> str:
+    """Shared navigation and visual primitive styles used by canvas and exports."""
+    return (
+        ".studio-site-nav{display:flex;align-items:center;justify-content:flex-end;"
+        "gap:clamp(12px,3vw,28px);flex-wrap:wrap;padding:12px 0 22px;margin:0 0 18px;"
+        "border-bottom:1px solid #e5e9eb}"
+        ".studio-site-nav a,.studio-site-nav button{color:#42525a;text-decoration:none;"
+        "padding:5px 8px;border:0;background:transparent;font:inherit;cursor:pointer}"
+        ".studio-site-nav a[aria-current=page],.studio-site-nav button[aria-current=page]{"
+        "color:#1d6f96;border-bottom:2px solid #1d6f96}"
+        ".studio-shape{width:160px;height:100px;min-width:20px;min-height:20px;"
+        "background:#b6c7ce;border-radius:8px}"
+        ".studio-shape-ellipse{border-radius:50%}"
+        ".studio-divider{width:100%;height:1px;border:0;border-top:1px solid #cbd5d9;margin:18px 0}"
+    )
 
 
 def render_document(doc: dict) -> tuple[str, str]:
@@ -579,7 +738,7 @@ def render_document(doc: dict) -> tuple[str, str]:
     wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
     page = f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="styles.css"></head><body><{wrapper_tag} class="{wrapper_class}">\n{markup}\n</{wrapper_tag}></body></html>'
     css = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
-    css += "\n" + _library_stylesheet(doc)
+    css += "\n" + _website_base_stylesheet() + "\n" + _library_stylesheet(doc) + "\n" + _responsive_css(doc)
     return page, css
 
 
@@ -587,30 +746,35 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
     pad = " " * indent
     style = json.dumps(node["styles"], ensure_ascii=True) if node["styles"] else "{}"
     text_value = "{" + json.dumps(node["text"] or "", ensure_ascii=True) + "}"
+    node_id = json.dumps(node["id"], ensure_ascii=True)
     if node["type"] == "template":
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return (pad + '<div className="studio-library-template" style={' + style + '} dangerouslySetInnerHTML={{__html: '
-                + json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
+        return (pad + '<div className="studio-library-template" data-goks-node-id={' + node_id +
+                '} style={' + style + '} dangerouslySetInnerHTML={{__html: ' +
+                json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
             return ""
-        return (pad + '<div className="studio-library-component" style={' + style + '} dangerouslySetInnerHTML={{__html: '
-                + json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
+        return (pad + '<div className="studio-library-component" data-goks-node-id={' + node_id +
+                '} style={' + style + '} dangerouslySetInnerHTML={{__html: ' +
+                json.dumps(str(component.get("html", "")), ensure_ascii=True) + "}} />")
     if node["type"] == "heading":
-        return f'{pad}<h1 className="studio-heading" style={{{style}}}>{text_value}</h1>'
+        return f'{pad}<h1 className="studio-heading" data-goks-node-id={{{node_id}}} style={{{style}}}>{text_value}</h1>'
     if node["type"] == "paragraph":
-        return f'{pad}<p className="studio-copy" style={{{style}}}>{text_value}</p>'
+        return f'{pad}<p className="studio-copy" data-goks-node-id={{{node_id}}} style={{{style}}}>{text_value}</p>'
     if node["type"] == "button":
-        return f'{pad}<a className="studio-button" href="#" role="button" style={{{style}}}>{{{json.dumps(node["text"] or "Learn more", ensure_ascii=True)}}}</a>'
+        href = json.dumps(node.get("href") or "#", ensure_ascii=True)
+        return f'{pad}<a className="studio-button" data-goks-node-id={{{node_id}}} href={{{href}}} role="button" style={{{style}}}>{{{json.dumps(node["text"] or "Learn more", ensure_ascii=True)}}}</a>'
     if node["type"] in ("image", "product"):
         src = node["src"]
         if src.startswith("/files/design-assets/"):
             src = "/assets/" + Path(src).name
         media_props = (
-            f'src={{{json.dumps(src, ensure_ascii=True)}}} alt={{{json.dumps(node["alt"], ensure_ascii=True)}}} '
+            f'nodeId={{{node_id}}} src={{{json.dumps(src, ensure_ascii=True)}}} '
+            f'alt={{{json.dumps(node["alt"], ensure_ascii=True)}}} '
             f'provider={{{json.dumps(node["provider"], ensure_ascii=True)}}} '
             f'creator={{{json.dumps(node["creator"], ensure_ascii=True)}}} '
             f'creatorUrl={{{json.dumps(node["creator_url"], ensure_ascii=True)}}} '
@@ -620,31 +784,69 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
             f'attribution={{{json.dumps(node["attribution"], ensure_ascii=True)}}}'
         )
         if node["type"] == "product":
-            return f'{pad}<ProductCard name={{{json.dumps(node["alt"] or "Product name", ensure_ascii=True)}}} text={{{json.dumps(node["text"], ensure_ascii=True)}}} style={{{style}}} {media_props} />'
-        return f'{pad}<ImageBlock style={{{style}}} {media_props} />'
+            return (f'{pad}<ProductCard {media_props} name={{{json.dumps(node["alt"] or "Product name", ensure_ascii=True)}}} '
+                    f'text={{{json.dumps(node["text"], ensure_ascii=True)}}} style={{{style}}} />')
+        return f'{pad}<ImageBlock {media_props} style={{{style}}} />'
+    if node["type"] == "shape":
+        shape = "ellipse" if node.get("shape_kind") == "ellipse" else "rectangle"
+        return f'{pad}<div className="studio-shape studio-shape-{shape}" data-goks-node-id={{{node_id}}} style={{{style}}} aria-hidden="true" />'
+    if node["type"] == "divider":
+        return f'{pad}<hr className="studio-divider" data-goks-node-id={{{node_id}}} style={{{style}}} />'
     if node["type"] == "section":
         label = f'\n{pad}  <h2 className="studio-section-label">{text_value}</h2>' if node["text"] else ""
         nested = "".join("\n" + _react_node(child, children, indent + 2) for child in children.get(node["id"], []))
         closing_pad = "\n" + pad if nested or label else ""
-        return f'{pad}<SectionBlock style={{{style}}}>{label}{nested}{closing_pad}</SectionBlock>'
+        return f'{pad}<SectionBlock nodeId={{{node_id}}} style={{{style}}}>{label}{nested}{closing_pad}</SectionBlock>'
     return ""
 
 
 def export_react_document(data: dict) -> bytes:
-    """Export a complete, editable React + Vite project with reusable media blocks."""
+    """Export an editable React/Vite website with all pages, navigation and assets."""
     doc = _safe_document(data)
-    children = _children_by_parent(doc)
-    rendered = "\n".join(_react_node(node, children, 4) for node in children.get(None, []))
-    wrapper_tag = "div" if any(node["type"] == "template" for node in doc["nodes"]) else "main"
-    wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+    pages = doc.get("pages") or [{"id": uuid.uuid4().hex, "title": doc["title"], "slug": "index", "nodes": doc["nodes"]}]
+    page_entries = []
+    responsive_rules = []
+    page_styles = []
+    for page in pages:
+        page_doc = {**doc, "nodes": page["nodes"], "pages": [page]}
+        children = _children_by_parent(page_doc)
+        rendered = "\n".join(_react_node(node, children, 6) for node in children.get(None, []))
+        wrapper_tag = "div" if any(node["type"] == "template" for node in page["nodes"]) else "main"
+        wrapper_class = "studio-page studio-page-library" if wrapper_tag == "div" else "studio-page"
+        content = f'<{wrapper_tag} className="{wrapper_class}">\n{rendered}\n      </{wrapper_tag}>'
+        page_entries.append(
+            "{ id: " + json.dumps(page["id"]) + ", title: " + json.dumps(page["title"]) +
+            ", content: (\n      " + content + "\n    ) }"
+        )
+        page_styles.append(_library_stylesheet(page_doc))
+        for node in page["nodes"]:
+            for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
+                                      ("mobile", "(max-width: 640px)")):
+                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                if css:
+                    selector = (f'[data-goks-style-id="{node["id"]}"]'
+                                if node["type"] in {"image", "product"}
+                                else f'[data-goks-node-id="{node["id"]}"]')
+                    responsive_rules.append(f'@media {query} {{{selector} {{{css}}}}}')
+    nav_state = (
+        'import { useState } from "react";\n'
+        'const websitePages = [\n  ' + ",\n  ".join(page_entries) + "\n];\n"
+    )
     app = (
-        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n\n'
-        'export default function App() {\n'
-        '  return (\n'
-        f'    <{wrapper_tag} className="{wrapper_class}">\n' + rendered + '\n'
-        f'    </{wrapper_tag}>\n'
-        '  );\n'
-        '}\n'
+        'import { ImageBlock, ProductCard, SectionBlock } from "./components/DesignBlocks.jsx";\n'
+        + nav_state
+        + 'export default function App() {\n'
+        + '  const [activePageId, setActivePageId] = useState(websitePages[0]?.id);\n'
+        + '  const activePage = websitePages.find((page) => page.id === activePageId) || websitePages[0];\n'
+        + '  return (\n'
+        + '    <>\n'
+        + '      {websitePages.length > 1 ? <nav className="studio-site-nav" aria-label="Main navigation">\n'
+        + '        {websitePages.map((page) => <button key={page.id} type="button" aria-current={page.id === activePage.id ? "page" : undefined} onClick={() => setActivePageId(page.id)}>{page.title}</button>)}\n'
+        + '      </nav> : null}\n'
+        + '      {activePage?.content}\n'
+        + '    </>\n'
+        + '  );\n'
+        + '}\n'
     )
     blocks = """import React from "react";
 
@@ -658,17 +860,17 @@ function MediaCredit({ provider, creator, creatorUrl, sourceUrl, license, licens
   return null;
 }
 
-export function ImageBlock(props) {
-  return <figure className="studio-image">
-    {props.src ? <img src={props.src} alt={props.alt || ""} style={props.style} /> : <div className="studio-image-empty">Add an image from the library</div>}
+export function ImageBlock({ nodeId, ...props }) {
+  return <figure className="studio-image" data-goks-node-id={nodeId}>
+    {props.src ? <img data-goks-style-id={nodeId} src={props.src} alt={props.alt || ""} style={props.style} /> : <div className="studio-image-empty">Add an image from the library</div>}
     <MediaCredit {...props} />
   </figure>;
 }
 
-export function ProductCard({ name, text, style, ...media }) {
-  return <article className="studio-product" style={style}>
+export function ProductCard({ nodeId, name, text, style, ...media }) {
+  return <article className="studio-product" data-goks-node-id={nodeId}>
     <figure>
-      {media.src ? <img src={media.src} alt={media.alt || name} /> : <div className="studio-product-image">{text || "Product image"}</div>}
+      {media.src ? <img data-goks-style-id={nodeId} src={media.src} alt={media.alt || name} style={style} /> : <div className="studio-product-image" data-goks-style-id={nodeId} style={style}>{text || "Product image"}</div>}
       <MediaCredit {...media} />
     </figure>
     <h2>{name}</h2>
@@ -676,10 +878,12 @@ export function ProductCard({ name, text, style, ...media }) {
   </article>;
 }
 
-export function SectionBlock({ children, style }) {
-  return <section className="studio-section" style={style}>{children}</section>;
+export function SectionBlock({ nodeId, children, style }) {
+  return <section className="studio-section" data-goks-node-id={nodeId} style={style}>{children}</section>;
 }
 """
+    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}.studio-site-nav{display:flex;align-items:center;justify-content:flex-end;gap:16px;flex-wrap:wrap;padding:12px 0 22px}.studio-site-nav button{border:0;background:transparent;color:#42525a;font:inherit;cursor:pointer;padding:6px 8px}.studio-site-nav button[aria-current=page]{color:#1d6f96;border-bottom:2px solid #1d6f96}.studio-shape{width:160px;height:100px;background:#b6c7ce;border-radius:8px}.studio-shape-ellipse{border-radius:50%}.studio-divider{width:100%;border:0;border-top:1px solid #cbd5d9;margin:18px 0}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
+    styles += "\n" + "\n".join(dict.fromkeys(style for style in page_styles if style)) + "\n" + "\n".join(responsive_rules)
     main_js = """import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
@@ -689,8 +893,6 @@ createRoot(document.getElementById("root")).render(
   <React.StrictMode><App /></React.StrictMode>
 );
 """
-    styles = """*{box-sizing:border-box}body{margin:0;background:#f7f8fa;color:#17232b;font:16px/1.55 Inter,system-ui,sans-serif}.studio-page{width:min(1120px,100% - 32px);margin:0 auto;padding:48px 0}.studio-page-library{width:100%;max-width:100%;margin:0;padding:0}.studio-heading{font-size:clamp(2rem,5vw,4.25rem);line-height:1.04;letter-spacing:-.04em;margin:0 0 18px}.studio-copy{max-width:65ch;color:#56636b;margin:0 0 24px}.studio-button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:999px;background:#17232b;color:#fff;text-decoration:none;font-weight:650}.studio-image{margin:24px 0}.studio-image img{display:block;width:100%;max-height:680px;object-fit:cover;border-radius:16px}.studio-image figcaption,.studio-product figcaption{margin-top:7px;color:#68757d;font-size:12px}.studio-product{display:inline-block;vertical-align:top;width:min(260px,100%);margin:8px;padding:12px;border:1px solid #dce2e5;border-radius:14px;background:#fff}.studio-product figure{margin:0}.studio-product img{display:block;width:100%;height:190px;object-fit:cover;border-radius:10px}.studio-product h2{font-size:17px;margin:12px 0 4px}.studio-product p{font-size:13px;color:#68757d;margin:0}.studio-product-image,.studio-image-empty{display:grid;place-items:center;min-height:180px;padding:18px;text-align:center;background:#edf1f2;border-radius:10px;color:#56636b}.studio-section{padding:32px;border-radius:18px;background:#edf1f2;margin:12px 0}.studio-section-label{font-size:1.25rem;margin:0 0 18px}@media(max-width:640px){.studio-page{padding:24px 0}.studio-product{width:calc(50% - 20px);margin:5px}.studio-section{padding:22px}}"""
-    styles += "\n" + _library_stylesheet(doc)
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
@@ -714,6 +916,7 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({ base: "./", plugins: [react()] });
 """
     buf = io.BytesIO()
+    all_nodes = _document_all_nodes(doc)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("package.json", json.dumps(package, indent=2))
         archive.writestr("vite.config.js", vite_config)
@@ -725,23 +928,16 @@ export default defineConfig({ base: "./", plugins: [react()] });
         _write_deployment_files(archive, vite=True)
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr("design.json", json.dumps(doc, indent=2))
-        credits = []
-        local_names = set()
-        for node in doc["nodes"]:
-            if node["provider"] == "unsplash":
-                credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
-            elif node["provider"] == "openverse" or node["attribution"]:
-                credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
-                credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
-            if node["src"].startswith("/files/design-assets/"):
-                local_names.add(Path(node["src"]).name)
-        archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
-        for name in local_names:
-            local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
-            if local.is_file():
-                archive.write(local, "public/assets/" + name)
-        archive.writestr("README.md", f"# {doc['title']}\n\nGenerated by WorkspaceGoks Visual Studio.\n\n## Run locally\n\n1. Install Node.js {package['engines']['node']} or newer supported LTS.\n2. Run npm install.\n3. Run npm run dev.\n4. Run npm run build for production output in dist/.\n\nEdit src/App.jsx, src/components/DesignBlocks.jsx and src/styles.css in VS Code. Local uploads are under public/assets/; remote photo URLs and their licence credits remain in ASSET_CREDITS.md.\n")
+        _write_asset_credits(archive, doc, "public/assets")
+        _write_saved_page_sources(archive, pages, "../public/assets/")
+        archive.writestr("README.md", (
+            f"# {doc['title']}\n\n"
+            f"React + Vite website with {len(pages)} page(s). Use the page navigation in the app to move between screens.\n\n"
+            "Run npm install, npm run dev, then npm run build. Edit src/App.jsx, src/components/DesignBlocks.jsx and src/styles.css. "
+            "Image sources and licence credits are in ASSET_CREDITS.md.\n"
+        ))
     return buf.getvalue()
+
 
 
 def _write_asset_credits(archive, doc: dict, asset_prefix: str) -> None:
@@ -1219,13 +1415,30 @@ def _write_software_packaging(archive, title: str, vite: bool = True) -> None:
 
 
 def export_vue_document(data: dict) -> bytes:
-    """Export a runnable Vue 3 + Vite application with design media and hosting presets."""
+    """Export a runnable Vue 3 + Vite website with all pages and assets."""
     doc = _safe_document(data)
-    page, css = render_document(doc)
-    body_match = re.search(r"<body[^>]*>(.*?)</body>", page, re.I | re.S)
-    if not body_match:
-        raise ValueError("The rendered design did not contain a document body.")
-    markup = body_match.group(1).strip().replace("/files/design-assets/", "/assets/")
+    pages = doc.get("pages") or [{"id": uuid.uuid4().hex, "title": doc["title"], "slug": "index", "nodes": doc["nodes"]}]
+    page_views = []
+    page_styles = []
+    responsive_rules = []
+    for page in pages:
+        page_doc = {**doc, "title": page["title"], "nodes": page["nodes"], "pages": [page]}
+        children = _children_by_parent(page_doc)
+        markup = "\n".join(_html_node(node, children, local_assets=True) for node in children.get(None, []))
+        page_views.append({
+            "id": page["id"],
+            "title": page["title"],
+            "slug": page["slug"],
+            "markup": markup,
+        })
+        page_styles.append(_library_stylesheet(page_doc))
+        for node in page["nodes"]:
+            for breakpoint, query in (("tablet", "(min-width: 641px) and (max-width: 1023px)"),
+                                      ("mobile", "(max-width: 640px)")):
+                css = _css(node.get("responsive", {}).get(breakpoint, {}))
+                if css:
+                    selector = f'[data-goks-style-id="{node["id"]}"]' if node["type"] in {"image", "product"} else f'[data-goks-node-id="{node["id"]}"]'
+                    responsive_rules.append(f"@media {query} {{{selector} {{{css}}}}}")
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
@@ -1242,69 +1455,170 @@ def export_vue_document(data: dict) -> bytes:
         },
         "engines": {"node": ">=22.12.0"},
     }
-    app_vue = (
-        "<script setup>\n"
-        "const pageMarkup = " + json.dumps(markup, ensure_ascii=True) + ";\n"
-        "</script>\n\n"
-        "<template>\n"
-        "  <div class=\"goks-vue-root\" v-html=\"pageMarkup\"></div>\n"
-        "</template>\n"
-    )
-    main_js = (
-        'import { createApp } from "vue";\n'
-        'import App from "./App.vue";\n'
-        'import "./styles.css";\n\n'
-        'createApp(App).mount("#app");\n'
-    )
+    pages_json = json.dumps(page_views, ensure_ascii=True)
+    app_vue = """<script setup>
+import { computed, ref } from 'vue';
+const pages = __PAGES__;
+const activePageId = ref(pages[0]?.id);
+const activePage = computed(() => pages.find(page => page.id === activePageId.value) || pages[0]);
+</script>
+
+<template>
+  <div class="goks-vue-root">
+    <nav v-if="pages.length > 1" class="studio-site-nav" aria-label="Main navigation">
+      <button v-for="page in pages" :key="page.id" type="button" :aria-current="page.id === activePageId ? 'page' : undefined" @click="activePageId = page.id">{{ page.title }}</button>
+    </nav>
+    <main class="studio-page" v-if="activePage" v-html="activePage.markup"></main>
+  </div>
+</template>
+""".replace("__PAGES__", pages_json)
+    main_js = """import { createApp } from 'vue';
+import App from './App.vue';
+import './styles.css';
+
+createApp(App).mount('#app');
+"""
     index_html = (
-        "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"UTF-8\" />"
+        '<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" />'
         '<meta name="viewport" content="width=device-width, initial-scale=1.0" />'
         '<meta name="theme-color" content="#f7f8fa" />'
         '<link rel="manifest" href="./manifest.webmanifest" />'
-        "<title>" + html.escape(doc["title"]) + "</title></head>"
+        '<title>' + html.escape(doc["title"]) + '</title></head>'
         '<body><div id="app"></div><script type="module" src="./src/main.js"></script>'
         '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script></body></html>'
     )
     vite_config = (
         'import { defineConfig } from "vite";\n'
         'import vue from "@vitejs/plugin-vue";\n\n'
-        "export default defineConfig({ base: \"./\", plugins: [vue()] });\n"
+        'export default defineConfig({ base: "./", plugins: [vue()] });\n'
     )
     buf = io.BytesIO()
+    all_nodes = _document_all_nodes(doc)
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("package.json", json.dumps(package, indent=2))
         archive.writestr("vite.config.js", vite_config)
         archive.writestr("index.html", index_html)
         archive.writestr("src/main.js", main_js)
         archive.writestr("src/App.vue", app_vue)
-        archive.writestr("src/styles.css", css)
+        archive.writestr("src/styles.css", "/* Shared styles for every page */\n" + _website_base_stylesheet() + "\n" + "\n".join(dict.fromkeys(page_styles)) + "\n" + "\n".join(responsive_rules))
         archive.writestr("design.json", json.dumps(doc, indent=2))
         _write_asset_credits(archive, doc, "public/assets")
+        _write_saved_page_sources(archive, pages, "../public/assets/")
         _write_deployment_files(archive, vite=True)
         _write_software_packaging(archive, doc["title"], vite=True)
         archive.writestr(
             "README.md",
             "# " + doc["title"] + "\n\n"
-            "Vue 3 + Vite project exported by WorkspaceGoks Visual Studio.\n\n"
+            f"Vue 3 + Vite website with {len(pages)} page(s). Use the in-app navigation to move between pages.\n\n"
             "Local development: run npm install, npm run dev, npm run build and npm run preview.\n\n"
             "Edit src/App.vue and src/styles.css. Design source data is in design.json. "
-            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\n\n"
-            "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages deployment commands.\n"
+            "Local uploads are included under public/assets; third-party image sources and licence notes are in ASSET_CREDITS.md.\n"
         )
     return buf.getvalue()
 
 
+
+
+def _write_saved_page_sources(archive, pages: list[dict], asset_root: str = "../assets/") -> int:
+    """Include editable per-page HTML, CSS and JavaScript source snapshots."""
+    written = 0
+    for index, page in enumerate(pages):
+        source = page.get("source") if isinstance(page.get("source"), dict) else {}
+        html_source = str(source.get("html") or "")
+        css_source = str(source.get("css") or "")
+        js_source = str(source.get("js") or "")
+        if not (html_source or css_source or js_source):
+            continue
+        slug = page.get("slug") or ("page-" + str(index + 1))
+        root_page = index == 0
+        if root_page:
+            html_path, css_path, js_path = "source/index.html", "source/styles.css", "source/script.js"
+            css_href, js_href = "styles.css", "script.js"
+            asset_path = asset_root
+        else:
+            html_path = "source/pages/" + slug + ".html"
+            css_path = "source/pages/styles-" + slug + ".css"
+            js_path = "source/pages/script-" + slug + ".js"
+            css_href, js_href = "styles-" + slug + ".css", "script-" + slug + ".js"
+            asset_path = "../" + asset_root
+        if html_source:
+            html_source = re.sub(
+                r'(<link\b[^>]*href=["\'])styles\.css(["\'])',
+                lambda match: match.group(1) + css_href + match.group(2),
+                html_source,
+                flags=re.I,
+            )
+            html_source = re.sub(
+                r'(<script\b[^>]*src=["\'])script\.js(["\'])',
+                lambda match: match.group(1) + js_href + match.group(2),
+                html_source,
+                flags=re.I,
+            )
+            html_source = html_source.replace("/files/design-assets/", asset_path)
+            archive.writestr(html_path, html_source)
+            written += 1
+        style_asset_path = ("../" if root_page else "../../") + asset_root.removeprefix("../")
+        if css_source:
+            archive.writestr(css_path, css_source.replace("/files/design-assets/", style_asset_path))
+            written += 1
+        if js_source:
+            archive.writestr(js_path, js_source.replace("/files/design-assets/", style_asset_path))
+            written += 1
+    if written:
+        archive.writestr(
+            "source/README.md",
+            "# Saved page source\n\n"
+            "These are the HTML, CSS and JavaScript files saved for each Visual Studio page. "
+            "The generated website in the project root is ready to preview. Open source/index.html "
+            "to continue code-first editing. Additional page HTML files are in source/pages/.\n",
+        )
+    return written
+
+
+def _document_all_nodes(doc: dict) -> list[dict]:
+    pages = doc.get("pages") or []
+    if pages:
+        return [node for page in pages for node in page.get("nodes", [])]
+    return list(doc.get("nodes", []))
+
+
+def _render_export_page(doc: dict, page_record: dict, pages: list[dict], is_root: bool) -> tuple[str, str]:
+    page_doc = {
+        **doc, "title": page_record["title"], "nodes": page_record["nodes"],
+        "pages": [page_record],
+    }
+    page_html, css = render_document(page_doc)
+    page_html = _inject_page_navigation(page_html, pages, page_record["slug"])
+    if not is_root:
+        page_html = page_html.replace('href="styles.css"', 'href="../styles.css"')
+        page_html = page_html.replace('src="script.js"', 'src="../script.js"')
+        page_html = page_html.replace('href="manifest.webmanifest"', 'href="../manifest.webmanifest"')
+        page_html = page_html.replace('src="/files/design-assets/', 'src="../assets/')
+    else:
+        page_html = page_html.replace('src="/files/design-assets/', 'src="assets/')
+    pwa_head = '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="' + ("../" if not is_root else "") + 'manifest.webmanifest">'
+    if "</head>" in page_html and 'rel="manifest"' not in page_html:
+        page_html = page_html.replace("</head>", pwa_head + "</head>", 1)
+    worker_path = "../service-worker.js" if not is_root else "./service-worker.js"
+    if "</body>" in page_html and "service-worker.js" not in page_html:
+        pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("' + worker_path + '", {scope:"/"}).catch(() => {}));</script>'
+        script_path = "../script.js" if not is_root else "script.js"
+        page_html = page_html.replace("</body>", '<script src="' + script_path + '" defer></script>' + pwa_script + "</body>")
+    return page_html, css
+
+
 def export_document(data: dict) -> bytes:
     doc = _safe_document(data)
-    page, css = render_document(doc)
-    local_asset_names = sorted(set(re.findall(r'src="/files/design-assets/([^"]+)"', page)))
-    page = page.replace('src="/files/design-assets/', 'src="assets/')
-    pwa_head = '<meta name="theme-color" content="#f7f8fa"><link rel="manifest" href="manifest.webmanifest">'
-    if "</head>" in page and 'rel="manifest"' not in page:
-        page = page.replace("</head>", pwa_head + "</head>", 1)
-    pwa_script = '<script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("./service-worker.js", {scope:"./"}).catch(() => {}));</script>'
-    if "</body>" in page and "service-worker.js" not in page:
-        page = page.replace("</body>", '<script src="script.js" defer></script>' + pwa_script + "</body>", 1)
+    pages = doc.get("pages") or [{"id": uuid.uuid4().hex, "title": doc["title"], "slug": "index", "nodes": doc["nodes"]}]
+    rendered_pages, stylesheets = [], []
+    for index, page_record in enumerate(pages):
+        page_html, css = _render_export_page(doc, page_record, pages, index == 0)
+        rendered_pages.append((index, page_record, page_html))
+        stylesheets.append(css)
+    css = "\n".join(dict.fromkeys(stylesheets))
+    all_nodes = _document_all_nodes(doc)
+    local_asset_names = sorted({Path(node["src"]).name for node in all_nodes
+                                if node.get("src", "").startswith("/files/design-assets/")})
     static_package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-static-app",
         "version": "1.0.0", "private": True, "main": "electron-main.cjs",
@@ -1319,28 +1633,35 @@ def export_document(data: dict) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("package.json", json.dumps(static_package, indent=2))
-        archive.writestr("index.html", page)
+        for index, page_record, page_html in rendered_pages:
+            target = "index.html" if index == 0 else "pages/" + page_record["slug"] + ".html"
+            archive.writestr(target, page_html)
         archive.writestr("styles.css", css)
         archive.writestr("script.js", "")
+        _write_saved_page_sources(archive, pages, "../assets/")
         archive.writestr("design.json", json.dumps(doc, indent=2))
         credits = []
-        local_names = set()
-        for node in doc["nodes"]:
-            if node["provider"] == "unsplash":
+        for node in all_nodes:
+            if node.get("provider") == "unsplash":
                 credits.append(f"- {node['attribution']} — {node['source_url']} (photographer: {node['creator_url']}; hotlinked as required by the Unsplash API).")
-            elif node["provider"] == "openverse" or node["attribution"]:
+            elif node.get("provider") == "openverse" or node.get("attribution"):
                 credit_text = node["attribution"] or ("Image: " + (node["alt"] or "Untitled") + " by " + (node["creator"] or "Creator not identified"))
                 credits.append(f"- {credit_text} — {node['source_url']} — {node['provider']} — {node['license']} ({node['license_url']}).")
-            if node["src"].startswith("/files/design-assets/"):
-                local_names.add(Path(node["src"]).name)
         archive.writestr("ASSET_CREDITS.md", "# Image and asset credits\n\n" + ("\n".join(dict.fromkeys(credits)) or "No third-party media credits recorded."))
-        for name in local_names:
+        for name in local_asset_names:
             local = Path(os.getenv("WORKSPACE", str(WORKSPACE_DEFAULT))).expanduser() / "design-assets" / name
             if local.is_file():
                 archive.write(local, "assets/" + name)
         _write_deployment_files(archive, vite=False)
         _write_software_packaging(archive, doc["title"], vite=False)
-        archive.writestr("README.md", f"# {doc['title']}\n\nOpen index.html in a browser. Edit index.html, styles.css and script.js in VS Code. Original design data is in design.json. Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for web and desktop build steps.\n")
+        page_count = len(pages)
+        readme = (
+            f"# {doc['title']}\n\n"
+            f"This website contains {page_count} page(s). The first page is index.html; additional pages are in pages/.\n\n"
+            "Edit the HTML files, styles.css and script.js in VS Code. Original design data is in design.json. "
+            "Third-party image credits and licensing notes are in ASSET_CREDITS.md. See DEPLOYMENT.md for web and desktop build steps.\n"
+        )
+        archive.writestr("README.md", readme)
     return buf.getvalue()
 
 

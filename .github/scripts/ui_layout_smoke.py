@@ -789,16 +789,63 @@ def main():
             canvas.get_by_text("QA source heading").wait_for(timeout=10000)
             synced_heading = page.locator("#studio-layers .studio-layer-name").filter(has_text="QA source heading")
             synced_heading.click()
-            page.locator("#studio-properties input[type=text]").first.fill("QA visual synced back")
+            content_field = page.locator("#studio-properties textarea, #studio-properties input[type=text]").first
+            content_field.fill("QA visual synced back")
             page.locator("#studio-sync-visual-source").click()
             page.locator('[data-code-file="studio-html-code"]').click()
-            if "QA visual synced back" not in page.locator("#studio-html-code").input_value():
-                raise AssertionError("Visual edits were not synchronised back into the source.")
+            synced_html = page.locator("#studio-html-code").input_value()
+            if "QA visual synced back" not in synced_html:
+                note_text = page.locator("#studio-note").inner_text() if page.locator("#studio-note").count() else "(no note)"
+                property_value = page.locator("#studio-properties input[type=text]").first.input_value()
+                raise AssertionError(
+                    "Visual edits were not synchronised back into the source. "
+                    f"note={note_text!r}, property={property_value!r}, "
+                    f"source_contains_old={'QA source heading' in synced_html}, "
+                    f"source_length={len(synced_html)}, source_start={synced_html[:700]!r}"
+                )
             page.locator('[data-code-file="studio-js-code"]').click()
             if "JavaScript preview executed" not in page.locator("#studio-js-code").input_value() and "goks-live-js-proof" not in page.locator("#studio-js-code").input_value():
                 raise AssertionError("Visual-to-source sync unexpectedly removed the user's JavaScript.")
             page.locator("#studio-layer-up").click()
             page.locator("#studio-layer-down").click()
+
+            # Exercise the multi-page website model, page navigation and per-device editing.
+            page.locator("#studio-page-add").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 2")
+            if page.locator("#studio-page-tabs .studio-page-tab").nth(1).inner_text() != "Page 2":
+                raise AssertionError("A newly added Studio page did not receive its own page tab.")
+            page.locator("#studio-add-shape").click()
+            page.locator("#studio-add-divider").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-layers .studio-layer-row').length >= 2")
+            layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
+            if "Shape" not in layer_names or "Divider" not in layer_names:
+                raise AssertionError("The new shape and divider blocks were not added to the page layers.")
+            page.locator('[data-studio-width="375"]').click()
+            if page.locator(".studio-breakpoint-select").input_value() != "mobile":
+                raise AssertionError("Phone preview did not switch Properties to phone-specific styles.")
+            page.locator('[data-studio-width="768"]').click()
+            if page.locator(".studio-breakpoint-select").input_value() != "tablet":
+                raise AssertionError("Tablet preview did not switch Properties to tablet-specific styles.")
+            page.get_by_role("tab", name="Home").click()
+            page.get_by_role("tab", name="Page 2").click()
+            layer_names = page.locator("#studio-layers .studio-layer-name").all_inner_texts()
+            if "Shape" not in layer_names or "Divider" not in layer_names:
+                raise AssertionError("Switching pages discarded the previous page's visual layers.")
+            reopened_page_source = page.locator("#studio-html-code").input_value()
+            if "studio-shape" not in reopened_page_source or "studio-divider" not in reopened_page_source:
+                raise AssertionError("Switching pages did not restore that page's saved HTML source.")
+            page.locator("#studio-page-duplicate").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 3")
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#studio-page-delete").click()
+            page.wait_for_function("() => document.querySelectorAll('#studio-page-tabs .studio-page-tab').length === 2")
+            page.locator('[data-studio-width="1280"]').click()
+            check_studio_geometry(page, "Visual studio multi-page desktop")
+            page.set_viewport_size({"width": 375, "height": 900})
+            check_studio_geometry(page, "Visual studio multi-page phone")
+            page.screenshot(path=str(ARTIFACTS / "visual-studio-multipage-phone.png"), full_page=True)
+            page.set_viewport_size({"width": 1440, "height": 1000})
+            page.locator('[data-studio-width="1280"]').click()
 
             react_design = {
                 "id": "qa-react-design-0001",
@@ -844,6 +891,37 @@ def main():
                 if not (Path(react_dir) / "dist" / "index.html").is_file():
                     raise AssertionError("React/Vite build did not create dist/index.html.")
                 print("React/Vite export: npm install and production build passed.")
+            vue_design = {**react_design, "id": "qa-vue-design-0001", "title": "QA Vue storefront"}
+            response = page.request.post(base_url + "/api/design/studio/export/vue", data=vue_design)
+            if response.status != 200:
+                raise AssertionError(f"Vue/Vite export returned HTTP {response.status}: {response.text()[:500]}")
+            with tempfile.TemporaryDirectory(prefix="goks-vue-vite-") as vue_dir:
+                with zipfile.ZipFile(io.BytesIO(response.body())) as generated:
+                    names = set(generated.namelist())
+                    required = {"package.json", "vite.config.js", "index.html",
+                                "src/main.js", "src/App.vue", "src/styles.css"}
+                    if not required.issubset(names):
+                        raise AssertionError("Vue/Vite export is missing required project files.")
+                    generated.extractall(vue_dir)
+                npm = shutil.which("npm")
+                if not npm:
+                    raise AssertionError("npm was not available to validate the generated Vue/Vite project.")
+                install = subprocess.run(
+                    [npm, "install", "--no-audit", "--no-fund"],
+                    cwd=vue_dir, capture_output=True, text=True, timeout=300,
+                )
+                if install.returncode:
+                    raise AssertionError("Generated Vue/Vite npm install failed:\\n" + install.stdout[-3000:] + install.stderr[-3000:])
+                build = subprocess.run(
+                    [npm, "run", "build"],
+                    cwd=vue_dir, capture_output=True, text=True, timeout=180,
+                )
+                if build.returncode:
+                    raise AssertionError("Generated Vue/Vite production build failed:\\n" + build.stdout[-3000:] + build.stderr[-3000:])
+                if not (Path(vue_dir) / "dist" / "index.html").is_file():
+                    raise AssertionError("Vue/Vite build did not create dist/index.html.")
+                print("Vue/Vite export: npm install and production build passed.")
+
             for width in (375, 768, 1440):
                 page.set_viewport_size({"width": width, "height": 1000})
                 page.wait_for_timeout(120)
