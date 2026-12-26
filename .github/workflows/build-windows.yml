@@ -57,8 +57,8 @@ jobs:
         id: windows_signing
         shell: pwsh
         env:
-          WINDOWS_SIGNING_PFX_BASE64: \${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
-          WINDOWS_SIGNING_PFX_PASSWORD: \${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+          WINDOWS_SIGNING_PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+          WINDOWS_SIGNING_PFX_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
         run: |
           $hasCertificate = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_BASE64)
           $hasPassword = -not [string]::IsNullOrWhiteSpace($env:WINDOWS_SIGNING_PFX_PASSWORD)
@@ -76,7 +76,7 @@ jobs:
             $pfxBytes = [Convert]::FromBase64String($env:WINDOWS_SIGNING_PFX_BASE64)
             [System.IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
 
-            $kitsPath = Join-Path \${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+            $kitsPath = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
             $signtool = Get-ChildItem -Path $kitsPath -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
               Where-Object { $_.FullName -match "\\x64\\signtool\.exe$" } |
               Sort-Object FullName -Descending |
@@ -90,7 +90,7 @@ jobs:
               & $signtool.FullName verify /pa /all /v $file
               if ($LASTEXITCODE -ne 0) { throw "Authenticode verification failed for $file (exit $LASTEXITCODE)." }
               $signature = Get-AuthenticodeSignature -FilePath $file
-              if ($signature.Status -ne "Valid") { throw "Windows does not report a valid signature for $file: $($signature.Status)." }
+              if ($signature.Status -ne "Valid") { throw "Windows does not report a valid signature for ${file}: $($signature.Status)." }
               Write-Host "Verified Authenticode signature: $file ($($signature.SignerCertificate.Subject))"
             }
             "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -101,7 +101,7 @@ jobs:
       - name: Verify Windows outputs
         shell: pwsh
         env:
-          WINDOWS_SIGNED: \${{ steps.windows_signing.outputs.signed }}
+          WINDOWS_SIGNED: ${{ steps.windows_signing.outputs.signed }}
         run: |
           if (!(Test-Path "dist/Workbench/Workbench.exe")) { throw "Portable Workbench executable is missing." }
           if (!(Test-Path "installer/WorkbenchSetup.exe")) { throw "Workbench setup installer is missing." }
