@@ -1112,8 +1112,6 @@ async def run_chat(sid: str, text: str, model: str, images: list):
 
         use_tools = True
         validation_projects = {str(WORKSPACE.resolve())}
-        if model.startswith("online::"):
-            yield ev("notice", text="Online model selected. Workbench supplies the same enabled tool set used for local models. Actual tool execution depends on the provider and model supporting function calling; unsupported requests are reported explicitly. Protected file writes, shell commands, deployments and external changes still require approval.")
         for _ in range(MAX_ROUNDS):
             content, calls, provider_message, provider_items = "", [], None, None
             try:
