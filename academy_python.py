@@ -209,6 +209,8 @@ def run_student_code(source):
             "duration_ms": round((time.monotonic() - started) * 1000),
             "truncated": output_limited.is_set(),
         }
+    except TimeoutError:
+        raise
     except OSError:
         raise RuntimeError("Docker could not start the isolated Python environment.")
     finally:
