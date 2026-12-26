@@ -7,11 +7,13 @@ This roadmap is the working plan, not a release promise. Status refers to the ac
 
 ## Current integration gate
 
-### In progress — finish QA branch, then integrate to main
+### QA is integrated into main — release verification next
 
-1. **Model Store / Ollama overview** — [PR #32](https://github.com/DorisTech-alt/WorkspaceGoks/pull/32), open against `qa/workspacegoks-completion`. Verify fresh Python/browser, Android API 26 and 35, Windows installer and APK checks on the exact head. Merge only when all required checks pass.
-2. **QA-to-main completion** — [PR #16](https://github.com/DorisTech-alt/WorkspaceGoks/pull/16), open against `main`. Refresh it after PR #32 is merged into QA. Confirm the latest Academy, media, multi-page Studio, Flutter and model-store changes are included. Re-run all required checks on the exact updated head; merge only when green.
-3. **Release verification** — after the main merge, verify the resulting main commit, build artifacts, Windows install/launch, and Android install/launch on API 26 and API 35. Run smoke tests for chat, providers/tools, image/video generation, Learning Academy, Model Store and Visual Studio.
+The QA integration branch is merged into `main`. The remaining gate is release verification on the resulting main commit.
+
+1. **Model Store / Ollama overview** — [PR #32](https://github.com/DorisTech-alt/WorkspaceGoks/pull/32) merged into `qa/workspacegoks-completion` and now included on `main`.
+2. **QA-to-main completion** — [PR #16](https://github.com/DorisTech-alt/WorkspaceGoks/pull/16) merged into `main` at commit `74ab642` after all required checks passed on head `423433a` (Python/browser, Windows installer, Android API 26 and 35 install/launch, APK, Flutter, and the Studio/chat site smoke). The QA branch and `main` had unrelated histories; `main` was merged into QA (`423433a`) to resolve the conflict while keeping all QA content.
+3. **Release verification** — verify the main commit `74ab642` build artifacts, Windows install/launch, and Android install/launch on API 26 and API 35. Run smoke tests for chat, providers/tools, image/video generation, Learning Academy, Model Store and Visual Studio. Live image/video provider generation still requires a configured provider and real credentials; it is not covered by CI.
 
 ## Next — safety and release readiness
 
