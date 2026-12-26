@@ -673,7 +673,7 @@
       const source = editor.value;
       const parsed = new DOMParser().parseFromString(source, "text/html");
       if (!/<html[\s>]/i.test(source) || !parsed.body) {
-        note("The visual image was added. Your custom source is unchanged because it is not a complete HTML document.", true);
+        note("The visual element was added. Your custom source is unchanged because it is not a complete HTML document.", true);
         return;
       }
       const existing = [...parsed.querySelectorAll("[data-goks-node-id]")]
@@ -694,7 +694,7 @@
       }
       syncVisualNodesToSource();
     } catch (error) {
-      note("Image added to the design; source synchronisation needs attention: " + error.message, true);
+      note("Visual element added to the design; source synchronisation needs attention: " + error.message, true);
     }
   }
 
@@ -1109,6 +1109,7 @@
     const node = {id:uid(),type,parent_id,...samples[type]};
     const at=selected?doc.nodes.indexOf(selected)+1:doc.nodes.length;
     doc.nodes.splice(Math.max(0,at),0,node);selectedId=node.id;render();
+    syncVisualInsertionToSource(node);
   }
   function insertAsset(asset) {
     const add = async () => {
