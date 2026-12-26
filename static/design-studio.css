@@ -3,6 +3,9 @@
 .studio-title{display:flex;flex-direction:column;min-width:150px;flex:1}
 .studio-title strong{font-size:1.05rem}.studio-title small{color:var(--muted);font-size:.76rem}
 .studio-head input{min-width:140px;max-width:240px;border:1px solid var(--border);border-radius:8px;padding:9px 10px;background:#fff}
+.studio-export-menu{min-width:0}
+.studio-export-menu[open]{flex:1 1 100%;width:100%}
+.studio-export-menu[open] .studio-export-options{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0 2px}
 .studio-layout{display:grid;grid-template-columns:260px minmax(0,1fr) 255px;gap:0;min-height:420px;flex:1;min-width:0}
 .studio-side{min-width:0;overflow:auto;padding:15px;border-right:1px solid var(--line);background:var(--bg)}
 .studio-side.right{border-right:0;border-left:1px solid var(--line);background:var(--panel)}
