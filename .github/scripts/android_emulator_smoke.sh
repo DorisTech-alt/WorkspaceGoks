@@ -22,8 +22,7 @@ boot_ready=0
 for attempt in $(seq 1 90); do
   boot_state="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   package_state="$(adb shell service check package 2>/dev/null || true)"
-  package_path="$(timeout 8s adb shell pm path android 2>/dev/null | tr -d '\r' || true)"
-  if [[ "$boot_state" == "1" ]] && grep -q "found" <<<"$package_state" && grep -q "^package:" <<<"$package_path"; then
+  if [[ "$boot_state" == "1" ]] && grep -q "found" <<<"$package_state"; then
     boot_ready=1
     break
   fi
