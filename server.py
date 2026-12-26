@@ -637,7 +637,7 @@ def _media_poll_url(payload, endpoint: str) -> str:
             except ValueError:
                 same_origin = False
             if not same_origin:
-                raise ValueError("The media service polling URL must stay on the configured service host.")
+                raise ValueError("The media service polling URL must be a same-host polling URL on the configured service host.")
             return target.geturl()
     return ""
 
