@@ -925,6 +925,18 @@
       fit.value=styleValue(node,"objectFit","contain");
       fit.addEventListener("change",()=>setNodeStyle(node,"objectFit",fit.value));
       box.append(label("Image fit",fit));
+      const frameHeight=input("text",styleValue(node,"height","320px"));
+      frameHeight.placeholder="e.g. 320px or auto";
+      frameHeight.addEventListener("change",()=>{
+        const value=frameHeight.value.trim();
+        if(!/^(auto|\\d+(?:\\.\\d+)?(?:px|rem|vh|vw|%))$/.test(value)){
+          note("Use auto, px, rem, vh, vw or % for image height.",true);
+          frameHeight.value=styleValue(node,"height","320px");
+          return;
+        }
+        setNodeStyle(node,"height",value);
+      });
+      box.append(label("Image frame height",frameHeight));
     }
 
     if(["heading","paragraph","button","product"].includes(node.type)){
