@@ -26,19 +26,13 @@ class ShopScreen extends StatelessWidget {
         ),
         SliverPadding(
           padding: const EdgeInsets.all(20),
-          sliver: SliverGrid(
+          sliver: ProductGrid(
             delegate: SliverChildBuilderDelegate(
               (context, index) => ProductCard(
                 product: sampleProducts[index],
                 onAdd: () => onAddToBag(sampleProducts[index]),
               ),
               childCount: sampleProducts.length,
-            ),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 12,
-              crossAxisSpacing: 12,
-              childAspectRatio: 0.66,
             ),
           ),
         ),

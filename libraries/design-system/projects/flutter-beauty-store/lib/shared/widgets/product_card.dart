@@ -1,7 +1,34 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/models/product.dart';
 import '../../core/theme/app_theme.dart';
+
+class ProductGrid extends StatelessWidget {
+  const ProductGrid({required this.delegate, super.key});
+
+  final SliverChildDelegate delegate;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return SliverLayoutBuilder(builder: (context, constraints) {
+      final width = constraints.crossAxisExtent;
+      final columns = math.max(1, ((width + 12) / (164 * math.max(1.0, scale))).floor());
+      final tileWidth = (width + 12) / columns - 12;
+      return SliverGrid(
+        delegate: delegate,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          mainAxisExtent: math.min(tileWidth / 1.12, 250.0) + 100 + 60 * scale,
+        ),
+      );
+    });
+  }
+}
 
 class ProductCard extends StatelessWidget {
   const ProductCard({
@@ -20,8 +47,7 @@ class ProductCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          AspectRatio(
-            aspectRatio: 1.12,
+          Expanded(
             child: Container(
               color: product.color,
               child: Stack(
@@ -71,13 +97,11 @@ class ProductCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(13, 10, 8, 10),
             child: Row(
               children: <Widget>[
-                Text('\$ ${product.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                const Spacer(),
+                  Expanded(child: Text('\$${product.price.toStringAsFixed(0)}', style: const TextStyle(fontWeight: FontWeight.w800))),
                 IconButton.filledTonal(
                   tooltip: 'Add ${product.name} to bag',
                   onPressed: onAdd,
                   icon: const Icon(Icons.add, size: 18),
-                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ),
