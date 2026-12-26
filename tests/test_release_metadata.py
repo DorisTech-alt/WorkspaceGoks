@@ -55,6 +55,8 @@ class ReleaseMetadataTests(unittest.TestCase):
             '$signtool.FullName sign',
             '$signtool.FullName verify',
             "Get-AuthenticodeSignature",
+            "certificateIdentity",
+            "Adegoke Technologies Limited",
             "signed=false",
             'throw "A tagged Windows release must be signed.',
         ):
