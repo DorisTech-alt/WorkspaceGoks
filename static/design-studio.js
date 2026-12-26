@@ -1038,6 +1038,16 @@
   }
   async function loadTemplates() {
     const select=$("studio-template-select");if(!select)return;
+    const thumb = $('studio-template-thumb');
+    const frame = thumb.querySelector('iframe');
+    thumb.hidden = true;
+    select.onchange = () => {
+      thumb.hidden = !select.value;
+      if (!select.value) return;
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+      frame.src = `/api/design/templates/${encodeURIComponent(select.value)}/preview?theme=${theme}`;
+      frame.style.transform = `scale(${thumb.clientWidth / 1024})`;
+    };
     try {
       const items=await request("/api/design/templates");
       select.innerHTML="";
