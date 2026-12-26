@@ -609,8 +609,11 @@
     const scale = fitScale * (zoomPercent / 100);
     const frameHeight = 900;
     stage.style.position = "relative";
-    stage.style.flex = "0 0 auto";
-    stage.style.width = Math.round(viewportWidth * scale) + "px";
+    stage.style.flex = "0 1 auto";
+    stage.style.minWidth = "0";
+    stage.style.maxWidth = available + "px";
+    stage.style.boxSizing = "border-box";
+    stage.style.width = Math.min(available, Math.round(viewportWidth * scale)) + "px";
     wrap.style.justifyContent = scale * viewportWidth > available ? "flex-start" : "center";
     stage.style.height = Math.round(frameHeight * scale) + "px";
     frame.style.position = "absolute";
