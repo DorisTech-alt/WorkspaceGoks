@@ -100,7 +100,7 @@ class DesignStudioStorageTests(unittest.TestCase):
         })
         with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
             page = zipped.read("index.html").decode()
-            self.assertIn('<article class="studio-product">', page)
+            self.assertIn('<article class="studio-product" data-goks-node-id="product-1">', page)
             self.assertIn('src="assets/product.png"', page)
             self.assertIn("Leather shoulder bag", page)
             self.assertEqual(zipped.read("assets/product.png"), PIXEL_PNG)
