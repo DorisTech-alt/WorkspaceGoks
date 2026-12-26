@@ -886,7 +886,7 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
     </section>
     <section class="remote-access-panel" aria-labelledby="media-config-title">
       <h3 id="media-config-title">Image and video generation</h3>
-      <p class="sub">Connect a separate image or video service here. You can use a hosted API or a local service on this laptop. A chat model by itself does not create image or video files. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The current adapter expects an immediate file, base64 image/video, or media URL response.</p>
+      <p class="sub">Connect a separate image or video service here. You can use a hosted API or a local service on this laptop. A chat model by itself does not create image or video files. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The adapter accepts a returned file, base64 media, or media URL. Providers that return a queued job can also be used when they include a same-host status URL so Goks can check until the file is ready.</p>
       <div class="split">
         <label class="f"><span>Image API endpoint</span><input id="media-image-url" type="url" placeholder="https://provider.example/v1/images/generations or http://127.0.0.1:8000/generate"></label>
         <label class="f"><span>Image API key</span><input id="media-image-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
