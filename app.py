@@ -129,6 +129,7 @@ def main() -> None:
                 server.app, host="0.0.0.0", port=remote_port,
                 log_level="warning", log_config=None,
                 ssl_certfile=certificate_path, ssl_keyfile=runtime_key_path,
+                lifespan="off",
             )
             # Load the TLS context while the temporary plaintext key exists,
             # then remove that file. The persisted Windows key is DPAPI-protected.
@@ -139,20 +140,70 @@ def main() -> None:
             except OSError:
                 pass
 
+        startup_errors = {"desktop": None, "companion": None}
+
+        def run_listener(listener, label):
+            try:
+                listener.run()
+            except BaseException as exc:
+                startup_errors[label] = f"{type(exc).__name__}: {exc}"
+                print(f"{label.capitalize()} listener failed: {startup_errors[label]}", flush=True)
+
         uv = uvicorn.Server(desktop_config)
         remote_uv = uvicorn.Server(tls_config)
-        threading.Thread(target=uv.run, daemon=True, name="workbench-local-http").start()
-        threading.Thread(target=remote_uv.run, daemon=True, name="workbench-companion-https").start()
-        for _ in range(150):
+        desktop_thread = threading.Thread(
+            target=run_listener, args=(uv, "desktop"),
+            daemon=True, name="workbench-local-http",
+        )
+        companion_thread = threading.Thread(
+            target=run_listener, args=(remote_uv, "companion"),
+            daemon=True, name="workbench-companion-https",
+        )
+        desktop_thread.start()
+        companion_thread.start()
+
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline:
             if uv.started and remote_uv.started:
                 break
+            if startup_errors["desktop"] or not desktop_thread.is_alive():
+                break
+            if startup_errors["companion"] or not companion_thread.is_alive():
+                break
             time.sleep(0.1)
-        if not uv.started or not remote_uv.started:
-            if uv:
-                uv.should_exit = True
-            if remote_uv:
-                remote_uv.should_exit = True
-            raise RuntimeError("Workbench could not start both the desktop and companion listeners.")
+
+        if not uv.started:
+            uv.should_exit = True
+            remote_uv.should_exit = True
+            desktop_detail = startup_errors["desktop"] or (
+                "listener thread exited before reporting ready"
+                if not desktop_thread.is_alive()
+                else "listener did not become ready within 15 seconds"
+            )
+            companion_detail = startup_errors["companion"] or (
+                "listener thread exited before reporting ready"
+                if not companion_thread.is_alive()
+                else "listener did not become ready within 15 seconds"
+            )
+            raise RuntimeError(
+                "Workbench desktop listener failed to start. "
+                f"Desktop: {desktop_detail}. Companion: {companion_detail}. "
+                "See workbench.log for the full startup details."
+            )
+
+        if not remote_uv.started:
+            remote_uv.should_exit = True
+            companion_detail = startup_errors["companion"] or (
+                "listener thread exited before reporting ready"
+                if not companion_thread.is_alive()
+                else "listener did not become ready within 15 seconds"
+            )
+            print(
+                "Companion listener is unavailable; the desktop app will continue. "
+                f"Reason: {companion_detail}. See workbench.log for details.",
+                flush=True,
+            )
+            remote_uv = None
 
     if "--no-window" in sys.argv:
         print(url, flush=True)

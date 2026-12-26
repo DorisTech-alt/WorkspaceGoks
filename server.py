@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import academy_sql
+import academy_python
 import threading
 import time
 import uuid
@@ -419,16 +420,38 @@ def stop_server(name: str) -> str:
     return f"Stopped '{name}'. Goks is finalizing its monitored change and validation records."
 
 
-@app.on_event("startup")
-def _start_change_protection() -> None:
-    # The active workspace is monitored continuously; additional roots require
-    # explicit user registration through the project protection controls.
+_PROTECTION_BOOTSTRAP_LOCK = threading.Lock()
+_PROTECTION_BOOTSTRAP_STARTED = False
+
+
+def _initialize_change_protection() -> None:
+    # Workspace indexing can take time on large folders. Run it outside
+    # FastAPI's startup hook so the desktop listener becomes ready immediately.
     try:
         change_protection.register_root(WORKSPACE, "Active Workbench workspace")
     except Exception as exc:
         governance.audit("active workspace monitor setup failed", 2, "failed", {"reason": str(exc)[:200]})
-    change_protection.set_change_callback(_queue_live_validation)
-    change_protection.start_monitor()
+    try:
+        change_protection.set_change_callback(_queue_live_validation)
+        change_protection.start_monitor()
+    except Exception as exc:
+        governance.audit("active workspace monitor could not start", 2, "failed", {"reason": str(exc)[:200]})
+
+
+@app.on_event("startup")
+def _start_change_protection() -> None:
+    global _PROTECTION_BOOTSTRAP_STARTED
+    # Desktop and companion listeners share this FastAPI app. Bootstrap once,
+    # in the background, rather than scanning the workspace twice in parallel.
+    with _PROTECTION_BOOTSTRAP_LOCK:
+        if _PROTECTION_BOOTSTRAP_STARTED:
+            return
+        _PROTECTION_BOOTSTRAP_STARTED = True
+    threading.Thread(
+        target=_initialize_change_protection,
+        daemon=True,
+        name="goks-workspace-protection-bootstrap",
+    ).start()
 
 
 @app.on_event("shutdown")
@@ -1049,6 +1072,32 @@ async def run_chat(sid: str, text: str, model: str, images: list):
 
 
 # ---------- routes ----------
+
+@app.get("/api/academy/python/status")
+async def academy_python_status():
+    return academy_python.runner_status()
+
+
+@app.post("/api/academy/python/run")
+async def academy_python_run(request: Request):
+    """Run learner code only inside a disposable, network-disabled Docker container."""
+    try:
+        raw = await request.body()
+        if len(raw) > 8192:
+            return JSONResponse({"ok": False, "error": "Request is too large."}, status_code=413)
+        payload = json.loads(raw or b"{}")
+        source = payload.get("code") if isinstance(payload, dict) else None
+        result = academy_python.run_student_code(source)
+        return {"ok": True, **result}
+    except ValueError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=400)
+    except TimeoutError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=408)
+    except RuntimeError as exc:
+        return JSONResponse({"ok": False, "error": str(exc)}, status_code=503)
+    except Exception:
+        return JSONResponse({"ok": False, "error": "The Python practice service could not complete that exercise."}, status_code=500)
+
 
 @app.post("/api/academy/sql")
 async def academy_sql_practice(request: Request):

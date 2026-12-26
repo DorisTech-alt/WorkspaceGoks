@@ -461,6 +461,24 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
           <div class="academy-actions"><button class="primary" id="academy-run-code" type="button">Run preview</button><button id="academy-reset-code" type="button">Reset example</button><span id="academy-run-status" class="academy-muted" role="status">Preview is paused.</span></div>
           <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
         </section>
+        <section class="academy-block academy-python-practice" hidden>
+          <h3>Python coding practice</h3>
+          <p class="academy-muted">Start small: change one line, click Run Python, then read the result. Your code runs in a temporary Docker container, not inside the main app. It cannot use the internet or open your personal files.</p>
+          <details class="academy-python-setup">
+            <summary>Set up Python practice (one-time setup)</summary>
+            <ol><li>Install and start <strong>Docker Desktop</strong> on Windows.</li><li>Open the Workbench project folder containing <code>Dockerfile.academy-python</code>.</li><li>Open PowerShell in that folder and run:</li></ol>
+            <code class="academy-build-command">docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .</code>
+            <button type="button" id="academy-copy-build" class="academy-copy-command">Copy build command</button>
+            <p class="academy-muted">This one-time build installs NumPy, pandas, SciPy, Matplotlib and scikit-learn. When it finishes, select Check setup below.</p>
+          </details>
+          <div class="academy-actions"><button type="button" id="academy-check-python">Check setup</button><span class="academy-muted" id="academy-python-status" role="status">Checking setup…</span></div>
+          <label class="academy-sql-label" for="academy-python-editor">Your Python code</label>
+          <textarea id="academy-python-editor" spellcheck="false" rows="10">name = "Ada"
+for number in range(1, 4):
+    print(f"Hello, {name}! Number {number}")</textarea>
+          <div class="academy-actions"><button class="primary" id="academy-run-python" type="button" disabled>Run Python</button><button id="academy-reset-python" type="button">Reset example</button></div>
+          <pre id="academy-python-output" class="academy-code" aria-live="polite"></pre>
+        </section>
         <section class="academy-block academy-sql-practice" hidden>
           <h3>SQL practice</h3>
           <p class="academy-muted">Use the sample database. Queries are read-only, limited to the sample tables and capped at 100 result rows. Changes to the app or your files are not possible here.</p>
