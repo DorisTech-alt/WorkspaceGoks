@@ -263,6 +263,35 @@ class DesignStudioProviderTests(unittest.TestCase):
             self.assertLess(app.index("<SectionBlock"), app.index("A nested headline"))
             self.assertIn("src/components/DesignBlocks.jsx", zipped.namelist())
 
+    def test_logo_nodes_render_scalable_svg_and_sanitize_unsafe_fields(self):
+        safe = design_studio._safe_document({
+            "id": "logo-design-001", "title": "Logo test",
+            "nodes": [
+                {"id": "logo-000001", "type": "logo", "text": "GX", "alt": "Goks mark",
+                 "logo_mark": "hexagon", "logo_bg": "#123c42", "logo_fg": "#a8edce",
+                 "styles": {"width": "96px"}},
+                {"id": "logo-000002", "type": "logo", "text": "Bad",
+                 "logo_mark": "triangle", "logo_bg": "javascript:alert(1)", "logo_fg": "red"},
+            ],
+        })
+        first, second = safe["nodes"]
+        self.assertEqual(first["logo_mark"], "hexagon")
+        self.assertEqual(first["logo_bg"], "#123c42")
+        self.assertEqual(second["logo_mark"], "circle")
+        self.assertEqual(second["logo_bg"], "#123c42")
+        self.assertEqual(second["logo_fg"], "#a8edce")
+        page, _css = design_studio.render_document(safe)
+        self.assertIn("<svg", page)
+        self.assertIn("GX", page)
+        self.assertIn('aria-label="Goks mark"', page)
+        self.assertNotIn("javascript:", page)
+        self.assertNotIn("triangle", page)
+        archive = design_studio.export_react_document(safe)
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            app = zipped.read("src/App.jsx").decode()
+            self.assertIn("studio-logo", app)
+            self.assertIn("<svg", app)
+
     def test_invalid_and_cyclic_layer_parents_are_safely_detached(self):
         safe = design_studio._safe_document({
             "id": "cycle-design-01", "title": "Cycle",

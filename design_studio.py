@@ -267,6 +267,34 @@ def _safe_link(value: str) -> str:
     return ""
 
 
+def _safe_color(value, default: str) -> str:
+    value = str(value or "").strip()
+    return value if re.fullmatch(r"#[0-9a-fA-F]{6}", value) else default
+
+
+_LOGO_MARKS = {
+    "circle": '<circle cx="32" cy="32" r="30" fill="{bg}"/>',
+    "rounded": '<rect x="2" y="2" width="60" height="60" rx="16" fill="{bg}"/>',
+    "hexagon": '<path d="M32 2 58 17v30L32 62 6 47V17Z" fill="{bg}"/>',
+}
+
+
+def _logo_svg(node: dict, node_attr: str = "", style_attr: str = "") -> str:
+    """Build a self-contained, scalable logo mark from validated node fields."""
+    mark = node.get("logo_mark") if node.get("logo_mark") in _LOGO_MARKS else "circle"
+    bg, fg = _safe_color(node.get("logo_bg"), "#123c42"), _safe_color(node.get("logo_fg"), "#a8edce")
+    label = " ".join(str(node.get("alt") or node.get("text") or "Logo").split())[:120] or "Logo"
+    text = " ".join(str(node.get("text") or "").split())[:12]
+    size = 26 if len(text) <= 3 else (18 if len(text) <= 6 else 13)
+    font = "Georgia, 'Times New Roman', serif" if mark != "none" else "system-ui, -apple-system, 'Segoe UI', sans-serif"
+    body = _LOGO_MARKS[mark].format(bg=bg) if mark != "none" else ""
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" '
+            f'aria-label="{html.escape(label, quote=True)}"{node_attr}{style_attr} '
+            f'style="display:block;width:100%;height:auto">{body}'
+            f'<text x="32" y="34" text-anchor="middle" dominant-baseline="middle" '
+            f'font-family="{font}" font-weight="700" font-size="{size}" fill="{fg}">{html.escape(text)}</text></svg>')
+
+
 def _safe_nodes(nodes) -> list[dict]:
     if not isinstance(nodes, list):
         return []
@@ -278,7 +306,7 @@ def _safe_nodes(nodes) -> list[dict]:
             continue
         kind = item.get("type")
         if kind not in {"section", "heading", "paragraph", "button", "image", "product",
-                        "template", "library_component", "shape", "divider"}:
+                        "template", "library_component", "shape", "divider", "logo"}:
             continue
         template_id = ""
         template_title = ""
@@ -333,6 +361,9 @@ def _safe_nodes(nodes) -> list[dict]:
             "styles": safe_styles, "responsive": responsive,
             "href": _safe_link(item.get("href") or ""),
             "shape_kind": item.get("shape_kind") if item.get("shape_kind") in {"rectangle", "ellipse"} else "rectangle",
+            "logo_mark": item.get("logo_mark") if item.get("logo_mark") in {"circle", "rounded", "hexagon", "none"} else "circle",
+            "logo_bg": _safe_color(item.get("logo_bg"), "#123c42"),
+            "logo_fg": _safe_color(item.get("logo_fg"), "#a8edce"),
             "attribution": str(item.get("attribution") or "")[:800],
             "source_url": _https_url(item.get("source_url") or ""),
             "creator_url": _https_url(item.get("creator_url") or ""),
@@ -714,6 +745,8 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
         return f'<div class="{shape_class}" aria-hidden="true"{node_attr}{style_attr}></div>'
     if kind == "divider":
         return f'<hr class="studio-divider"{node_attr}{style_attr}>'
+    if kind == "logo":
+        return f'<div class="studio-logo"{node_attr}{style_attr}>{_logo_svg(node)}</div>'
     return ""
 
 
@@ -727,6 +760,7 @@ def _website_base_stylesheet() -> str:
         "padding:5px 8px;border:0;background:transparent;font:inherit;cursor:pointer}"
         ".studio-site-nav a[aria-current=page],.studio-site-nav button[aria-current=page]{"
         "color:#1d6f96;border-bottom:2px solid #1d6f96}"
+        ".studio-logo{display:block;min-width:0}"
         ".studio-shape{width:160px;height:100px;min-width:20px;min-height:20px;"
         "background:#b6c7ce;border-radius:8px}"
         ".studio-shape-ellipse{border-radius:50%}"
@@ -798,6 +832,10 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
         return f'{pad}<div className="studio-shape studio-shape-{shape}" data-goks-node-id={{{node_id}}} style={{{style}}} aria-hidden="true" />'
     if node["type"] == "divider":
         return f'{pad}<hr className="studio-divider" data-goks-node-id={{{node_id}}} style={{{style}}} />'
+    if node["type"] == "logo":
+        return (pad + '<span className="studio-logo" data-goks-node-id={' + node_id +
+                '} style={' + style + '} dangerouslySetInnerHTML={{__html: ' +
+                json.dumps(_logo_svg(node), ensure_ascii=True) + "}} />")
     if node["type"] == "section":
         label = f'\n{pad}  <h2 className="studio-section-label">{text_value}</h2>' if node["text"] else ""
         nested = "".join("\n" + _react_node(child, children, indent + 2) for child in children.get(node["id"], []))

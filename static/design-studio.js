@@ -276,6 +276,19 @@
     const copies=originals.map(n=>({...JSON.parse(JSON.stringify(n)),id:remap.get(n.id),parent_id:remap.has(n.parent_id)?remap.get(n.parent_id):(n.parent_id||null)}));
     const last=Math.max(...originals.map(n=>doc.nodes.indexOf(n)));doc.nodes.splice(last+1,0,...copies);selectedId=copies[0].id;render();note("Element and nested children duplicated.");
   }
+  const logoMarks={circle:'<circle cx="32" cy="32" r="30" fill="BG"/>',rounded:'<rect x="2" y="2" width="60" height="60" rx="16" fill="BG"/>',hexagon:'<path d="M32 2 58 17v30L32 62 6 47V17Z" fill="BG"/>'};
+  function logoSVG(node){
+    const mark=node.logo_mark||"circle";
+    const bg=/^#[0-9a-fA-F]{6}$/.test(node.logo_bg||"")?node.logo_bg:"#123c42";
+    const fg=/^#[0-9a-fA-F]{6}$/.test(node.logo_fg||"")?node.logo_fg:"#a8edce";
+    const text=String(node.text||"").trim().slice(0,12);
+    const size=text.length<=3?26:text.length<=6?18:13;
+    const font=mark==="none"?"system-ui,-apple-system,'Segoe UI',sans-serif":"Georgia,'Times New Roman',serif";
+    const label=(node.alt||text||"Logo").trim()||"Logo";
+    const body=logoMarks[mark]?logoMarks[mark].replace("BG",bg):"";
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="'+esc(label)+'" style="display:block;width:100%;height:auto">'+body+
+      '<text x="32" y="34" text-anchor="middle" dominant-baseline="middle" font-family="'+font+'" font-weight="700" font-size="'+size+'" fill="'+fg+'">'+esc(text)+'</text></svg>';
+  }
   function styleText(styles={}) {
     return Object.entries(styles).filter(([key,value]) => allowedStyles.includes(key) && !/[;{}]|url\s*\(|expression|javascript/i.test(String(value))).map(([key,value]) => key.replace(/[A-Z]/g, (m) => "-" + m.toLowerCase()) + ":" + String(value)).join(";");
   }
@@ -315,6 +328,7 @@
       return '<figure class="studio-image studio-node'+selected+'"'+idAttr+'>'+image+credit+'</figure>';
     }
     if(node.type==="shape")return '<div class="studio-shape studio-shape-'+(node.shape_kind||"rectangle")+' studio-node'+selected+'"'+idAttr+styleAttr+'></div>';
+    if(node.type==="logo")return '<div class="studio-logo studio-node'+selected+'"'+idAttr+styleAttr+'>'+logoSVG(node)+'</div>';
     if(node.type==="divider")return '<hr class="studio-divider studio-node'+selected+'"'+idAttr+styleAttr+'>';
     if(node.type==="section")return '<section class="studio-section studio-node'+selected+'"'+idAttr+styleAttr+'>'+(node.text?'<h2 class="studio-section-label">'+esc(node.text)+'</h2>':"")+nested+'</section>';
     return "";
@@ -343,7 +357,7 @@
       if(node.type==="template")styles.push(templateCache.get(node.template_id)?.preview_css||"");
       if(node.type==="library_component")styles.push(libraryComponentCache.get(node.library_component_id)?.preview_css||"");
     });
-    styles.push(".studio-site-nav{display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,3vw,28px);flex-wrap:wrap;padding:12px 0 22px;margin:0 0 18px;border-bottom:1px solid #e5e9eb}.studio-site-nav a{color:#42525a;text-decoration:none;padding:5px 0}.studio-site-nav a[aria-current=page]{color:#1d6f96;border-bottom:2px solid #1d6f96}.studio-shape{width:160px;height:100px;min-width:20px;min-height:20px;background:#b6c7ce;border-radius:8px}.studio-shape-ellipse{border-radius:50%}.studio-divider{width:100%;height:1px;border:0;border-top:1px solid #cbd5d9;margin:18px 0}.studio-node.studio-selected{position:relative}.studio-node.studio-selected::after{content:'';position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;border:2px solid #fff;border-radius:3px;background:#1d6f96;box-shadow:0 0 0 1px #1d6f96;cursor:nwse-resize;z-index:9999}");
+    styles.push(".studio-site-nav{display:flex;align-items:center;justify-content:flex-end;gap:clamp(12px,3vw,28px);flex-wrap:wrap;padding:12px 0 22px;margin:0 0 18px;border-bottom:1px solid #e5e9eb}.studio-site-nav a{color:#42525a;text-decoration:none;padding:5px 0}.studio-site-nav a[aria-current=page]{color:#1d6f96;border-bottom:2px solid #1d6f96}.studio-shape{width:160px;height:100px;min-width:20px;min-height:20px;background:#b6c7ce;border-radius:8px}.studio-logo{display:block;min-width:0}.studio-shape-ellipse{border-radius:50%}.studio-divider{width:100%;height:1px;border:0;border-top:1px solid #cbd5d9;margin:18px 0}.studio-node.studio-selected{position:relative}.studio-node.studio-selected::after{content:'';position:absolute;right:-7px;bottom:-7px;width:12px;height:12px;border:2px solid #fff;border-radius:3px;background:#1d6f96;box-shadow:0 0 0 1px #1d6f96;cursor:nwse-resize;z-index:9999}");
     return [...new Set(styles.filter(Boolean))].join("\n");
   }
   function htmlCode() {
@@ -850,7 +864,7 @@
     const row=document.createElement("div");row.className="studio-layer-row"+(node.id===selectedId?" selected":"");row.draggable=true;row.dataset.id=node.id;
     const grip=document.createElement("span");grip.className="studio-layer-grip";grip.textContent="⠿";grip.setAttribute("aria-hidden","true");
     const choose=document.createElement("button");choose.type="button";choose.className="studio-layer-name";
-    choose.textContent=node.type==="heading"||node.type==="paragraph"||node.type==="button"?node.text||node.type:node.type==="product"?(node.alt||"Product card"):node.type==="image"?(node.alt||"Image"):node.type==="template"?(node.template_title||"Page template"):node.type==="library_component"?(node.library_component_title||"Design-system component"):node.type==="shape"?"Shape":node.type==="divider"?"Divider":node.text||"Section";
+    choose.textContent=node.type==="heading"||node.type==="paragraph"||node.type==="button"?node.text||node.type:node.type==="product"?(node.alt||"Product card"):node.type==="image"?(node.alt||"Image"):node.type==="template"?(node.template_title||"Page template"):node.type==="library_component"?(node.library_component_title||"Design-system component"):node.type==="shape"?"Shape":node.type==="divider"?"Divider":node.type==="logo"?"Logo":node.text||"Section";
     choose.title=node.type+" · "+(node.text||node.alt||node.type);choose.setAttribute("aria-pressed",String(node.id===selectedId));choose.onclick=()=>selectNode(node.id);
     const count=descendantsOf(node.id).length;const meta=document.createElement("small");meta.className="studio-layer-count";meta.textContent=count?String(count):"";
     row.append(grip,choose,meta);
@@ -916,6 +930,37 @@
       [["rectangle","Rectangle"],["ellipse","Circle / oval"]].forEach(([value,name])=>{const option=document.createElement("option");option.value=value;option.textContent=name;kind.append(option);});
       kind.value=node.shape_kind||"rectangle";kind.addEventListener("change",()=>{node.shape_kind=kind.value;renderCanvas();});
       box.append(label("Shape",kind));
+    }
+
+    if(node.type==="logo"){
+      const mark=document.createElement("select");
+      [["circle","Circle badge"],["rounded","Rounded square"],["hexagon","Hexagon"],["none","Wordmark only"]].forEach(([value,name])=>{const option=document.createElement("option");option.value=value;option.textContent=name;mark.append(option);});
+      mark.value=node.logo_mark||"circle";mark.addEventListener("change",()=>{node.logo_mark=mark.value;renderCanvas();});
+      box.append(label("Mark shape",mark));
+      const letters=input("text",node.text||"");letters.placeholder="e.g. AB or your brand";letters.maxLength=12;
+      letters.addEventListener("input",()=>{node.text=letters.value;renderCanvas();});
+      box.append(label("Letters or wordmark",letters));
+      const alt=input("text",node.alt||"");alt.placeholder="Describe the logo for screen readers";
+      alt.addEventListener("input",()=>{node.alt=alt.value;renderCanvas();});
+      box.append(label("Accessible name",alt));
+      const bg=input("text",node.logo_bg||"#123c42");bg.placeholder="#123c42";
+      bg.addEventListener("change",()=>{if(/^#[0-9a-fA-F]{6}$/.test(bg.value.trim())){node.logo_bg=bg.value.trim();renderCanvas();}else{note("Use a 6-digit hex colour such as #123c42.",true);bg.value=node.logo_bg;}});
+      box.append(label("Badge colour",bg));
+      const fg=input("text",node.logo_fg||"#a8edce");fg.placeholder="#a8edce";
+      fg.addEventListener("change",()=>{if(/^#[0-9a-fA-F]{6}$/.test(fg.value.trim())){node.logo_fg=fg.value.trim();renderCanvas();}else{note("Use a 6-digit hex colour such as #a8edce.",true);fg.value=node.logo_fg;}});
+      box.append(label("Letter colour",fg));
+      const download=document.createElement("button");download.type="button";download.className="studio-action";
+      download.textContent="Download SVG file";
+      download.onclick=()=>{
+        const svg=logoSVG(node).replace(' style="display:block;width:100%;height:auto"',' width="512" height="512"');
+        const blob=new Blob([svg],{type:"image/svg+xml"});
+        const url=URL.createObjectURL(blob);
+        const link=document.createElement("a");
+        link.href=url;link.download=((doc.title||"logo").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"logo")+".svg";
+        document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+        note("Logo SVG downloaded. Use it anywhere: favicon, docs, social profiles.");
+      };
+      box.append(download);
     }
 
     if(node.type==="image"||node.type==="product"){
@@ -1138,6 +1183,7 @@
       image:{text:"",alt:"Describe this image",src:"",styles:{width:"100%",height:"320px",borderRadius:"14px",objectFit:"contain"}},
       product:{text:"",alt:"Product name",src:"",styles:{width:"100%",height:"300px",borderRadius:"14px",objectFit:"contain"}},
       shape:{text:"",shape_kind:"rectangle",styles:{width:"160px",height:"100px",backgroundColor:"#b6c7ce",borderRadius:"8px"}},
+      logo:{text:"AB",logo_mark:"circle",logo_bg:"#123c42",logo_fg:"#a8edce",alt:"Brand logo",styles:{width:"96px"}},
       divider:{text:"",styles:{width:"100%",height:"1px",borderColor:"#cbd5d9"}}
     };
     const selected=currentNode();
@@ -1449,6 +1495,7 @@
     $("studio-add-button")?.addEventListener("click",()=>addNode("button"));
     $("studio-add-image")?.addEventListener("click",()=>addNode("image"));
     $("studio-add-product")?.addEventListener("click",()=>addNode("product"));
+    $("studio-add-logo")?.addEventListener("click",()=>addNode("logo"));
     $("studio-add-shape")?.addEventListener("click",()=>addNode("shape"));
     $("studio-add-divider")?.addEventListener("click",()=>addNode("divider"));
     $("studio-page-add")?.addEventListener("click",addPage);

@@ -191,6 +191,28 @@ function renderActivities(entry){
  python:`name = "Ada"
 for number in range(1, 4):
     print(f"Hello, {name}! Number {number}")`,
+ functions:`def greet(name):
+    """Return a friendly greeting."""
+    return f"Hello, {name}!"
+
+print(greet("Ada"))
+print(greet("Grace"))`,
+ lists:`languages = ["Python", "SQL", "Dart"]
+scores = {"math": 90, "science": 85}
+
+for language in languages:
+    print("I like", language)
+
+for subject, score in scores.items():
+    print(subject, "->", score, "%")`,
+ errors:`def safe_divide(a, b):
+    try:
+        return a / b
+    except ZeroDivisionError:
+        return "Cannot divide by zero"
+
+print(safe_divide(10, 2))
+print(safe_divide(5, 0))`,
  "data-science":`import pandas as pd
 sales = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})
 print(sales.groupby("region")["revenue"].sum())`,
@@ -205,6 +227,9 @@ print("Accuracy:", model.score(X_test, y_test))`
  const pythonEditor=$("academy-python-editor");
   if(pythonPractice && !pythonPractice.hidden) refreshPythonStatus();
  if(pythonEditor)pythonEditor.value=saved["python:"+c.id]||pythonStarters[c.id]||pythonStarters.python;
+ const pythonExample=$("academy-python-example");
+ if(pythonExample&&Object.keys(pythonStarters).includes(c.id))pythonExample.value=c.id;
+ const pythonBadge=$("academy-python-exit"); if(pythonBadge)pythonBadge.hidden=true;
  const defaults= c.id==="html"||c.id==="css"||c.id==="javascript" ? starter : starter;
  const draft=saved[c.id]||defaults;
  $("academy-editor-html").value=draft.html; $("academy-editor-css").value=draft.css; $("academy-editor-js").value=draft.js;
@@ -229,18 +254,55 @@ async function refreshPythonStatus(){
   button.disabled=true;
  }
 }
+function renderPythonOutput(data){
+ const output=$("academy-python-output"), badge=$("academy-python-exit");
+ output.replaceChildren();
+ if(data.stdout)output.append(Object.assign(document.createElement("span"),{className:"academy-stdout",textContent:data.stdout}));
+ if(data.stderr)output.append(Object.assign(document.createElement("span"),{className:"academy-stderr",textContent:"\n"+data.stderr}));
+ if(!data.stdout&&!data.stderr)output.textContent="(No output)";
+ if(badge){badge.hidden=false;badge.textContent="exit "+data.exit_code+" · "+data.duration_ms+" ms";badge.classList.toggle("is-error",data.exit_code!==0);}
+}
 async function runPythonPractice(){
  const button=$("academy-run-python"), output=$("academy-python-output"), status=$("academy-python-status");
  button.disabled=true; status.textContent="Starting the isolated Python runner…"; output.textContent="";
+ const badge=$("academy-python-exit"); if(badge)badge.hidden=true;
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}"); saved["python:"+activeCourse]=$("academy-python-editor").value; localStorage.setItem(draftKey,JSON.stringify(saved));
  try{
   const response=await fetch("/api/academy/python/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("academy-python-editor").value})});
   const data=await response.json();
   if(!response.ok||!data.ok)throw new Error(data.error||"The exercise could not be run.");
-  output.textContent=(data.stdout||"")+(data.stderr?"\n"+data.stderr:"")||"(No output)";
+  renderPythonOutput(data);
   status.textContent="Finished · "+data.duration_ms+" ms · exit code "+data.exit_code;
  }catch(error){output.textContent=error.message;status.textContent="Python exercise not completed.";}
  finally{button.disabled=false;}
+}
+function initPythonPanel(){
+ const editor=$("academy-python-editor"), example=$("academy-python-example");
+ if(!editor||!example)return;
+ const starters={
+  python:`name = "Ada"\nfor number in range(1, 4):\n    print(f"Hello, {name}! Number {number}")`,
+  functions:`def greet(name):\n    """Return a friendly greeting."""\n    return f"Hello, {name}!"\n\nprint(greet("Ada"))\nprint(greet("Grace"))`,
+  lists:`languages = ["Python", "SQL", "Dart"]\nscores = {"math": 90, "science": 85}\n\nfor language in languages:\n    print("I like", language)\n\nfor subject, score in scores.items():\n    print(subject, "->", score, "%")`,
+  errors:`def safe_divide(a, b):\n    try:\n        return a / b\n    except ZeroDivisionError:\n        return "Cannot divide by zero"\n\nprint(safe_divide(10, 2))\nprint(safe_divide(5, 0))`,
+  "data-science":`import pandas as pd\nsales = pd.DataFrame({"region": ["North", "South", "North"], "revenue": [120, 90, 80]})\nprint(sales.groupby("region")["revenue"].sum())`,
+  "machine-learning":`from sklearn.model_selection import train_test_split\nfrom sklearn.tree import DecisionTreeClassifier\nX = [[20], [25], [40], [45], [60], [65]]\ny = [0, 0, 0, 1, 1, 1]\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.33, random_state=42)\nmodel = DecisionTreeClassifier(random_state=42).fit(X_train, y_train)\nprint("Accuracy:", model.score(X_test, y_test))`
+ };
+ if(Object.keys(starters).includes(activeCourse))example.value=activeCourse;
+ example.addEventListener("change",()=>{
+  if(!starters[example.value])return;
+  editor.value=starters[example.value];
+  const store=JSON.parse(localStorage.getItem(draftKey)||"{}"); store["python:"+activeCourse]=editor.value; localStorage.setItem(draftKey,JSON.stringify(store));
+  $("academy-python-status").textContent="Example loaded. Press Run Python or Ctrl+Enter.";
+ });
+ editor.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();if(!$("academy-run-python").disabled)runPythonPractice();return;}
+  if(e.key==="Tab"){e.preventDefault();const s=editor.selectionStart,t=editor.selectionEnd;editor.value=editor.value.slice(0,s)+"    "+editor.value.slice(t);editor.selectionStart=editor.selectionEnd=s+4;}
+ });
+ $("academy-copy-python-output")?.addEventListener("click",async()=>{
+  const text=$("academy-python-output").textContent;
+  try{await navigator.clipboard.writeText(text);$("academy-python-status").textContent="Output copied.";}
+  catch(_){$("academy-python-status").textContent="Copy is unavailable. Select the output and copy it manually.";}
+ });
 }
 async function runSqlPractice(){
  const button=$("academy-run-sql"), output=$("academy-sql-results"), status=$("academy-sql-status");
@@ -297,6 +359,6 @@ function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lesso
  else if(e.target.matches("[data-rubric]")){const parts=e.target.dataset.rubric.split(":");saved["rubric:"+activeCourse+":"+parts[0]+":"+parts[1]]=e.target.checked;}
  else saved["evidence:"+activeCourse+":"+e.target.dataset.evidence]=e.target.value;
  localStorage.setItem(draftKey,JSON.stringify(saved));
-});render();}
+});initPythonPanel();render();}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
