@@ -189,6 +189,9 @@ jobs:
       matrix:
         api-level: [26, 35]
     steps:
+      - name: Check out Android smoke-test script
+        uses: actions/checkout@v4
+
       - name: Download debug APK
         uses: actions/download-artifact@v4
         with:
