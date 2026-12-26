@@ -75,6 +75,12 @@ pre.code code{background:none;padding:0;color:inherit;font:inherit}
 .status,.note{font-size:0.8125rem;color:var(--muted);margin:6px 0}
 .error{color:var(--warn);font-weight:550;margin:8px 0}
 .gen{max-width:100%;border-radius:4px;margin:8px 0;display:block}
+.image-output{margin:12px 0;max-width:680px}
+.image-output figcaption{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted)}
+.image-output[aria-busy=true]{padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.image-output[aria-busy=true] figcaption:before{content:'';width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.image-output[aria-busy=true] figcaption:before{animation:image-spin .9s linear infinite}}
+@keyframes image-spin{to{transform:rotate(360deg)}}
 .gen-video{display:block;width:min(100%,760px);max-width:100%;max-height:70vh;margin:10px 0;border-radius:10px;background:#111820}
 
 .tool{border:1px solid var(--line);border-left:3px solid var(--tool);background:#fff;border-radius:4px;margin:10px 0;padding:10px 12px}
@@ -1262,10 +1268,12 @@ function toolCard(e){
   cur = null; clearStatus();
   const v = e.view || e, level = v.level || 1;
   const c = el('div', 'tool lvl' + level); c.dataset.id = e.id;
+  c.dataset.tool = e.name;
   const head = el('div', 'head');
   head.append(el('span', 'level', 'Level ' + level + ' \u00b7 ' + (v.level_label || 'Read only')),
               el('span', 'state', e.needs_approval ? 'Waiting for you' : 'Running'));
   c.append(head, el('div', 'headline', v.headline || e.name));
+  if(e.name==='generate_image' && !e.needs_approval) head.querySelector('.state').textContent='Creating image…';
   const a = e.args || {};
   const det = el('details', 'tech'); det.append(el('summary', '', 'Technical details'));
   if (e.diff) { det.append(el('pre', '', a.path || ''), diffBlock(e.diff)); det.open = !!e.needs_approval; }
@@ -1285,7 +1293,8 @@ function toolCard(e){
 function toolResult(e){
   const c = cards[e.id]; if (!c) return;
   c.querySelector('.ask')?.remove();
-  const failed = !e.declined && /^(Error|Tool error|exit code [1-9])/.test(e.result);
+  const failed = !e.declined && (/^(Error|Tool error|exit code [1-9])/.test(e.result) ||
+    (c.dataset.tool==='generate_image' && !/^(Saved images\/|Image URL: )/.test(e.result)));
   c.querySelector('.state').textContent = e.declined ? STATE.denied : failed ? STATE.failed : STATE.done;
   if (e.declined) c.classList.add('declined');
   if (failed) c.classList.add('failed');
@@ -1313,6 +1322,31 @@ function validationCard(parent, payload){
   parent.append(card);return card;
 }
 
+function showGeneratedImage(url){
+  const figure=el('figure','image-output'), caption=el('figcaption','');
+  caption.setAttribute('role','status');
+  figure.append(caption); bot.append(figure);
+  function load(){
+    figure.setAttribute('aria-busy','true');
+    caption.textContent='Loading generated image…';
+    const image=el('img','gen');
+    image.alt='Generated image'; image.decoding='async'; image.referrerPolicy='no-referrer';
+    image.onload=()=>{
+      figure.setAttribute('aria-busy','false');
+      figure.prepend(image);
+      caption.textContent=`${image.naturalWidth} × ${image.naturalHeight} px`;
+      if(figure.isConnected) scroll();
+    };
+    image.onerror=()=>{
+      figure.setAttribute('aria-busy','false');
+      caption.textContent='Image could not load.';
+      const retry=el('button','mini','Retry loading');
+      retry.type='button'; retry.onclick=load; caption.append(retry);
+    };
+    image.src=url;
+  }
+  load(); scroll();
+}
 function handle(e){
   if (e.type === 'token') {
     clearStatus();
@@ -1321,7 +1355,7 @@ function handle(e){
   } else if (e.type === 'tool_call') toolCard(e);
   else if (e.type === 'tool_result') toolResult(e);
   else if (e.type === 'validation') validationCard(bot, e);
-  else if (e.type === 'image') { const im = el('img', 'gen'); im.src = e.url; im.alt = 'Generated image'; bot.append(im); scroll(); }
+  else if (e.type === 'image') showGeneratedImage(e.url);
   else if (e.type === 'video') { const player = el('video', 'gen-video'); player.src = e.url; player.controls = true; player.playsInline = true; player.preload = 'metadata'; player.setAttribute('aria-label','Generated video'); bot.append(player); scroll(); }
   else if (e.type === 'status') { clearStatus(); statusEl = el('div', 'status', e.text); bot.append(statusEl); }
   else if (e.type === 'notice') bot.append(el('div', 'note', e.text));
