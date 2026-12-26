@@ -880,6 +880,7 @@
     const styles=()=>styleSet(node);
 
     const textInput=document.createElement(node.type==="paragraph"?"textarea":"input");
+    if(textInput.tagName==="INPUT")textInput.type="text";
     textInput.value=node.text||"";
     textInput.addEventListener("input",()=>{node.text=textInput.value;renderCanvas();});
     if(["heading","paragraph","button","section","shape"].includes(node.type))box.append(label(node.type==="shape"?"Accessible shape label (optional)":"Text / content",textInput));
