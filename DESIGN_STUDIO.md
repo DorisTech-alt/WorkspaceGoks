@@ -178,3 +178,29 @@ Static, React and Vue exports share a common project setup. Each includes build 
 - Project hygiene: .gitignore, .env.example and SECURITY.md.
 
 The exported desktop workflows can build each operating system in GitHub Actions. To publish signed installers, add your own certificates and secret values to your build environment. Do not commit them to the project. Publishing still requires a site or app listing in the hosting account you choose.
+
+
+## Image and video generation services
+
+Image and video generation use separate media endpoints. A chat model by itself does not create image or video files. Configure one of these server-side environment variables for each kind:
+
+- Hosted image: `IMAGE_API_URL` and optional `IMAGE_API_KEY`.
+- Local image: `LOCAL_IMAGE_API_URL` and optional `LOCAL_IMAGE_API_KEY`.
+- Hosted video: `VIDEO_API_URL` and optional `VIDEO_API_KEY`.
+- Local video: `LOCAL_VIDEO_API_URL` and optional `LOCAL_VIDEO_API_KEY`.
+
+Local endpoints may use HTTP only on loopback (localhost). Hosted endpoints must use HTTPS. Environment settings take precedence over saved app settings. Saved keys are protected by the app's Windows key protection where available and are never returned by the public configuration endpoint.
+
+The adapter accepts immediate binary image/video responses, base64 fields, and secure media URLs. It also supports asynchronous providers when the initial JSON response includes a provider-supplied status URL, for example:
+
+```json
+{
+  "id": "job-123",
+  "status": "queued",
+  "status_url": "/v1/jobs/job-123"
+}
+```
+
+The status URL must resolve to the same scheme, host and port as the configured media endpoint. Goks polls that URL, accepts processing/pending states and saves or returns the completed media result. Provider failure messages are shown as readable generation errors. The current polling window is up to six minutes; a provider that returns only a job ID without a status URL needs a provider-specific adapter before it can be used. A final media URL must be HTTPS or a local loopback URL. Never place API keys in query strings or in the endpoint URL.
+
+The configuration and status routes are `GET /api/media/config`, `POST /api/media/config` and `GET /api/media/status`. Do not expose media API keys to browser code or commit them to a project repository.
