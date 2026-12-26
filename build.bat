@@ -26,6 +26,13 @@ python -m PyInstaller --noconfirm --clean --name Workbench --windowed --icon ass
   --add-data "PRODUCT-RIGHTS.md;." --version-file version_info.txt app.py
 if errorlevel 1 goto fail
 
+if not exist "Dockerfile.academy-python" goto fail
+if not exist "PYTHON_PRACTICE_SETUP.md" goto fail
+copy /y "Dockerfile.academy-python" "dist\Workbench\Dockerfile.academy-python" >nul
+if errorlevel 1 goto fail
+copy /y "PYTHON_PRACTICE_SETUP.md" "dist\Workbench\PYTHON_PRACTICE_SETUP.md" >nul
+if errorlevel 1 goto fail
+
 set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=%ProgramFiles%\Inno Setup 6\ISCC.exe"
 if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
