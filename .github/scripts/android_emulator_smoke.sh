@@ -56,12 +56,28 @@ if [[ "$installed" != "1" ]]; then
   exit 1
 fi
 
-adb shell monkey -p "$package_name" 1
-sleep 5
+# Launch the declared launcher activity directly. Monkey can fail to
+# resolve launcher categories on a freshly booted API 35 emulator even when
+# Package Manager has installed the APK correctly.
+activity_name="${package_name}/com.gokstech.workspacegoks.companion.MainActivity"
+adb shell am force-stop "$package_name" || true
+launch_output="$(adb shell am start -W -n "$activity_name" 2>&1)" || {
+  echo "Could not start companion launcher activity:" >&2
+  echo "$launch_output" >&2
+  adb logcat -d -t 2500 || true
+  exit 1
+}
+echo "$launch_output"
 
-app_pid="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+app_pid=""
+for attempt in $(seq 1 30); do
+  app_pid="$(adb shell pidof "$package_name" 2>/dev/null | tr -d '\r' || true)"
+  [[ -n "$app_pid" ]] && break
+  sleep 1
+done
+
 if [[ -z "$app_pid" ]]; then
-  echo "Companion app did not remain running after launch." >&2
+  echo "Companion app did not remain running after explicit activity launch." >&2
   adb logcat -d -t 2500 || true
   exit 1
 fi
