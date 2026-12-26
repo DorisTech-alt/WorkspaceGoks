@@ -66,19 +66,17 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn('sandbox="allow-scripts"', html)
         self.assertIn('id="academy-code-preview"', html)
         self.assertIn("Content-Security-Policy", script)
+        for directive in ("connect-src", "form-action", "object-src", "base-uri", "frame-src"):
+            with self.subTest(csp_directive=directive):
+                self.assertIn(directive, script)
+        self.assertNotIn('sandbox="allow-scripts allow-same-origin"', html)
 
 
-    def test_interactive_practice_quizzes_projects_and_advanced_data_science(self):
+    def test_practice_tools_are_limited_to_supported_course_types(self):
         script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
-        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        for feature in ("quizBank", "projectBank", "runStudentPreview",
-                        "Statistical inference and confidence intervals", "Experiment design and A/B testing",
-                        "Time-series analysis and forecasting", "Responsible data practice and privacy"):
-            with self.subTest(feature=feature):
-                self.assertIn(feature, script)
-        self.assertIn('sandbox="allow-scripts"', html)
-        self.assertIn('id="academy-code-preview"', html)
-        self.assertIn("Content-Security-Policy", script)
+        self.assertIn('webPractice.hidden=!["html","css","javascript"].includes(c.id)', script)
+        self.assertIn('sqlPractice.hidden=c.id!=="sql"', script)
+        self.assertIn('pythonPractice.hidden=!["python","data-science","machine-learning"].includes(c.id)', script)
 
 
     def test_advanced_machine_learning_course_covers_real_world_evaluation(self):
