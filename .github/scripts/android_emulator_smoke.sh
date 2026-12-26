@@ -37,30 +37,30 @@ if [[ "$boot_ready" != "1" ]]; then
   exit 1
 fi
 
-# Package Manager may answer basic service checks while the first-boot package
-# scan is still contending with permission updates. Give API 35 time to settle
-# before asking it to install another package.
-echo "Android Package Manager is responsive; allowing startup scans to settle."
+# Package Manager can temporarily pause while Android finishes first-boot
+# package and permission work. Allow the scan to settle, but let real APK
+# installation attempts—not a single health-check response—decide readiness.
+echo "Waiting briefly for Android first-boot package work to settle."
 sleep 45
 package_path="$(timeout 8s adb shell pm path android 2>/dev/null | tr -d '\r' || true)"
-if ! grep -q "^package:" <<<"$package_path"; then
-  echo "Android Package Manager stopped responding before APK installation." >&2
-  adb devices -l || true
-  adb logcat -d -t 1200 || true
-  exit 1
+if grep -q "^package:" <<<"$package_path"; then
+  echo "Android Package Manager is responding."
+else
+  echo "Android Package Manager is still busy; APK installation will retry with backoff."
 fi
 
-# Retry transient ADB disconnects without treating them as app failures.
+# Package Manager may briefly become unavailable during boot. Keep retrying
+# with a bounded install timeout and enough recovery time for system services.
 installed=0
-for attempt in 1 2 3; do
-  if adb install -r "$apk_path"; then
+for attempt in 1 2 3 4 5; do
+  if timeout 90s adb install -r "$apk_path"; then
     installed=1
     break
   fi
-  echo "APK installation attempt $attempt failed; reconnecting to emulator."
+  echo "APK installation attempt $attempt failed; reconnecting and allowing services to recover."
   adb reconnect device || true
-  sleep 5
-  adb wait-for-device
+  sleep 15
+  timeout 45s adb wait-for-device || true
 done
 
 if [[ "$installed" != "1" ]]; then
