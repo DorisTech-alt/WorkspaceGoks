@@ -127,13 +127,13 @@ def _provider_http_error_message(status_code, detail, api_key="", operation="req
     if api_key:
         safe = safe.replace(str(api_key), "[REDACTED]")
     safe = re.sub(
-        r"(?i)\\bBearer\\s+[A-Za-z0-9._~+/=-]{8,}",
+        r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}",
         "Bearer [REDACTED]",
         safe,
     )
     safe = re.sub(
-        r"(?i)(\\"?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\\"?\\s*[:=]\\s*)\\"?[^,\\s}\\"']+",
-        r"\\1[REDACTED]",
+        r"(?i)(\"?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)\"?\s*[:=]\s*)\"?[^,\s}\"']+",
+        r"\1[REDACTED]",
         safe,
     )
     lower = safe.lower()
