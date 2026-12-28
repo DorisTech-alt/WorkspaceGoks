@@ -1,6 +1,6 @@
 # Goks governance and project-safety layer
 
-This layer extends Workbench with local, versioned policy records and project safeguards.
+This layer extends Goks with local, versioned policy records and project safeguards.
 
 ## Rules library
 
@@ -59,7 +59,7 @@ The current Design Library export implements HTML, CSS, JSON design tokens, CSS 
 
 ## Change tracking for shell and connected tools
 
-- Approved shell commands create a pre-command ZIP checkpoint and a fingerprint-only baseline for eligible files inside the active Workbench workspace. After the command exits, Goks compares file hashes and creates a validation session for detected changes. This command-level before/after mechanism is still scoped to the active workspace.
+- Approved shell commands create a pre-command ZIP checkpoint and a fingerprint-only baseline for eligible files inside the active Goks workspace. After the command exits, Goks compares file hashes and creates a validation session for detected changes. This command-level before/after mechanism is still scoped to the active workspace.
 - The registered-folder Change Protection monitor separately covers the active workspace and additional folders the user explicitly registers. With `watchdog` installed, it receives create/modify/delete/move notifications during long-running development sessions and performs periodic reconciliation scans. Static validation is debounced while the process is running; a final validation also runs when the process exits or is stopped.
 - The process list shown with an event is contextual only. A matching PID does not prove which process caused a particular file write. Changes made by other applications in registered folders are still detected, but attribution may remain unknown.
 - A detected shell-command edit uses change-scoped rollback if every changed existing file was included in the pre-command checkpoint. Registered-folder restores use content snapshots and first create a safety checkpoint. Both refuse to overwrite a later conflicting edit.

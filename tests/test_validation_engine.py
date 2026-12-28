@@ -67,13 +67,13 @@ class ValidationRecoveryTests(unittest.TestCase):
         run_id = validation_engine.create_manual_validation(self.project)
         record = validation_engine.run_validation(run_id)
         record["latest_report"]["tests"] = [{
-            "id": "controlled-test", "label": "Controlled test", "command": [sys.executable, "-c", "import os,sys; print('secret_present='+str(bool(os.getenv('WORKBENCH_API_KEY')))); sys.exit(1)"],
+            "id": "controlled-test", "label": "Controlled test", "command": [sys.executable, "-c", "import os,sys; print('secret_present='+str(bool(os.getenv('GOKS_API_KEY')))); sys.exit(1)"],
             "display_command": "python -c <approved test>", "timeout_seconds": 10, "requires_approval": True
         }]
         record["latest_report"]["status"] = "awaiting_test_approval"
         record["status"] = "awaiting_test_approval"
         validation_engine._write_record(record)
-        with patch.dict(os.environ, {"WORKBENCH_API_KEY": "do-not-pass-this-to-tests"}):
+        with patch.dict(os.environ, {"GOKS_API_KEY": "do-not-pass-this-to-tests"}):
             failed = validation_engine.run_approved_tests(run_id, ["controlled-test"])
             self.assertEqual(failed["status"], "failed")
             output = failed["latest_report"]["approved_test_runs"][-1]["output"]

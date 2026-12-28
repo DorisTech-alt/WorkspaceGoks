@@ -750,7 +750,7 @@ def build_export():
             "implemented_in_this_export": ["HTML", "CSS", "Design tokens JSON", "CSS variables", "Flutter and Dart theme", "Markdown documentation", "Versioned ZIP package"],
             "not_yet_implemented": ["React and TypeScript", "Tailwind components", "Godot project bundles", "Blender assets", "Generated test suites", "Screenshot and preview capture", "Git-ready project export", "APK packages and build reports"]
         },
-        "build_command": "Open Workbench > Design library > Export for developers",
+        "build_command": "Open Goks > Design library > Export for developers",
         "components": [{"name": c["name"], "version": c["version"], "license": c.get("license", "Project-owned"), "source": c.get("source", "")} for c in comps],
         "design_token_version": t.get("version", "1.0.0"),
         "templates": [{"name": x["name"], "industry": x.get("industry", ""), "version": x.get("version", "1.0.0"), "themePreset": x.get("themePreset", "")} for x in all_templates()],
@@ -759,7 +759,7 @@ def build_export():
         "theme_presets": list_presets(),
         "open_source_references": [{"name": x.get("name"), "title": x.get("title"), "license": x.get("license"), "source_url": x.get("source_url"), "docs_url": x.get("docs_url"), "license_url": x.get("license_url")} for x in list_references()],
         "output_files": sorted(files) + ["manifest.json"],
-        "known_limitations": ["Flutter theme file has not been compiled by Workbench.",
+        "known_limitations": ["Flutter theme file has not been compiled by Goks.",
                               "Dependency versions are listed from requirements.txt and are not resolved runtime versions.",
                               "Components and page templates are HTML and CSS starters. Backend data, authentication, payments, trading execution and other business behaviour must be implemented and security-tested in the target application.",
                               "Some files and framework-specific integrations are intentionally not included; the export is not a complete React, Next.js, Flutter or mobile application."],

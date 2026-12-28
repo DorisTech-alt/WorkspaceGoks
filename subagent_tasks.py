@@ -81,7 +81,7 @@ def _load_unlocked() -> dict[str, dict]:
         item = dict(item)
         if item.get("status") in {"queued", "running"}:
             item["status"] = "interrupted"
-            item["message"] = "Workbench restarted before this specialist run completed. Retry the task to run it again."
+            item["message"] = "Goks restarted before this specialist run completed. Retry the task to run it again."
             for specialist in item.get("results") or []:
                 if specialist.get("status") in {"queued", "running"}:
                     specialist["status"] = "interrupted"
@@ -238,7 +238,7 @@ def create_task(task: str, roles=None, model_ref: str = "", tool_funcs=None, too
         "execution_boundary": (
             "Specialists can inspect project files and use enabled read-only research/design tools. "
             "They cannot write/delete files, run shell commands, deploy, publish, or mutate connected services. "
-            "The parent Workbench agent reviews their findings and carries out changes through the normal approval and validation flow."
+            "The parent Goks agent reviews their findings and carries out changes through the normal approval and validation flow."
         ),
     }
     with _LOCK:

@@ -107,7 +107,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: workbench-android-release-diagnostics
+          name: goks-android-release-diagnostics
           path: |
             ${{ runner.temp }}/compile.log
             ${{ runner.temp }}/unittest.log

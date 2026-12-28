@@ -227,7 +227,7 @@ class OnlineProviderTests(unittest.TestCase):
         self.assertEqual(result["tool_calls"][0]["function"]["name"], "run_subagents")
         self.assertEqual(result["tool_calls"][0]["function"]["arguments"]["task"], "Review this design safely.")
 
-    def test_responses_function_call_is_normalised_for_workbench_tool_loop(self):
+    def test_responses_function_call_is_normalised_for_goks_tool_loop(self):
         result = online_models._responses_response_message({
             "output": [{
                 "type": "function_call",

@@ -250,7 +250,7 @@ async function refreshPythonStatus(){
   status.textContent=data.message||"Python setup status is unavailable.";
   button.disabled=!data.available;
  }catch(_){
-  status.textContent="Could not check Python setup. Make sure Workbench is running.";
+  status.textContent="Could not check Python setup. Make sure Goks is running.";
   button.disabled=true;
  }
 }

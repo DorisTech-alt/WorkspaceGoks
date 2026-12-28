@@ -590,7 +590,7 @@
       frame.srcdoc = buildSourcePreview();
       setSourcePreviewWidth(sourcePreviewWidth);
       const status = $("studio-source-preview-status");
-      if (status) status.textContent = "Live preview updated · scripts isolated from Workbench.";
+      if (status) status.textContent = "Live preview updated · scripts isolated from Goks.";
     } catch (error) {
       const status = $("studio-source-preview-status");
       if (status) status.textContent = error.message;
@@ -1569,9 +1569,9 @@
       sourceStage?.closest("details")?.addEventListener("toggle", fitSourcePreview);
     }
     updateZoomUI();
-    $("studio-copy-html")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-html-code").value);note(ok?"HTML copied.":"Clipboard copy failed. Select the HTML and press Ctrl+C.",!ok);});
-    $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});
-    $("studio-copy-js")?.addEventListener("click",async()=>{const ok=await window.WorkbenchClipboard?.copy($("studio-js-code").value);note(ok?"JavaScript copied.":"Clipboard copy failed. Select the JavaScript and press Ctrl+C.",!ok);});
+    $("studio-copy-html")?.addEventListener("click",async()=>{const ok=await window.GoksClipboard?.copy($("studio-html-code").value);note(ok?"HTML copied.":"Clipboard copy failed. Select the HTML and press Ctrl+C.",!ok);});
+    $("studio-copy-css")?.addEventListener("click",async()=>{const ok=await window.GoksClipboard?.copy($("studio-css-code").value);note(ok?"CSS copied.":"Clipboard copy failed. Select the CSS and press Ctrl+C.",!ok);});
+    $("studio-copy-js")?.addEventListener("click",async()=>{const ok=await window.GoksClipboard?.copy($("studio-js-code").value);note(ok?"JavaScript copied.":"Clipboard copy failed. Select the JavaScript and press Ctrl+C.",!ok);});
     $("studio-apply-source")?.addEventListener("click",applySource);
     $("studio-sync-visual-source")?.addEventListener("click",syncVisualNodesToSource);
     $("studio-download-html")?.addEventListener("click",()=>downloadSourceFile("index.html",$("studio-html-code").value,"text/html;charset=utf-8"));

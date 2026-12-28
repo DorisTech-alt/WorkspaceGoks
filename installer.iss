@@ -1,4 +1,4 @@
-#define AppName "Workbench"
+#define AppName "Goks"
 #define AppVersion "1.4.0"
 
 [Setup]
@@ -17,9 +17,9 @@ PrivilegesRequired=lowest
 InfoBeforeFile=installer\INSTALLATION-ACCESS.txt
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=installer
-OutputBaseFilename=WorkbenchSetup
-SetupIconFile=assets\workbench.ico
-UninstallDisplayIcon={app}\Workbench.exe
+OutputBaseFilename=GoksSetup
+SetupIconFile=assets\goks.ico
+UninstallDisplayIcon={app}\Goks.exe
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -28,17 +28,17 @@ DisableProgramGroupPage=yes
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "startup"; Description: "Start Workbench when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
+Name: "startup"; Description: "Start Goks when I sign in to Windows"; GroupDescription: "Startup:"; Flags: unchecked
 
 [Files]
-Source: "dist\Workbench\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "dist\Goks\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Workbench.exe"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Workbench.exe"; Tasks: desktopicon
+Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Goks.exe"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Goks.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Workbench"; ValueData: """{app}\Workbench.exe"""; Flags: uninsdeletevalue; Tasks: startup
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Goks"; ValueData: """{app}\Goks.exe"""; Flags: uninsdeletevalue; Tasks: startup
 
 [Run]
-Filename: "{app}\Workbench.exe"; Description: "Launch Workbench"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Goks.exe"; Description: "Launch Goks"; Flags: nowait postinstall skipifsilent

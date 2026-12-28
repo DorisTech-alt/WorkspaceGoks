@@ -10,7 +10,7 @@ class DesktopStartupRegressionTests(unittest.TestCase):
         source = (ROOT / "app.py").read_text(encoding="utf-8")
         self.assertIn('startup_errors = {"desktop": None, "companion": None}', source)
         self.assertIn('startup_errors[label] = f"{type(exc).__name__}: {exc}"', source)
-        self.assertIn('See workbench.log for the full startup details.', source)
+        self.assertIn('See goks.log for the full startup details.', source)
 
     def test_workspace_protection_does_not_block_server_startup(self):
         source = (ROOT / "server.py").read_text(encoding="utf-8")

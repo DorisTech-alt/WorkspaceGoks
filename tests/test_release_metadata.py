@@ -27,7 +27,7 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn("async function copyTextToClipboard", html)
         self.assertNotIn("navigator.clipboard.writeText(text)", html)
         self.assertIn("simple user guide", html)
-        self.assertNotIn("Online models receive the same active Workbench tools", html)
+        self.assertNotIn("Online models receive the same active Goks tools", html)
         self.assertIn("wunmiade69@gmail.com", html)
 
     def test_installer_and_executable_metadata_match_release(self):

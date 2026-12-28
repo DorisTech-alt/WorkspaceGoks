@@ -1,4 +1,4 @@
-"""Workbench desktop launcher: starts the local server and shows it in its own window.
+"""Goks desktop launcher: starts the local server and shows it in its own window.
 
 Run from source with:  python app.py   (add --no-window to run the server only)
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 import paths
 
 if paths.FROZEN:   # a windowed exe has no console, so send all output to a log file
-    sys.stdout = sys.stderr = open(paths.DATA / "workbench.log", "a", buffering=1, encoding="utf-8")
+    sys.stdout = sys.stderr = open(paths.DATA / "goks.log", "a", buffering=1, encoding="utf-8")
 
 DEFAULT_PORT = 8765
 OLLAMA = os.getenv("OLLAMA_URL", "http://localhost:11434")
@@ -37,7 +37,7 @@ def port_free(port: int) -> bool:
 
 
 def choose_port():
-    """Returns (port, already_running). Reuses a running Workbench instead of starting a second server."""
+    """Returns (port, already_running). Reuses a running Goks instead of starting a second server."""
     if port_free(DEFAULT_PORT):
         return DEFAULT_PORT, False
     body = get(f"http://127.0.0.1:{DEFAULT_PORT}/api/status")
@@ -82,7 +82,7 @@ def ensure_ollama() -> None:
 def show_window(url: str) -> None:
     try:
         import webview
-        webview.create_window("Workbench", url, width=1280, height=820, min_size=(900, 600))
+        webview.create_window("Goks", url, width=1280, height=820, min_size=(900, 600))
         try:   # keep saved preferences between launches
             webview.start(private_mode=False, storage_path=str(paths.DATA / "webview"))
         except TypeError:
@@ -94,9 +94,9 @@ def show_window(url: str) -> None:
     try:
         import tkinter as tk
         root = tk.Tk()
-        root.title("Workbench")
+        root.title("Goks")
         root.geometry("340x130")
-        tk.Label(root, text="Workbench is open in your browser.\nClose this window to quit.", pady=18).pack()
+        tk.Label(root, text="Goks is open in your browser.\nClose this window to quit.", pady=18).pack()
         tk.Button(root, text="Quit", command=root.destroy).pack()
         root.mainloop()
     except Exception:
@@ -153,11 +153,11 @@ def main() -> None:
         remote_uv = uvicorn.Server(tls_config)
         desktop_thread = threading.Thread(
             target=run_listener, args=(uv, "desktop"),
-            daemon=True, name="workbench-local-http",
+            daemon=True, name="goks-local-http",
         )
         companion_thread = threading.Thread(
             target=run_listener, args=(remote_uv, "companion"),
-            daemon=True, name="workbench-companion-https",
+            daemon=True, name="goks-companion-https",
         )
         desktop_thread.start()
         companion_thread.start()
@@ -186,9 +186,9 @@ def main() -> None:
                 else "listener did not become ready within 15 seconds"
             )
             raise RuntimeError(
-                "Workbench desktop listener failed to start. "
+                "Goks desktop listener failed to start. "
                 f"Desktop: {desktop_detail}. Companion: {companion_detail}. "
-                "See workbench.log for the full startup details."
+                "See goks.log for the full startup details."
             )
 
         if not remote_uv.started:
@@ -200,7 +200,7 @@ def main() -> None:
             )
             print(
                 "Companion listener is unavailable; the desktop app will continue. "
-                f"Reason: {companion_detail}. See workbench.log for details.",
+                f"Reason: {companion_detail}. See goks.log for details.",
                 flush=True,
             )
             remote_uv = None

@@ -15,9 +15,9 @@ VSVersionInfo(
         StringStruct('CompanyName', 'Adegoke Technologies Limited'),
         StringStruct('FileDescription', 'WorkspaceGoks desktop application'),
         StringStruct('FileVersion', '1.4.0.0'),
-        StringStruct('InternalName', 'Workbench'),
+        StringStruct('InternalName', 'Goks'),
         StringStruct('LegalCopyright', 'Copyright (C) 2026 Oyafunke adewunmi joel - Adegoke Technologies Limited'),
-        StringStruct('OriginalFilename', 'Workbench.exe'),
+        StringStruct('OriginalFilename', 'Goks.exe'),
         StringStruct('ProductName', 'WorkspaceGoks'),
         StringStruct('ProductVersion', '1.4.0')
       ])

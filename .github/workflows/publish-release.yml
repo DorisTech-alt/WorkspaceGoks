@@ -81,13 +81,13 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release-assets/windows-setup release-assets/windows-portable release-assets/android
-          gh run download "$WINDOWS_RUN_ID" --name Workbench-Windows-Setup --dir release-assets/windows-setup
-          gh run download "$WINDOWS_RUN_ID" --name Workbench-Windows-Portable --dir release-assets/windows-portable
+          gh run download "$WINDOWS_RUN_ID" --name Goks-Windows-Setup --dir release-assets/windows-setup
+          gh run download "$WINDOWS_RUN_ID" --name Goks-Windows-Portable --dir release-assets/windows-portable
           gh run download "$ANDROID_RUN_ID" --name WorkspaceGoks-Android-Release --dir release-assets/android
-          test -s release-assets/windows-setup/WorkbenchSetup.exe
+          test -s release-assets/windows-setup/GoksSetup.exe
           test -s release-assets/android/app-release.apk
           test -n "$(find release-assets/windows-portable -type f -print -quit)"
-          cp release-assets/windows-setup/WorkbenchSetup.exe release-assets/WorkspaceGoks-Setup.exe
+          cp release-assets/windows-setup/GoksSetup.exe release-assets/WorkspaceGoks-Setup.exe
           cp release-assets/android/app-release.apk release-assets/WorkspaceGoks-Companion.apk
           (cd release-assets/windows-portable && zip -qr ../WorkspaceGoks-Windows-Portable.zip .)
           (cd release-assets && sha256sum WorkspaceGoks-Setup.exe WorkspaceGoks-Companion.apk WorkspaceGoks-Windows-Portable.zip > SHA256SUMS.txt)

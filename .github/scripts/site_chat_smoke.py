@@ -77,7 +77,7 @@ if __name__ == '__main__':
         threading.Thread(target=provider.serve_forever, daemon=True).start()
         port = choose_port()
         url = f'http://127.0.0.1:{port}'
-        env = dict(os.environ, WORKBENCH_HOME=directory, WORKSPACE=directory+'/workspace', PORT=str(port),
+        env = dict(os.environ, GOKS_HOME=directory, WORKSPACE=directory+'/workspace', PORT=str(port),
                    OLLAMA_URL=f'http://127.0.0.1:{provider.server_port}')
         proc = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'server:app', '--port', str(port),
                                  '--log-level', 'warning'], cwd=ROOT, env=env, stdout=subprocess.PIPE, text=True)
