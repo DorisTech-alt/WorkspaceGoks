@@ -192,7 +192,7 @@ public final class MainActivity extends Activity {
         page.addView(title, titleParams);
 
         TextView intro = text(
-            "Use the companion to open the Workbench running on your Windows laptop. " +
+            "Use the companion to open Goks running on your Windows laptop. " +
             "Both devices must be on the same trusted private Wi-Fi network.",
             15, 0xFF52656C);
         intro.setLineSpacing(dp(4), 1f);
@@ -224,7 +224,7 @@ public final class MainActivity extends Activity {
         pinLabelParams.topMargin = dp(18);
         card.addView(pinLabel, pinLabelParams);
 
-        pinInput = input("Enter the code shown in Workbench", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        pinInput = input("Enter the code shown in Goks", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         pinInput.setFilters(new InputFilter[]{new InputFilter.LengthFilter(6)});
         LinearLayout.LayoutParams pinParams = params(-1, -2);
         pinParams.topMargin = dp(5);
@@ -249,7 +249,7 @@ public final class MainActivity extends Activity {
         reopen.setOnClickListener(v -> openLaptop(rememberedIp, activePort, rememberedToken, rememberedFingerprint));
 
         connectionStatus = text(
-            "On your laptop: open Workbench → Connections → Enable phone pairing. Enter the HTTPS address and compare the SHA-256 fingerprint before sending the pairing code.",
+            "On your laptop: open Goks → Connections → Enable phone pairing. Enter the HTTPS address and compare the SHA-256 fingerprint before sending the pairing code.",
             13, 0xFF60747B);
         connectionStatus.setLineSpacing(dp(3), 1f);
         LinearLayout.LayoutParams statusParams = params(-1, -2);
@@ -262,7 +262,7 @@ public final class MainActivity extends Activity {
 
         TextView privacy = text(
             "The companion uses HTTPS with a certificate fingerprint you compare against the laptop before pairing. " +
-            "Only use this with the fingerprint displayed in Workbench. The phone receives no broad storage, contacts or location permission.",
+            "Only use this with the fingerprint displayed in Goks. The phone receives no broad storage, contacts or location permission.",
             13, 0xFF60747B);
         privacy.setLineSpacing(dp(4), 1f);
         LinearLayout.LayoutParams privacyParams = params(-1, -2);
@@ -292,7 +292,7 @@ public final class MainActivity extends Activity {
                     || parsed.getUserInfo() != null
                     || (parsed.getPath() != null && !parsed.getPath().isEmpty() && !"/".equals(parsed.getPath()))
                     || parsed.getQuery() != null || parsed.getFragment() != null) {
-                    throw new IllegalArgumentException("Enter the HTTPS address shown by Workbench, without a path or query.");
+                    throw new IllegalArgumentException("Enter the HTTPS address shown by Goks, without a path or query.");
                 }
                 ip = parsed.getHost();
                 port = parsed.getPort() > 0 ? parsed.getPort() : DEFAULT_PORT;
@@ -309,7 +309,7 @@ public final class MainActivity extends Activity {
         }
         String code = pinInput.getText().toString().trim();
         if (!isPrivateIpv4(ip) || port < 1 || port > 65535) {
-            connectionStatus.setText("Enter a private IPv4 address from your laptop's Workbench pairing screen.");
+            connectionStatus.setText("Enter a private IPv4 address from your laptop's Goks pairing screen.");
             return;
         }
         if (!code.matches("[0-9]{6}")) {
@@ -320,7 +320,7 @@ public final class MainActivity extends Activity {
         final int selectedPort = port;
         new AlertDialog.Builder(this)
             .setTitle("Inspect laptop identity")
-            .setMessage("Before sending your pairing code, the companion will read the laptop's public TLS certificate fingerprint. You must compare it with the fingerprint shown in Workbench Connections.")
+            .setMessage("Before sending your pairing code, the companion will read the laptop's public TLS certificate fingerprint. You must compare it with the fingerprint shown in Goks Connections.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Read fingerprint", (dialog, which) -> inspectLaptopIdentity(selectedIp, selectedPort, code))
             .show();
@@ -349,7 +349,7 @@ public final class MainActivity extends Activity {
                 runOnUiThread(() -> new AlertDialog.Builder(this)
                     .setTitle("Compare laptop fingerprint")
                     .setMessage("SHA-256 certificate fingerprint:\n\n" + fingerprint +
-                        "\n\nCompare every group with the fingerprint shown on the laptop in Workbench → Connections. Only continue when they match exactly.")
+                        "\n\nCompare every group with the fingerprint shown on the laptop in Goks → Connections. Only continue when they match exactly.")
                     .setNegativeButton("Cancel", (dialog, which) -> connectButton.setEnabled(true))
                     .setPositiveButton("Fingerprint matches", (dialog, which) ->
                         pairWithLaptop(ip, port, code, fingerprint))
@@ -409,7 +409,7 @@ public final class MainActivity extends Activity {
                 try {
                     String actual = certificateFingerprint(chain[0].getEncoded());
                     if (!expectedFingerprint.equals(actual)) {
-                        throw new CertificateException("Laptop certificate fingerprint changed. Recheck the identity in Workbench before pairing again.");
+                        throw new CertificateException("Laptop certificate fingerprint changed. Recheck the identity in Goks before pairing again.");
                     }
                 } catch (CertificateException ex) {
                     throw ex;
@@ -428,7 +428,7 @@ public final class MainActivity extends Activity {
         HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
         connection.setSSLSocketFactory(pinnedSslContext(expectedFingerprint).getSocketFactory());
         // Hostname verification is replaced by an exact SHA-256 certificate pin
-        // that the user compared against the laptop's local Workbench display.
+        // that the user compared against the laptop's local Goks display.
         connection.setHostnameVerifier((hostname, session) -> {
             try {
                 Certificate[] chain = session.getPeerCertificates();
