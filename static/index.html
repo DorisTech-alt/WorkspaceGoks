@@ -556,7 +556,8 @@ for number in range(1, 4):
 <section id="studio" hidden aria-label="Visual design studio">
   <header class="studio-head">
     <div class="studio-title"><strong>Visual studio</strong><small>Design, code and preview</small></div>
-    <input id="studio-doc-title" aria-label="Design name" value="Commerce storefront concept" maxlength="100">
+    <input id="studio-doc-title" aria-label="Design name" value="Untitled design" maxlength="100">
+    <button class="mini" id="studio-templates-btn" type="button" aria-controls="studio-start" aria-expanded="false">Templates</button>
     <button class="mini" id="studio-new" type="button">New website</button>
     <button class="mini" id="studio-save" type="button">Save</button>
     <details class="studio-export-menu">
@@ -695,7 +696,47 @@ for number in range(1, 4):
         <span class="spacer"></span>
         <span class="studio-muted-link">Select an item to edit</span>
       </div>
-      <div id="studio-frame-wrap"><div id="studio-frame-stage"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div></div>
+      <div id="studio-frame-wrap">
+        <section id="studio-start" class="studio-start" aria-label="Start a new design" hidden>
+          <div class="studio-start-head">
+            <div>
+              <h2>What would you like to create?</h2>
+              <p>Pick a ready-made template, set up a business website in one step, or start with a blank page. You can change your mind at any time.</p>
+            </div>
+            <button class="mini" id="studio-start-close" type="button">Close</button>
+          </div>
+          <div class="studio-start-quick">
+            <button type="button" class="studio-start-card" id="studio-start-blank">
+              <strong>Blank page</strong>
+              <span>Start with an empty canvas and add blocks yourself.</span>
+            </button>
+            <button type="button" class="studio-start-card" id="studio-start-business">
+              <strong>Business website</strong>
+              <span>Create Home, Services and Contact pages from your business details.</span>
+            </button>
+            <button type="button" class="studio-start-card" id="studio-start-ai">
+              <strong>Describe with AI</strong>
+              <span>Send a short brief to the assistant and build the site together.</span>
+            </button>
+          </div>
+          <div class="studio-start-browse">
+            <div class="studio-start-tools">
+              <label class="studio-start-search">
+                <span aria-hidden="true">⌕</span>
+                <input id="studio-start-search" type="search" placeholder="Search templates by name, industry or style…" aria-label="Search page templates" autocomplete="off">
+              </label>
+              <div id="studio-start-cats" class="studio-start-cats" role="group" aria-label="Template categories"></div>
+            </div>
+            <div id="studio-start-grid" class="studio-start-grid" aria-live="polite"></div>
+          </div>
+          <div class="studio-start-projects-wrap" id="studio-start-projects-wrap" hidden>
+            <h3>Starter projects</h3>
+            <p class="studio-start-sub">Editable multi-file projects that open in the code editor with live preview.</p>
+            <div id="studio-start-projects" class="studio-start-grid"></div>
+          </div>
+        </section>
+        <div id="studio-frame-stage"><iframe id="studio-frame" title="Interactive design canvas"></iframe></div>
+      </div>
     </main>
     <aside class="studio-side right" aria-label="Selected element properties">
       <h3>Properties</h3>

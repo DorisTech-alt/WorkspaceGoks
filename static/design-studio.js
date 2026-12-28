@@ -3,17 +3,20 @@
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
   const uid = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "") : "node" + Date.now() + Math.random().toString(16).slice(2));
   const allowedStyles = ["color","backgroundColor","fontSize","fontWeight","textAlign","padding","paddingTop","paddingBottom","margin","marginTop","marginBottom","borderRadius","width","height","maxWidth","maxHeight","minWidth","minHeight","objectFit","objectPosition","aspectRatio","display","gap","gridTemplateColumns","letterSpacing","lineHeight"];
-  let doc = {
-    id: uid(), title: "Commerce storefront concept", theme: "light",
-    nodes: [
-      {id:uid(),type:"section",text:"NEW COLLECTION  /  SPRING EDIT",styles:{backgroundColor:"#f0ede6",padding:"32px",borderRadius:"18px"}},
-      {id:uid(),type:"heading",text:"Everyday pieces. Better by design.",styles:{fontSize:"48px",fontWeight:"750",color:"#17232b",maxWidth:"760px",lineHeight:"1.04"}},
-      {id:uid(),type:"paragraph",text:"Build a considered storefront with thoughtful product photography, clear details and a simple path to purchase.",styles:{fontSize:"17px",color:"#64727a",maxWidth:"620px"}},
-      {id:uid(),type:"button",text:"Explore the collection",styles:{backgroundColor:"#17232b",color:"#ffffff",padding:"14px 22px",borderRadius:"999px"}},
-      {id:uid(),type:"product",text:"Product image",alt:"Everyday essential",src:"",styles:{borderRadius:"14px"}}
-    ]
-  };
-  let selectedId = doc.nodes[1].id;
+  let doc = { id: uid(), title: "Untitled design", theme: "light", nodes: [] };
+  let selectedId = null;
+  let startInitialized = false;
+  let startVisible = false;
+  let startBrowsing = false;
+  let startGalleryItems = null;
+  let startProjectItems = null;
+  let startGalleryLoading = false;
+  let startGalleryError = "";
+  let startCategory = "All";
+  let startQuery = "";
+  let startThumbObserver = null;
+  let startSearchTimer = null;
+  let activeInlineEdit = null;
   let activeMode = "design";
   let lastAssets = [];
   let viewportWidth = 1280;
@@ -303,6 +306,54 @@
     }
     return "";
   }
+  const templateTextSelector = "h1,h2,h3,h4,h5,h6,p,a,button,li,blockquote,figcaption,small,dt,dd,label";
+  const inlineTextTags = new Set(["em","strong","b","i","u","span","br","small","sup","sub","mark"]);
+  const blockedInlineTags = new Set(["script","style","iframe","object","embed","template","svg","math","noscript"]);
+  function escapeInlineText(value) {
+    return String(value ?? "").replace(/[&<>]/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;" }[ch]));
+  }
+  function sanitizeInlineHTML(value) {
+    const parsed = new DOMParser().parseFromString("<!doctype html><html><body></body></html>", "text/html");
+    const holder = parsed.createElement("div");
+    holder.innerHTML = String(value ?? "").slice(0, 1200);
+    let out = "";
+    const walk = (element) => {
+      if (element.nodeType === 3) { out += escapeInlineText(element.nodeValue); return; }
+      if (element.nodeType !== 1) return;
+      const tag = element.tagName.toLowerCase();
+      if (blockedInlineTags.has(tag)) return;
+      if (tag === "br") { out += "<br>"; return; }
+      const allowed = inlineTextTags.has(tag);
+      if (allowed) out += "<" + tag + ">";
+      element.childNodes.forEach(walk);
+      if (allowed) out += "</" + tag + ">";
+    };
+    holder.childNodes.forEach(walk);
+    return out;
+  }
+  function templateEditElements(root) {
+    const candidates = [...root.querySelectorAll(templateTextSelector)];
+    return candidates
+      .filter(element => ![...element.querySelectorAll("*")].some(child => !inlineTextTags.has(child.tagName.toLowerCase())))
+      .filter(element => !candidates.some(other => other !== element && element.contains(other)))
+      .filter(element => String(element.textContent || "").trim().length > 0);
+  }
+  function renderTemplateMarkup(html, edits, markers = false) {
+    const hasEdits = edits && typeof edits === "object" && Object.keys(edits).length > 0;
+    if (!markers && !hasEdits) return html;
+    const parsed = new DOMParser().parseFromString("<!doctype html><html><body></body></html>", "text/html");
+    const holder = parsed.createElement("div");
+    holder.innerHTML = String(html || "");
+    const targets = templateEditElements(holder);
+    targets.forEach((element, index) => {
+      const key = String(index);
+      if (hasEdits && Object.prototype.hasOwnProperty.call(edits, key) && typeof edits[key] === "string") {
+        element.innerHTML = sanitizeInlineHTML(edits[key]);
+      }
+      if (markers) element.setAttribute("data-goks-edit", key);
+    });
+    return holder.innerHTML;
+  }
   function makeNodeHTML(node, preview=false) {
     const style=styleText(node.styles||{}),styleAttr=style?' style="'+esc(style)+'"':"";
     const idAttr=' data-goks-node-id="'+esc(node.id)+'" data-goks-node-type="'+esc(node.type)+'"'+(preview?' data-studio-id="'+esc(node.id)+'" data-studio-type="'+esc(node.type)+'" draggable="true"':"");
@@ -310,7 +361,8 @@
     const nested=childrenOf(node.id).map(child=>makeNodeHTML(child,preview)).join("\n");
     if(node.type==="template"){
       const template=templateCache.get(node.template_id);
-      const body=template?.html||'<p class="studio-template-loading">Loading approved page template…</p>';
+      const raw=template?.html||'<p class="studio-template-loading">Loading approved page template…</p>';
+      const body=template?renderTemplateMarkup(raw,node.template_edits,preview):raw;
       return '<div class="studio-library-template studio-node'+selected+'"'+idAttr+styleAttr+'>'+body+'</div>';
     }
     if(node.type==="library_component"){
@@ -741,6 +793,384 @@
     const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement("a");
     a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
+  function setActiveCodeTab(fileId){
+    document.querySelectorAll("[data-code-file]").forEach(button=>{
+      const active=button.dataset.codeFile===fileId;
+      button.setAttribute("aria-selected",String(active));
+      button.setAttribute("aria-pressed",String(active));
+      button.tabIndex=active?0:-1;
+    });
+    document.querySelectorAll("[data-code-panel]").forEach(panel=>{
+      panel.hidden=panel.dataset.codePanel!==fileId;
+    });
+  }
+  const canvasEditingCSS = "[data-goks-edit]{cursor:text}[data-goks-edit]:hover{outline:1px dashed rgba(29,111,150,.55);outline-offset:2px}[data-goks-edit].studio-inline-editing{outline:2px solid #1d6f96!important;outline-offset:2px;background:rgba(29,111,150,.06)}";
+  function editableNodeForElement(element){
+    const holder=element.closest("[data-studio-id]");
+    if(!holder)return null;
+    return doc.nodes.find(node=>node.id===holder.dataset.studioId&&node.type==="template")||null;
+  }
+  function startInlineTextEdit(element,node){
+    if(!element||!node)return;
+    if(activeInlineEdit)stopInlineTextEdit(true);
+    const index=element.getAttribute("data-goks-edit");
+    if(index===null||index===undefined)return;
+    const dragRoot=element.closest('[draggable="true"]');
+    let dragWas=null;
+    if(dragRoot){dragWas=dragRoot.draggable;dragRoot.draggable=false;}
+    const original=element.innerHTML;
+    element.setAttribute("contenteditable","true");
+    element.spellcheck=false;
+    element.classList.add("studio-inline-editing");
+    activeInlineEdit={node,index:String(index),element,original,dragRoot,dragWas};
+    element.onblur=()=>{if(activeInlineEdit&&activeInlineEdit.element===element)stopInlineTextEdit(true);};
+    element.onkeydown=event=>{
+      if(!activeInlineEdit||activeInlineEdit.element!==element)return;
+      if(event.key==="Escape"){event.preventDefault();event.stopPropagation();stopInlineTextEdit(false);}
+      else if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();event.stopPropagation();stopInlineTextEdit(true);}
+      else if(event.key==="Enter"&&event.shiftKey){
+        event.preventDefault();
+        try{element.ownerDocument.execCommand("insertLineBreak");}catch(_){}
+      }
+    };
+    try{
+      element.focus({preventScroll:false});
+      const selection=element.ownerDocument.defaultView?.getSelection();
+      const range=element.ownerDocument.createRange();
+      range.selectNodeContents(element);
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+    }catch(_){}
+    note("Editing text. Press Enter to save, Shift+Enter for a line break, or Escape to cancel.");
+  }
+  function stopInlineTextEdit(commit=true){
+    const edit=activeInlineEdit;
+    if(!edit)return;
+    activeInlineEdit=null;
+    const {node,index,element,original,dragRoot}=edit;
+    element.onblur=null;element.onkeydown=null;
+    element.removeAttribute("contenteditable");
+    element.classList.remove("studio-inline-editing");
+    if(dragRoot)dragRoot.draggable=true;
+    if(!commit){element.innerHTML=original;return;}
+    if(!String(element.textContent||"").replace(/\u00a0/g," ").trim()){
+      element.innerHTML=original;
+      note("Text was left unchanged because it cannot be empty.",true);
+      return;
+    }
+    const baseline=sanitizeInlineHTML(original);
+    const clean=sanitizeInlineHTML(element.innerHTML);
+    if(!clean.trim()){
+      element.innerHTML=original;
+      note("Text was left unchanged because it has no readable content.",true);
+      return;
+    }
+    if(clean===baseline){element.innerHTML=original;return;}
+    node.template_edits=node.template_edits&&typeof node.template_edits==="object"?node.template_edits:{};
+    node.template_edits[index]=clean;
+    element.innerHTML=clean;
+    recordDocumentChange();
+    updateCode();
+    renderProperties();
+    renderLayers();
+    note("Text updated. Your edit is included in saved designs, code and exports.");
+  }
+  function docIsEmpty(){
+    ensureDocumentPages();
+    return doc.nodes.length===0&&doc.pages.length===1&&doc.pages.every(page=>!(page.nodes||[]).length);
+  }
+  function documentHasContent(){
+    ensureDocumentPages();
+    return doc.nodes.length>0||doc.pages.length>1||doc.pages.some(page=>Array.isArray(page.nodes)&&page.nodes.length>0);
+  }
+  function shouldShowStart(){
+    return startBrowsing||(startVisible&&docIsEmpty()&&!sourceEdited);
+  }
+  function syncStartScreen(){
+    const panel=$("studio-start");
+    const stage=$("studio-frame-stage");
+    if(!panel||!stage)return;
+    if(!startBrowsing&&startVisible&&(!docIsEmpty()||sourceEdited))startVisible=false;
+    const show=shouldShowStart();
+    panel.hidden=!show;
+    stage.hidden=show;
+    $("studio-frame-wrap")?.classList.toggle("studio-start-open",show);
+    $("studio")?.classList.toggle("studio-starting",show);
+    $("studio")?.classList.toggle("studio-empty-start",show&&docIsEmpty()&&!sourceEdited);
+    $("studio-templates-btn")?.setAttribute("aria-expanded",String(show));
+    if(show){
+      ensureStartGallery();
+      requestAnimationFrame(fitStartThumbnails);
+    }
+  }
+  const startCategories=["All","Business","Commerce","Technology","Finance","Events","Lifestyle"];
+  const featuredTemplateNames=["birthday-invitation","wedding-invitation","agency-marketing-website","commerce-storefront","restaurant-menu","event-conference","portfolio-photographer","real-estate-listing","saas-pricing-page","support-center"];
+  function templateGroup(item){
+    const name=String(item.name||"");
+    const industry=String(item.industry||"").toLowerCase();
+    if(["birthday-invitation","wedding-invitation","event-conference"].includes(name)||/invitation|event/.test(name)||industry==="events")return "Events";
+    if(/wallet|trading|bank|finance|payment/.test(name)||/wallet|trading|finance/.test(industry))return "Finance";
+    if(/commerce|storefront|checkout|product|restaurant|menu/.test(name)||/e-commerce|commerce|food/.test(industry))return "Commerce";
+    if(/portfolio|photographer|coastal-rail|real-estate|property|travel/.test(name)||/creative|property|travel/.test(industry))return "Lifestyle";
+    if(/agency|support|help/.test(name)||/marketing|customer experience/.test(industry))return "Business";
+    return "Technology";
+  }
+  function projectGroup(project){
+    const text=String((project.category||"")+" "+(project.name||"")).toLowerCase();
+    if(/event|birthday|wedding|invitation/.test(text))return "Events";
+    if(/beauty|shop|store|commerce|e-commerce/.test(text))return "Commerce";
+    return "Business";
+  }
+  function fitStartThumbnails(){
+    document.querySelectorAll("#studio-start .studio-start-thumb iframe").forEach(frame=>{
+      const width=frame.parentElement?.clientWidth||0;
+      if(width>0)frame.style.transform="scale("+(width/1280)+")";
+    });
+  }
+  function observeStartThumbs(){
+    const frames=[...document.querySelectorAll("#studio-start iframe[data-src]")];
+    if(!frames.length)return;
+    const load=frame=>{if(!frame.getAttribute("src"))frame.src=frame.dataset.src;};
+    if(typeof IntersectionObserver==="undefined"){frames.forEach(load);return;}
+    if(startThumbObserver)startThumbObserver.disconnect();
+    startThumbObserver=new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        if(!entry.isIntersecting)return;
+        load(entry.target);
+        startThumbObserver?.unobserve(entry.target);
+      });
+    },{root:null,rootMargin:"260px 0px"});
+    frames.forEach(frame=>startThumbObserver.observe(frame));
+    const idle=window.requestIdleCallback||(callback=>setTimeout(callback,120));
+    idle(()=>{
+      if(!$("studio-start")||$("studio-start").hidden)return;
+      frames.slice(0,3).forEach(load);
+    },{timeout:600});
+  }
+  function renderStartCategories(){
+    const box=$("studio-start-cats");if(!box)return;box.innerHTML="";
+    startCategories.forEach(category=>{
+      const button=document.createElement("button");
+      button.type="button";button.className="studio-start-cat";button.textContent=category;
+      button.setAttribute("aria-pressed",String(category===startCategory));
+      button.addEventListener("click",()=>{
+        startCategory=category;
+        renderStartCategories();renderStartGallery();renderStartProjects();
+        requestAnimationFrame(fitStartThumbnails);
+      });
+      box.append(button);
+    });
+  }
+  function renderStartGallery(){
+    const grid=$("studio-start-grid");if(!grid)return;
+    if(startGalleryLoading&&!startGalleryItems){
+      grid.innerHTML='<div class="studio-start-skeleton" aria-hidden="true"></div>'.repeat(6);
+      return;
+    }
+    if(startGalleryError&&!startGalleryItems){
+      grid.innerHTML='<p class="studio-start-empty">Templates could not be loaded: '+esc(startGalleryError)+'</p>';
+      return;
+    }
+    const items=(startGalleryItems||[]).slice().sort((a,b)=>{
+      const ai=featuredTemplateNames.indexOf(a.name),bi=featuredTemplateNames.indexOf(b.name);
+      if(ai!==-1||bi!==-1){if(ai===-1)return 1;if(bi===-1)return -1;return ai-bi;}
+      return String(a.title||a.name||"").localeCompare(String(b.title||b.name||""));
+    });
+    const query=startQuery.trim().toLowerCase();
+    const filtered=items.filter(item=>{
+      if(startCategory!=="All"&&templateGroup(item)!==startCategory)return false;
+      if(!query)return true;
+      const hay=[item.name,item.title,item.industry,item.category,item.purpose,(item.tags||[]).join(" "),templateGroup(item)].join(" ").toLowerCase();
+      return query.split(/\s+/).every(word=>hay.includes(word));
+    });
+    grid.innerHTML="";
+    if(!filtered.length){
+      const empty=document.createElement("p");empty.className="studio-start-empty";
+      empty.textContent="No templates match your search. Try another word or choose All.";
+      grid.append(empty);
+      requestAnimationFrame(fitStartThumbnails);
+      return;
+    }
+    const theme=document.documentElement.dataset.theme==="dark"?"dark":"light";
+    filtered.forEach(item=>{
+      const card=document.createElement("button");
+      card.type="button";card.className="studio-start-template";card.dataset.templateName=item.name;
+      card.setAttribute("aria-label","Use "+String(item.title||item.name)+" template");
+      const thumb=document.createElement("span");thumb.className="studio-start-thumb";thumb.setAttribute("aria-hidden","true");
+      const frame=document.createElement("iframe");
+      frame.title=String(item.title||item.name)+" preview";
+      frame.tabIndex=-1;frame.setAttribute("sandbox","");frame.setAttribute("inert","");
+      frame.dataset.src="/api/design/templates/"+encodeURIComponent(item.name)+"/preview?theme="+theme;
+      thumb.append(frame);
+      const meta=document.createElement("span");meta.className="studio-start-meta";
+      const strong=document.createElement("strong");strong.textContent=item.title||item.name;
+      const small=document.createElement("small");
+      small.textContent=(item.industry||"Template")+(item.category?" · "+item.category:"");
+      meta.append(strong,small);
+      const badge=document.createElement("span");badge.className="studio-start-badge";badge.textContent="Use template";
+      card.append(thumb,meta,badge);
+      card.addEventListener("click",()=>useTemplateFromGallery(item));
+      grid.append(card);
+    });
+    observeStartThumbs();
+    requestAnimationFrame(fitStartThumbnails);
+  }
+  function renderStartProjects(){
+    const wrap=$("studio-start-projects-wrap");
+    const grid=$("studio-start-projects");
+    if(!wrap||!grid)return;
+    if(startGalleryLoading&&!startProjectItems){wrap.hidden=true;return;}
+    const query=startQuery.trim().toLowerCase();
+    const items=(startProjectItems||[]).filter(project=>{
+      if(startCategory!=="All"&&projectGroup(project)!==startCategory)return false;
+      if(!query)return true;
+      const hay=[project.name,project.title,project.category,project.purpose].join(" ").toLowerCase();
+      return query.split(/\s+/).every(word=>hay.includes(word));
+    });
+    if(!items.length){wrap.hidden=true;grid.innerHTML="";return;}
+    wrap.hidden=false;grid.innerHTML="";
+    items.forEach(project=>{
+      const card=document.createElement("button");
+      card.type="button";card.className="studio-start-project";card.dataset.projectName=project.name;
+      const cover=document.createElement("span");cover.className="studio-start-project-cover";
+      cover.textContent=String(project.title||project.name||"P").trim().charAt(0).toUpperCase()||"P";
+      cover.setAttribute("aria-hidden","true");
+      const meta=document.createElement("span");meta.className="studio-start-meta";
+      const strong=document.createElement("strong");strong.textContent=project.title||project.name;
+      const small=document.createElement("small");small.textContent=project.purpose||project.category||"Starter project";
+      meta.append(strong,small);
+      const badge=document.createElement("span");badge.className="studio-start-badge";badge.textContent="Open editable project";
+      card.append(cover,meta,badge);
+      card.addEventListener("click",()=>useStarterProjectFromGallery(project));
+      grid.append(card);
+    });
+  }
+  async function ensureStartGallery(){
+    if(startGalleryLoading||startGalleryItems)return;
+    startGalleryLoading=true;startGalleryError="";
+    renderStartGallery();renderStartProjects();
+    try{
+      const [templates,projects]=await Promise.all([
+        request("/api/design/templates").catch(()=>[]),
+        request("/api/design/projects").catch(()=>[])
+      ]);
+      startGalleryItems=Array.isArray(templates)?templates.filter(item=>item&&item.status==="approved"&&item.name):[];
+      startProjectItems=Array.isArray(projects)?projects.filter(project=>project&&project.name&&(project.files||[]).some(file=>/\.html?$/i.test(file))):[];
+    }catch(error){
+      startGalleryError=error.message||"Please try again.";
+      startGalleryItems=null;startProjectItems=null;
+    }
+    startGalleryLoading=false;
+    renderStartCategories();renderStartGallery();renderStartProjects();
+  }
+  function resetForNewDesign(title="Untitled design"){
+    clearSourceDraft();
+    doc={id:uid(),title,theme:doc.theme||"light",nodes:[]};
+    selectedId=null;sourceEdited=false;responsiveMode="desktop";activeInlineEdit=null;
+    $("studio-js-code").value="";
+    setActiveCodeTab("studio-html-code");
+  }
+  function closeStartPanel(){
+    startVisible=false;startBrowsing=false;
+    renderCanvas();
+  }
+  function openStartPanel(browse=false){
+    startBrowsing=Boolean(browse);startVisible=true;
+    ensureStartGallery();
+    renderCanvas();
+    $("studio-frame-wrap")?.scrollTo?.(0,0);
+  }
+  async function useTemplateFromGallery(item){
+    const name=item?.name;
+    if(!name)return;
+    if(documentHasContent()&&!window.confirm("Replace the current design with \""+(item.title||name)+"\"? Save your current design first if you want to keep it."))return;
+    try{
+      const template=await loadLibraryTemplate(name);
+      const theme=doc.theme||"light";
+      clearSourceDraft();
+      sourceEdited=false;
+      $("studio-js-code").value="";
+      setActiveCodeTab("studio-html-code");
+      const node={id:uid(),type:"template",template_id:name,template_title:template.title||item.title||name,parent_id:null,styles:{},template_edits:{}};
+      doc={id:uid(),title:String(template.title||item.title||"Untitled design").slice(0,100),theme,nodes:[node]};
+      selectedId=node.id;responsiveMode="desktop";startVisible=false;startBrowsing=false;
+      render();
+      note("Started from "+node.template_title+". Double-click any text on the page to edit it directly.");
+    }catch(error){note(error.message,true);}
+  }
+  async function useStarterProjectFromGallery(project){
+    if(!project?.name)return;
+    if(documentHasContent()&&!window.confirm("Replace the current design with \""+(project.title||project.name)+"\"? Save your current design first if you want to keep it."))return;
+    try{
+      const payload=await request("/api/design/projects/"+encodeURIComponent(project.name));
+      const files=payload.files||{};
+      const keys=Object.keys(files);
+      const htmlName=files["index.html"]?"index.html":(files["Birthday.html"]?"Birthday.html":keys.find(file=>/\.html?$/i.test(file)));
+      if(!htmlName)throw new Error("This starter has no HTML page to preview.");
+      const cssName=keys.find(file=>/\.css$/i.test(file));
+      const jsName=keys.find(file=>/\.js$/i.test(file));
+      startVisible=false;startBrowsing=false;
+      document.dispatchEvent(new CustomEvent("goks-load-starter-project",{detail:{
+        title:payload.title||project.title,
+        html:files[htmlName]||"",
+        css:cssName?files[cssName]:"",
+        js:jsName?files[jsName]:""
+      }}));
+    }catch(error){note(error.message,true);}
+  }
+  function startBlankDesign(){
+    if(documentHasContent()&&!window.confirm("Replace the current design with a blank page? Save your current design first if you want to keep it."))return;
+    if(documentHasContent())resetForNewDesign();
+    startVisible=false;startBrowsing=false;
+    render();renderSourcePreview();
+    note("Blank canvas ready. Add blocks from the left panel, or open Templates any time.");
+  }
+  function startBusinessSiteFlow(){
+    if(documentHasContent()&&!window.confirm("Replace the current design and set up a new business website?"))return;
+    if(documentHasContent())resetForNewDesign();
+    startVisible=false;startBrowsing=false;
+    render();renderSourcePreview();
+    const form=$("studio-site-form");
+    if(form){form.hidden=false;form.scrollIntoView?.({block:"nearest"});}
+    $("studio-brand")?.focus();
+    note("Enter your business name, what you do and a contact email. Then choose Create 3 pages.");
+  }
+  function templatePropertiesPanel(node){
+    const frag=document.createDocumentFragment();
+    const title=document.createElement("h3");title.textContent="Page template";frag.append(title);
+    const info=document.createElement("div");info.className="studio-template-info";
+    const name=document.createElement("strong");name.textContent=node.template_title||node.template_id||"Page template";
+    info.append(name);
+    const template=templateCache.get(node.template_id);
+    if(template?.purpose){const purpose=document.createElement("p");purpose.textContent=template.purpose;info.append(purpose);}
+    frag.append(info);
+    const hint=document.createElement("p");hint.className="studio-template-hint";
+    hint.innerHTML="<strong>Double-click any text</strong> on the page to edit it directly. Press Enter to save or Escape to cancel.";
+    frag.append(hint);
+    const edits=node.template_edits&&typeof node.template_edits==="object"?Object.keys(node.template_edits).filter(key=>typeof node.template_edits[key]==="string"):[];
+    const status=document.createElement("p");status.className="studio-template-edits";
+    status.textContent=edits.length?edits.length+" text "+(edits.length===1?"edit":"edits")+" applied":"No text edits yet. Try double-clicking a heading or paragraph.";
+    frag.append(status);
+    const actions=document.createElement("div");actions.className="studio-template-actions";
+    const reset=document.createElement("button");reset.type="button";reset.className="studio-action";
+    reset.textContent="Reset text to template";reset.disabled=!edits.length;
+    reset.onclick=()=>{
+      if(!edits.length)return;
+      if(!window.confirm("Reset all edited text back to the original template?"))return;
+      const target=doc.nodes.find(item=>item.id===node.id);
+      if(target)delete target.template_edits;
+      render();
+      note("Template text reset to the original copy.");
+    };
+    const choose=document.createElement("button");choose.type="button";choose.className="studio-action";
+    choose.textContent="Choose another template";choose.onclick=()=>openStartPanel(true);
+    const duplicate=document.createElement("button");duplicate.type="button";duplicate.className="studio-action";
+    duplicate.textContent="Duplicate template";duplicate.onclick=()=>duplicateNodeTree(node.id);
+    const remove=document.createElement("button");remove.type="button";remove.className="studio-action";
+    remove.textContent="Delete template";remove.onclick=()=>deleteNodeTree(node.id);
+    actions.append(reset,choose,duplicate,remove);frag.append(actions);
+    return frag;
+  }
   function layoutPreview() {
     const wrap = $("studio-frame-wrap");
     const stage = $("studio-frame-stage");
@@ -769,8 +1199,10 @@
     frame.style.transformOrigin = "top left";
     frame.style.transform = "scale(" + scale + ")";
     stage.dataset.scale = String(scale);
+    fitStartThumbnails();
   }
   function renderCanvas() {
+    if(activeInlineEdit)stopInlineTextEdit(true);
     recordDocumentChange();
     const frame = $("studio-frame");
     const markup = makeDocumentHTML(true);
@@ -778,19 +1210,45 @@
     frame.style.maxWidth = "none";
     const wrapperTag = doc.nodes.some(node=>node.type==="template") ? "div" : "main";
     const wrapperClass = wrapperTag==="div" ? "studio-page studio-page-library" : "studio-page";
-    frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + "\n" + embeddedLibraryCSS() + "\n" + responsivePreviewCSS() + '</style></head><body><' + wrapperTag + ' class="' + wrapperClass + '">' + markup + '</' + wrapperTag + '></body></html>';
+    frame.srcdoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>' + studioCSS + "\n" + embeddedLibraryCSS() + "\n" + responsivePreviewCSS() + "\n" + canvasEditingCSS + '</style></head><body><' + wrapperTag + ' class="' + wrapperClass + '">' + markup + '</' + wrapperTag + '></body></html>';
+    syncStartScreen();
     layoutPreview();
     frame.onload = () => {
       layoutPreview();
       try {
         const frameDoc=frame.contentDocument;
         frameDoc.addEventListener("click",(event)=>{
+          if(event.target.closest("[contenteditable='true']"))return;
           const pageLink=event.target.closest("[data-studio-page-target]");
           if(pageLink){event.preventDefault();activatePage(pageLink.dataset.studioPageTarget);return;}
           const node=event.target.closest("[data-studio-id]");
-          if(node){event.preventDefault();selectedId=node.dataset.studioId;renderProperties();renderLayers();renderCanvas();}
+          if(node){
+            event.preventDefault();
+            if(node.dataset.studioId!==selectedId){
+              selectedId=node.dataset.studioId;
+              frameDoc.querySelectorAll(".studio-selected").forEach(element=>element.classList.remove("studio-selected"));
+              node.classList.add("studio-selected");
+              renderProperties();renderLayers();
+            }
+          }
+        });
+        frameDoc.addEventListener("dblclick",(event)=>{
+          const target=event.target.closest("[data-goks-edit]");
+          if(!target)return;
+          if(activeInlineEdit&&activeInlineEdit.element===target)return;
+          event.preventDefault();
+          const node=editableNodeForElement(target);
+          if(!node)return;
+          if(selectedId!==node.id){
+            selectedId=node.id;
+            frameDoc.querySelectorAll(".studio-selected").forEach(element=>element.classList.remove("studio-selected"));
+            target.closest("[data-studio-id]")?.classList.add("studio-selected");
+            renderProperties();renderLayers();
+          }
+          startInlineTextEdit(target,node);
         });
         frameDoc.addEventListener("pointerdown",(event)=>{
+          if(event.target.closest("[contenteditable='true']"))return;
           const selected=event.target.closest("[data-studio-id]");
           if(!selected||selected.dataset.studioId!==selectedId)return;
           const bounds=selected.getBoundingClientRect();
@@ -820,6 +1278,7 @@
         });
         let draggedId=null;
         frameDoc.addEventListener("dragstart",(event)=>{
+          if(event.target.closest("[contenteditable='true']")||activeInlineEdit){event.preventDefault();return;}
           const node=event.target.closest("[data-studio-id]");if(!node)return;
           draggedId=node.dataset.studioId;event.dataTransfer.effectAllowed="move";event.dataTransfer.setData("text/plain",draggedId);
           node.classList.add("studio-dragging");
@@ -891,7 +1350,14 @@
   function renderProperties() {
     const box=$("studio-properties");box.innerHTML="";
     const node=currentNode();
-    if(!node){box.append(Object.assign(document.createElement("div"),{className:"studio-props-empty",textContent:"Select an element on the canvas to edit its content and appearance."}));return;}
+    if(!node){
+      const empty=document.createElement("div");empty.className="studio-props-empty";
+      empty.textContent=doc.nodes.length
+        ?"Select an element on the canvas to edit its content and appearance."
+        :"Nothing selected yet. Double-click text inside a template, or add blocks from the left panel.";
+      box.append(empty);return;
+    }
+    if(node.type==="template"){box.append(templatePropertiesPanel(node));return;}
     const title=document.createElement("h3");title.textContent="Selected "+node.type;box.append(title);
 
     const mode=document.createElement("select");mode.className="studio-breakpoint-select";
@@ -1293,7 +1759,7 @@
   }
   async function openDocument(id) {
     if(!id)return;
-    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));ensureDocumentPages();sourceEdited=false;selectedId=doc.nodes[0]?.id||null;await hydrateLibraryNodes();render();if(!restoreSourceDraft())updateCode(true);note("Opened "+doc.title+" · "+doc.pages.length+" pages."); }
+    try { doc=await request("/api/design/studio/documents/"+encodeURIComponent(id));ensureDocumentPages();sourceEdited=false;selectedId=doc.nodes[0]?.id||null;startVisible=false;startBrowsing=false;await hydrateLibraryNodes();render();if(!restoreSourceDraft())updateCode(true);note("Opened "+doc.title+" · "+doc.pages.length+" pages."); }
     catch(error){note(error.message,true);}
   }
   async function exportReactZip() {
@@ -1404,10 +1870,14 @@
   }
   function sendToAI() {
     syncActivePage();
-    const summary={title:doc.title,theme:doc.theme,active_page_id:doc.active_page_id,pages:doc.pages.map(page=>({id:page.id,title:page.title,slug:page.slug,elements:page.nodes.map(n=>({id:n.id,parent_id:n.parent_id,type:n.type,text:n.text,alt:n.alt,src:n.src,href:n.href,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles,responsive:n.responsive,component_id:n.component_id,component_name:n.component_name}))}))};
+    const summary={title:doc.title,theme:doc.theme,active_page_id:doc.active_page_id,pages:doc.pages.map(page=>({id:page.id,title:page.title,slug:page.slug,elements:page.nodes.map(n=>({id:n.id,parent_id:n.parent_id,type:n.type,text:n.text,alt:n.alt,src:n.src,href:n.href,provider:n.provider,creator:n.creator,creator_url:n.creator_url,source_url:n.source_url,license:n.license,license_url:n.license_url,attribution:n.attribution,styles:n.styles,responsive:n.responsive,component_id:n.component_id,component_name:n.component_name,template_id:n.template_id,template_title:n.template_title,template_edits:n.template_edits}))}))};
+    const isEmpty=!doc.nodes.length&&(doc.pages||[]).every(page=>!(page.nodes||[]).length);
     const inputBox=$("input");
     const draft=inputBox.value;
-    inputBox.value="Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.\n\n"+JSON.stringify(summary,null,2);
+    const brief=isEmpty
+      ? "Create a new website from this brief. Plan the pages and sections, choose an appropriate visual direction, and write polished responsive HTML, CSS and JavaScript into my active workspace. Use design_search for approved UI patterns and design_asset_search for real imagery when useful. Do not invent backend behaviour."
+      : "Continue this Visual Design Studio project. Treat this design brief as the current source of truth, improve the UX and responsive implementation, and write maintainable code into my active workspace. Use design_search for approved UI patterns and design_asset_search for additional real imagery when useful. Preserve photo URLs, licences and attribution. Do not invent backend behaviour.";
+    inputBox.value=brief+"\n\n"+JSON.stringify(summary,null,2);
     if(draft.trim()) inputBox.value=draft+"\n\n"+inputBox.value;
     $("studio-ai").closest('details').open=false;
     $("studio").hidden=true;$("main").hidden=false;$("lib").hidden=true;$("gov").hidden=true;
@@ -1420,6 +1890,10 @@
     if(!studio.hidden){
       $("main").hidden=true;$("lib").hidden=true;$("gov").hidden=true;if($("academy"))$("academy").hidden=true;if($("learningBtn"))$("learningBtn").setAttribute("aria-pressed","false");
       $("studioBtn").setAttribute("aria-pressed","true");
+      if(!startInitialized){
+        startInitialized=true;
+        if(docIsEmpty()&&!sourceEdited){startVisible=true;startBrowsing=false;}
+      }
       render();loadLocalAssets();loadDocuments();loadReusableComponents();loadTemplates();loadLibraryComponents();hydrateLibraryNodes();
       if(!lastAssets.length)searchImages();
     } else {
@@ -1446,36 +1920,28 @@
       if(key==="z"){event.preventDefault();event.shiftKey?redoDocument():undoDocument();}
       else if(key==="y"){event.preventDefault();redoDocument();}
     });
-    function setActiveCodeTab(fileId){
-      document.querySelectorAll("[data-code-file]").forEach(button=>{
-        const active=button.dataset.codeFile===fileId;
-        button.setAttribute("aria-selected",String(active));
-        button.setAttribute("aria-pressed",String(active));
-        button.tabIndex=active?0:-1;
-      });
-      document.querySelectorAll("[data-code-panel]").forEach(panel=>{
-        panel.hidden=panel.dataset.codePanel!==fileId;
-      });
-    }
     document.addEventListener("goks-load-starter-project",event=>{
       const project=event.detail||{};
       if(typeof project.html!=="string"||!project.html.trim()){note("The starter project has no HTML page to preview.",true);return;}
       // Loading a starter begins a fresh source-based project. Reset the visual
       // document so the canvas does not keep showing an earlier design, and set the
       // title on the document itself so a later render() cannot overwrite it.
+      clearSourceDraft();
       doc={id:uid(),title:String(project.title||"Starter project").slice(0,100),theme:"light",nodes:[]};
-      selectedId=null;
+      selectedId=null;startVisible=false;startBrowsing=false;activeInlineEdit=null;
       $("studio-doc-title").value=doc.title;
       $("studio-html-code").value=project.html;
       $("studio-css-code").value=String(project.css||"");
       $("studio-js-code").value=String(project.js||"");
       ["studio-html-code","studio-css-code","studio-js-code"].forEach(id=>refreshCodeEditor($(id)));
       sourceEdited=true;
-      document.querySelector("#studio .studio-code")?.setAttribute("open","");
+      const codeDetails=document.querySelector("#studio .studio-code > details");
+      if(codeDetails)codeDetails.open=true;
       setActiveCodeTab("studio-html-code");
       render();
       renderSourcePreview();
       persistSourceDraft();
+      if(codeDetails)requestAnimationFrame(()=>codeDetails.scrollIntoView?.({block:"start"}));
       note(doc.title+" loaded. Edit the HTML, CSS and JavaScript and watch the Live preview, then export. Use 'Sync source to visual design' to bring supported blocks into the visual layer tree.");
     });
     document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("click",()=>setActiveCodeTab(button.dataset.codeFile)));
@@ -1494,7 +1960,40 @@
     $("govBtn")?.addEventListener("click",()=>{ $("studio").hidden=true; $("studioBtn").setAttribute("aria-pressed","false"); });
     $("studio-exit")?.addEventListener("click",switchStudio);
     $('studio-site-form').addEventListener('submit',createSite);
-    $("studio-new")?.addEventListener("click",()=>{sourceEdited=false;clearSourceDraft();$("studio-js-code").value="";setActiveCodeTab("studio-html-code");doc={id:uid(),title:"Untitled design",theme:"light",nodes:[]};selectedId=null;render();renderSourcePreview();note("New blank design created.");});
+    $("studio-new")?.addEventListener("click",()=>{
+      resetForNewDesign();
+      startVisible=true;startBrowsing=false;
+      render();renderSourcePreview();
+      note("New design started. Choose a template, set up a business site, or start from a blank canvas.");
+    });
+    $("studio-templates-btn")?.addEventListener("click",()=>{
+      if(shouldShowStart()&&startBrowsing){startVisible=false;startBrowsing=false;renderCanvas();}
+      else openStartPanel(true);
+    });
+    $("studio-start-close")?.addEventListener("click",closeStartPanel);
+    $("studio-start-blank")?.addEventListener("click",startBlankDesign);
+    $("studio-start-business")?.addEventListener("click",startBusinessSiteFlow);
+    $("studio-start-ai")?.addEventListener("click",()=>{
+      startVisible=false;startBrowsing=false;
+      sendToAI();
+    });
+    const startSearch=$("studio-start-search");
+    if(startSearch){
+      startSearch.addEventListener("input",()=>{
+        clearTimeout(startSearchTimer);
+        startSearchTimer=setTimeout(()=>{
+          startQuery=startSearch.value||"";
+          renderStartGallery();renderStartProjects();
+          requestAnimationFrame(fitStartThumbnails);
+        },140);
+      });
+      startSearch.addEventListener("keydown",event=>{
+        if(event.key!=="Escape")return;
+        startSearch.value="";startQuery="";
+        renderStartGallery();renderStartProjects();
+        requestAnimationFrame(fitStartThumbnails);
+      });
+    }
     $("studio-add-section")?.addEventListener("click",()=>addNode("section"));
     $("studio-add-heading")?.addEventListener("click",()=>addNode("heading"));
     $("studio-add-copy")?.addEventListener("click",()=>addNode("paragraph"));
