@@ -1460,7 +1460,12 @@
     document.addEventListener("goks-load-starter-project",event=>{
       const project=event.detail||{};
       if(typeof project.html!=="string"||!project.html.trim()){note("The starter project has no HTML page to preview.",true);return;}
-      $("studio-doc-title").value=String(project.title||"Starter project").slice(0,100);
+      // Loading a starter begins a fresh source-based project. Reset the visual
+      // document so the canvas does not keep showing an earlier design, and set the
+      // title on the document itself so a later render() cannot overwrite it.
+      doc={id:uid(),title:String(project.title||"Starter project").slice(0,100),theme:"light",nodes:[]};
+      selectedId=null;
+      $("studio-doc-title").value=doc.title;
       $("studio-html-code").value=project.html;
       $("studio-css-code").value=String(project.css||"");
       $("studio-js-code").value=String(project.js||"");
@@ -1468,9 +1473,10 @@
       sourceEdited=true;
       document.querySelector("#studio .studio-code")?.setAttribute("open","");
       setActiveCodeTab("studio-html-code");
+      render();
       renderSourcePreview();
       persistSourceDraft();
-      note("Starter project loaded. Edit HTML, CSS and JavaScript, then use Live preview or export your project.");
+      note(doc.title+" loaded. Edit the HTML, CSS and JavaScript and watch the Live preview, then export. Use 'Sync source to visual design' to bring supported blocks into the visual layer tree.");
     });
     document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("click",()=>setActiveCodeTab(button.dataset.codeFile)));
     document.querySelectorAll("[data-code-file]").forEach(button=>button.addEventListener("keydown",event=>{
