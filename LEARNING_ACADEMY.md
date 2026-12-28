@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Learn a Language is the structured learning area inside Workbench. It teaches practical programming, mathematics, data science, machine learning and software engineering. The goal is to build skills a learner can demonstrate in real work and explain in interviews, not only teach someone to use AI tools.
+Learn a Language is the structured learning area inside Goks. It teaches practical programming, mathematics, data science, machine learning and software engineering. The goal is to build skills a learner can demonstrate in real work and explain in interviews, not only teach someone to use AI tools.
 
 ## Teaching style
 
@@ -55,7 +55,7 @@ The initial catalogue is a foundation. Each course should grow into beginner, in
 - Use realistic but safe sample data.
 - Include common mistakes and debugging tasks.
 - Teach model limits, data quality, privacy, security and responsible use.
-- Do not describe completion as an accredited qualification. Certificates, if added, must clearly be Workbench course-completion records.
+- Do not describe completion as an accredited qualification. Certificates, if added, must clearly be Goks course-completion records.
 
 
 ## Quality checks
@@ -85,7 +85,7 @@ Python execution remains disabled until a separate operating-system/container sa
 
 ## Isolated Python practice (first implementation)
 
-The Academy now includes a Python editor and a backend runner that refuses to execute code unless Docker is available and the approved lesson image is already installed. It never falls back to running learner code in the Workbench process.
+The Academy now includes a Python editor and a backend runner that refuses to execute code unless Docker is available and the approved lesson image is already installed. It never falls back to running learner code in the Goks process.
 
 The container is disposable and runs without network access, host-directory mounts or write access to its root filesystem. It drops Linux capabilities, enables no-new-privileges, runs as an unprivileged user and has process, memory, CPU, file-size, output and time limits. The Python wrapper also blocks network, subprocess and operating-system process audit events.
 

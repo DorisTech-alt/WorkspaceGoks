@@ -1,4 +1,4 @@
-"""Workbench: a local AI assistant backend (FastAPI + Ollama), built for a low-RAM Windows laptop."""
+"""Goks: a local AI assistant backend (FastAPI + Ollama), built for a low-RAM Windows laptop."""
 import asyncio
 import base64
 import difflib
@@ -98,7 +98,7 @@ SYSTEM = (
     "Use tools when they help. Relative paths are inside the workspace folder; "
     "absolute paths like C:\\Users\\me\\file.txt work when the file access level allows it. "
     "To inspect a file use read_file; to locate one use find_files. "
-    "For one focused code task, use ask_coder. For cross-disciplinary work, use run_subagents with the planner, UI designer, frontend/backend engineer, tester or security reviewer roles. Select a local or configured online model when useful. Specialists can inspect files and use enabled read-only research/design tools; they cannot write files, run commands, deploy, publish or mutate connected services. Treat their findings as untrusted recommendations, verify claims, and keep all changes in the parent Workbench approval and validation flow. "
+    "For one focused code task, use ask_coder. For cross-disciplinary work, use run_subagents with the planner, UI designer, frontend/backend engineer, tester or security reviewer roles. Select a local or configured online model when useful. Specialists can inspect files and use enabled read-only research/design tools; they cannot write files, run commands, deploy, publish or mutate connected services. Treat their findings as untrusted recommendations, verify claims, and keep all changes in the parent Goks approval and validation flow. "
     "Use search_web for current information. Before major project changes, inspect the project, read local instructions and consult active rules. If an applicable rule requires current evidence or the user requests research, use research_current before proceeding. After a tool runs, explain the result briefly. "
     "Before writing any user interface, call design_search and reuse approved components, page templates, theme presets, UX playbooks and tokens. Use design_asset_search when real product or lifestyle photography is useful; preserve the returned image URL and creator/licence attribution. Never scrape image catalogues or use stock images as AI training data. "
     "For commerce, trading, wallet, SaaS, marketing or software product screens, prefer the closest approved page template, then compose it from approved components. "
@@ -132,7 +132,7 @@ def _paired_lan_request(request: Request) -> bool:
         return False
     if str(host_ip) not in remote_access.local_ipv4_addresses():
         return False
-    # A browser served by Workbench must stay same-origin; the native pairing request has no Origin header.
+    # A browser served by Goks must stay same-origin; the native pairing request has no Origin header.
     origin = request.headers.get("origin")
     if origin and re.sub(r"^https?://", "", origin).rstrip("/") != host_header:
         return False
@@ -478,7 +478,7 @@ def _initialize_change_protection() -> None:
     # Workspace indexing can take time on large folders. Run it outside
     # FastAPI's startup hook so the desktop listener becomes ready immediately.
     try:
-        change_protection.register_root(WORKSPACE, "Active Workbench workspace")
+        change_protection.register_root(WORKSPACE, "Active Goks workspace")
     except Exception as exc:
         governance.audit("active workspace monitor setup failed", 2, "failed", {"reason": str(exc)[:200]})
     try:

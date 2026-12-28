@@ -341,7 +341,7 @@ def _safe_root(path: str | Path) -> Path:
             (inside_data and not inside_workspace) or
             (inside_bundle and not inside_workspace) or
             _is_within(root, ROOT.resolve())):
-        raise ValueError("This folder contains or is reserved for Goks system data. Choose the Workbench workspace or a separate project folder.")
+        raise ValueError("This folder contains or is reserved for Goks system data. Choose the Goks workspace or a separate project folder.")
     return root
 
 

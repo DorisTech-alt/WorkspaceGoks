@@ -371,7 +371,7 @@ def _normalise_chat_messages(messages, preserve_extra_content=False):
 
 
 def _responses_input(messages):
-    """Convert Workbench history to Responses API input items and instructions."""
+    """Convert Goks history to Responses API input items and instructions."""
     instructions = []
     items = []
     pending = {}

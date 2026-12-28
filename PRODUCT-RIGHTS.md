@@ -1,6 +1,6 @@
 # WorkspaceGoks — Creator Rights and Usage Terms
 
-**Product:** WorkspaceGoks (Workbench desktop application)  
+**Product:** WorkspaceGoks (Goks desktop application)  
 **Developer and publisher:** Oyafunke adewunmi joel  
 **Company:** Adegoke Technologies Limited  
 **Support:** wunmiade69@gmail.com  

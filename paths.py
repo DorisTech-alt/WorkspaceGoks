@@ -1,8 +1,8 @@
-"""Where Workbench keeps its files.
+"""Where Goks keeps its files.
 
 Running from source: everything sits next to the code.
-Installed app (.exe): the program folder is read-only, so user data lives in %APPDATA%\\Workbench
-and the working folder the assistant sees is Documents\\Workbench.
+Installed app (.exe): the program folder is read-only, so user data lives in %APPDATA%\\Goks
+and the working folder the assistant sees is Documents\\Goks.
 """
 import os
 import shutil
@@ -12,14 +12,29 @@ from pathlib import Path
 FROZEN = getattr(sys, "frozen", False)
 BUNDLE = Path(getattr(sys, "_MEIPASS", Path(__file__).parent)).resolve()   # bundled defaults, read-only
 
-if os.getenv("WORKBENCH_HOME"):
-    DATA = Path(os.environ["WORKBENCH_HOME"]).resolve()
-elif FROZEN:
-    DATA = (Path(os.environ.get("APPDATA") or Path.home()) / "Workbench").resolve()
-else:
-    DATA = BUNDLE
 
-WORKSPACE_DEFAULT = (Path.home() / "Documents" / "Workbench") if FROZEN else (DATA / "workspace")
+def _resolve_data_dir() -> Path:
+    # GOKS_HOME is the current override; WORKBENCH_HOME is kept as a legacy fallback so
+    # older scripts and installs that still set it continue to work.
+    override = os.getenv("GOKS_HOME") or os.getenv("WORKBENCH_HOME")
+    if override:
+        return Path(override).resolve()
+    if FROZEN:
+        base = Path(os.environ.get("APPDATA") or Path.home())
+        data = (base / "Goks").resolve()
+        legacy = (base / "Workbench").resolve()
+        # One-time migration: adopt an existing pre-rename install so no user data is orphaned.
+        if not data.exists() and legacy.exists():
+            try:
+                legacy.rename(data)
+            except OSError:
+                data = legacy
+        return data
+    return BUNDLE
+
+
+DATA = _resolve_data_dir()
+WORKSPACE_DEFAULT = (Path.home() / "Documents" / "Goks") if FROZEN else (DATA / "workspace")
 NOWIN = 0x08000000 if os.name == "nt" else 0   # CREATE_NO_WINDOW: stops console windows flashing from child processes
 
 

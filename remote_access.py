@@ -144,7 +144,7 @@ def status() -> dict:
 def pair(code: str, peer_id: str | None = None) -> str:
     with _LOCK:
         if not _STATE.get("enabled"):
-            raise ValueError("Laptop access is switched off. Enable it in Workbench first.")
+            raise ValueError("Laptop access is switched off. Enable it in Goks first.")
         if _STATE.get("session_hash"):
             raise ValueError("A phone is already paired. Disable and re-enable laptop access to pair a new phone.")
         now = time.time()

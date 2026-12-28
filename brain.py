@@ -1,4 +1,4 @@
-"""Skills, knowledge base and personality for Workbench. Everything is plain files you can edit by hand."""
+"""Skills, knowledge base and personality for Goks. Everything is plain files you can edit by hand."""
 import json
 import re
 import shutil
@@ -135,7 +135,7 @@ TONES = {
 
 
 def get_personality() -> dict:
-    p = {"name": "Workbench", "tone": "direct", "instructions": ""}
+    p = {"name": "Goks", "tone": "direct", "instructions": ""}
     try:
         p.update(json.loads(PFILE.read_text("utf-8")))
     except (OSError, ValueError):
@@ -144,7 +144,7 @@ def get_personality() -> dict:
 
 
 def set_personality(d: dict) -> dict:
-    p = {"name": (d.get("name") or "Workbench").strip()[:40],
+    p = {"name": (d.get("name") or "Goks").strip()[:40],
          "tone": d.get("tone") if d.get("tone") in TONES else "direct",
          "instructions": (d.get("instructions") or "").strip()[:2000]}
     PFILE.write_text(json.dumps(p, indent=2), "utf-8")

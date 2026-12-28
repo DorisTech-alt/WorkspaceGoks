@@ -58,7 +58,7 @@ class McpServer:
         threading.Thread(target=self._pump_err, args=(self.proc,), daemon=True).start()
         try:
             self.request("initialize", {"protocolVersion": "2024-11-05", "capabilities": {},
-                                        "clientInfo": {"name": "workbench", "version": "1.0"}}, timeout=90)
+                                        "clientInfo": {"name": "goks", "version": "1.0"}}, timeout=90)
             self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         except Exception:
             self.stop()

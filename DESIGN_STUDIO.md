@@ -124,7 +124,7 @@ The browser regression workflow checks canvas-to-layer drag-and-drop, reusable c
 
 The generated-code panel includes editable index.html, styles.css and script.js sources. The fields provide offline syntax highlighting, line numbers, tab indentation and automatic indentation for nested blocks. Edits are saved locally per design so a browser refresh does not discard an unfinished source draft.
 
-The source preview is a separate sandboxed iframe. HTML and CSS changes refresh automatically; JavaScript runs inside that preview and the frame does not receive the Workbench origin. The preview content policy blocks network connections, nested frames, objects and form submissions. Use the phone, tablet and desktop controls to inspect the same source at different viewport widths.
+The source preview is a separate sandboxed iframe. HTML and CSS changes refresh automatically; JavaScript runs inside that preview and the frame does not receive the Goks origin. The preview content policy blocks network connections, nested frames, objects and form submissions. Use the phone, tablet and desktop controls to inspect the same source at different viewport widths.
 
 Source and visual changes have explicit synchronisation actions:
 

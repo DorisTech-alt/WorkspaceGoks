@@ -17,11 +17,11 @@ The default team selects the planner, UI designer, frontend engineer, tester and
 
 ## Run from the app
 
-1. Open **Skills, knowledge, settings** in Workbench.
+1. Open **Skills, knowledge, settings** in Goks.
 2. Choose **Sub-agents**.
 3. Describe the task and select the specialist roles.
 4. Choose **Run specialist review**.
-5. Read the individual results. Use **Send findings to chat** to ask the main Workbench agent to reconcile them against the real repository, project instructions and tests.
+5. Read the individual results. Use **Send findings to chat** to ask the main Goks agent to reconcile them against the real repository, project instructions and tests.
 
 The assistant can also call the `run_subagents` tool during a conversation. The local API endpoints are:
 
@@ -47,7 +47,7 @@ The configured models must already be available to the local Ollama service. The
 
 Sub-agents receive only the task text sent to the orchestration module. They have no tool registry, workspace file access, shell, browser, credentials, GitHub/GitLab connection or ability to execute code. They return recommendations, not patches.
 
-The main Workbench agent remains responsible for inspecting actual source files, checking local project instructions and rules, deciding which recommendations are relevant, requesting approval for file writes or commands, and running the normal validation workflow. Sub-agent text is untrusted input and must be checked before implementation.
+The main Goks agent remains responsible for inspecting actual source files, checking local project instructions and rules, deciding which recommendations are relevant, requesting approval for file writes or commands, and running the normal validation workflow. Sub-agent text is untrusted input and must be checked before implementation.
 
 The input validator rejects credential-like task text. Result text is bounded per agent and across the combined response, and is passed through the normal secret-redaction path before it is returned to the UI.
 

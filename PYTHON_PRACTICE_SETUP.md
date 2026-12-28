@@ -1,11 +1,11 @@
 # Python practice setup
 
-Python lessons run only inside an isolated Docker container. Workbench does not execute learner code directly on your computer.
+Python lessons run only inside an isolated Docker container. Goks does not execute learner code directly on your computer.
 
 ## Windows setup
 
 1. Install Docker Desktop and start it.
-2. Open PowerShell in the installed Workbench folder (the same folder that contains `Workbench.exe` and `Dockerfile.academy-python`).
+2. Open PowerShell in the installed Goks folder (the same folder that contains `Goks.exe` and `Dockerfile.academy-python`).
 3. Build the approved learning image:
 
 ```powershell

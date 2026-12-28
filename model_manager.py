@@ -10,7 +10,7 @@ from paths import DATA
 STORE = DATA / 'models'; PARTS = STORE / '.partial'; STATE = DATA / 'model_downloads.json'
 STORE.mkdir(parents=True, exist_ok=True); PARTS.mkdir(parents=True, exist_ok=True)
 _lock = threading.RLock(); _controls = {}; _jobs = {}
-MAX_CONCURRENT = max(1, min(3, int(os.getenv('WORKBENCH_MODEL_DOWNLOADS', '2'))))
+MAX_CONCURRENT = max(1, min(3, int(os.getenv('GOKS_MODEL_DOWNLOADS', '2'))))
 _pool = ThreadPoolExecutor(max_workers=MAX_CONCURRENT, thread_name_prefix='model-download')
 try: _jobs = {j['id']: j for j in json.loads(STATE.read_text('utf-8'))}
 except (OSError, ValueError, TypeError): _jobs = {}

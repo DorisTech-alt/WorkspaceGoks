@@ -1,6 +1,6 @@
 # Windows code signing
 
-Goks produces two Windows executables: the portable `Workbench.exe` and the `WorkbenchSetup.exe` installer. The Windows build can Authenticode-sign both files and verifies each signature before uploading the artifacts.
+Goks produces two Windows executables: the portable `Goks.exe` and the `GoksSetup.exe` installer. The Windows build can Authenticode-sign both files and verifies each signature before uploading the artifacts.
 
 ## Configure the signing certificate
 

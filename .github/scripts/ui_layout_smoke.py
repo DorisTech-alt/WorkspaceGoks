@@ -109,7 +109,7 @@ def wait_for_server(url, process, timeout=60):
     while time.time() < deadline:
         if process.poll() is not None:
             output = process.stdout.read() if process.stdout else ""
-            raise RuntimeError("Workbench server exited before becoming ready:\n" + output)
+            raise RuntimeError("Goks server exited before becoming ready:\n" + output)
         try:
             with urllib.request.urlopen(url, timeout=2) as response:
                 if response.status == 200:
@@ -117,7 +117,7 @@ def wait_for_server(url, process, timeout=60):
         except Exception as exc:
             last_error = exc
         time.sleep(0.5)
-    raise RuntimeError(f"Workbench server did not become ready: {last_error}")
+    raise RuntimeError(f"Goks server did not become ready: {last_error}")
 
 
 def as_list(value, label):
@@ -274,11 +274,11 @@ def check_studio_geometry(page, label):
 
 def main():
     audit_markup()
-    temp_root = Path(tempfile.mkdtemp(prefix="workbench-ui-qa-"))
+    temp_root = Path(tempfile.mkdtemp(prefix="goks-ui-qa-"))
     port = choose_port()
     base_url = f"http://127.0.0.1:{port}"
     env = os.environ.copy()
-    env["WORKBENCH_HOME"] = str(temp_root / "data")
+    env["GOKS_HOME"] = str(temp_root / "data")
     env["WORKSPACE"] = str(temp_root / "workspace")
     env["OLLAMA_URL"] = "http://127.0.0.1:9"
     env["PORT"] = str(port)
@@ -1073,7 +1073,7 @@ def main():
         if process.stdout:
             log = process.stdout.read()
             if process.returncode not in (0, -15, 143) and log.strip():
-                print("Workbench server output:\n" + log, file=sys.stderr)
+                print("Goks server output:\n" + log, file=sys.stderr)
 
 
 if __name__ == "__main__":

@@ -286,7 +286,7 @@ def run_subagents(task: str, roles=None, model_ref: str = "", tool_funcs=None, t
         "execution_boundary": (
             "Specialists can inspect project files and use enabled read-only research/design tools. "
             "They cannot write/delete files, run shell commands, deploy, publish, or mutate connected services. "
-            "The parent Workbench agent reviews their findings and carries out changes through the normal approval and validation flow."
+            "The parent Goks agent reviews their findings and carries out changes through the normal approval and validation flow."
         ),
     }
 
