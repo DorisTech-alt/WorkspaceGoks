@@ -290,7 +290,9 @@ def main():
     try:
         wait_for_server(base_url + "/api/status", process)
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(headless=True, args=["--no-sandbox"])
+            browser = playwright.chromium.launch(
+                executable_path=os.getenv("CHROMIUM_PATH"), headless=True, args=["--no-sandbox"]
+            )
             page = browser.new_page(viewport={"width": 1440, "height": 1000})
             page_errors = []
             console_errors = []
@@ -648,9 +650,10 @@ def main():
 
             if page.locator("#studio").is_hidden():
                 page.locator("#studioBtn").click()
-            page.locator("#studio-frame").wait_for(timeout=15000)
             page.locator("#studio-new").click()
+            page.locator("#studio-start").wait_for(state="visible", timeout=15000)
             page.locator("#studio-add-heading").click()
+            page.locator("#studio-frame").wait_for(state="visible", timeout=15000)
             page.locator("#studio-add-section").click()
             page.locator("#studio-add-copy").click()
             canvas_body = page.frame_locator('#studio-frame').locator('body')

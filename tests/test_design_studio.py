@@ -422,6 +422,145 @@ class DesignStudioProviderTests(unittest.TestCase):
             self.assertIn("Imported approved storefront", app)
             self.assertIn(".shop{display:grid;grid-template-columns:1fr 1fr}", styles)
 
+    def test_template_edit_slots_map_leaf_text_and_apply_edits_safely(self):
+        markup = (
+            '<main class="page"><h1>Hello <em>world</em></h1><p>Body copy</p>'
+            '<div><h2>Nested</h2><span></span></div><p>   </p>'
+            '<label>Name <input name="x"></label>'
+            '<label for="q">Search term</label>'
+            '<button type="button"><svg></svg>Go</button>'
+            '<p>Read <a href="#x">more</a></p></main>'
+        )
+        slots = design_studio._template_edit_slots(markup)
+        self.assertEqual([markup[start:end] for start, end in slots],
+                         ["Hello <em>world</em>", "Body copy", "Nested", "Search term", "more"])
+
+        edited = design_studio._apply_template_edits(markup, {
+            "0": "<strong>Hi</strong><script>alert(1)</script>",
+            "2": "Changed <em>nested</em><img src=x onerror=alert(1)>",
+            "99": "No such slot",
+            "bad": "Ignored key",
+        })
+        self.assertIn("<h1><strong>Hi</strong></h1>", edited)
+        self.assertIn("<h2>Changed <em>nested</em></h2>", edited)
+        self.assertIn("<p>Body copy</p>", edited)
+        self.assertNotIn("<script", edited)
+        self.assertNotIn("onerror", edited)
+        self.assertEqual(design_studio._apply_template_edits(markup, {}), markup)
+        self.assertEqual(design_studio._apply_template_edits(markup, None), markup)
+
+    def test_inline_text_sanitizer_strips_markup_closes_tags_and_caps_length(self):
+        self.assertEqual(
+            design_studio._sanitize_inline_html(
+                '<em>Hi<script>alert(1)</script><img src=x onerror=alert(1)>'
+                '<a href="javascript:alert(1)">link</a></em>'
+            ),
+            "<em>Hilink</em>",
+        )
+        self.assertEqual(design_studio._sanitize_inline_html("<strong><em>Open"),
+                         "<strong><em>Open</em></strong>")
+        self.assertEqual(design_studio._sanitize_inline_html('1 < 2 & 3 > 2<br/>'),
+                         "1 &lt; 2 &amp; 3 &gt; 2<br>")
+        self.assertEqual(design_studio._sanitize_inline_html("<style>body{display:none}</style>Safe"),
+                         "Safe")
+        self.assertEqual(len(design_studio._sanitize_inline_html("x" * 5000)), 1200)
+        self.assertEqual(design_studio._sanitize_inline_html(
+            '<span class="bad" style="color:red" onclick="x()">Safe</span>'), "<span>Safe</span>")
+
+    def test_template_node_edits_are_validated_render_and_export(self):
+        template = {
+            "name": "demo-page", "title": "Demo page", "status": "approved",
+            "themePreset": "creative-studio",
+            "html": '<main class="page"><h1>Hello <em>world</em></h1><p>Body copy</p></main>',
+            "css": ".page{padding:2rem}",
+        }
+        raw_edits = {
+            "0": "<strong>Hi</strong><script>alert(1)</script>",
+            "1": " Updated &amp; clearer ",
+            "abc": "bad key",
+            "3": 123,
+        }
+        with patch.object(design_studio.design_lib, "get_template", return_value=template), \
+             patch.object(design_studio.design_lib, "tokens_css", return_value=":root{}"), \
+             patch.object(design_studio.design_lib, "preset_css", return_value=".preset{}"), \
+             patch.object(design_studio.design_lib, "BASE_CSS", ".base{}"):
+            raw_saved = design_studio.save_document({
+                "id": "template-edit-001", "title": "Unedited template",
+                "nodes": [{"id": "template-node-01", "type": "template",
+                           "template_id": "demo-page"}],
+            })
+            page, _ = design_studio.render_document(raw_saved)
+            self.assertIn(template["html"], page)
+            self.assertEqual(raw_saved["nodes"][0]["template_edits"], {})
+
+            saved = design_studio.save_document({
+                "id": "template-edit-001", "title": "Edited template",
+                "nodes": [{"id": "template-node-01", "type": "template",
+                           "template_id": "demo-page", "template_edits": raw_edits}],
+            })
+            edits = saved["nodes"][0]["template_edits"]
+            self.assertEqual(edits["0"], "<strong>Hi</strong>")
+            self.assertEqual(edits["1"], " Updated &amp; clearer ")
+            self.assertNotIn("abc", edits)
+            self.assertNotIn("3", edits)
+            page, css = design_studio.render_document(saved)
+            self.assertIn("<h1><strong>Hi</strong></h1>", page)
+            self.assertIn("<p> Updated &amp; clearer </p>", page)
+            self.assertNotIn("Hello", page)
+            self.assertNotIn("script", page)
+            self.assertIn(".page{padding:2rem}", css)
+            archive = design_studio.export_react_document(saved)
+            with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+                app = zipped.read("src/App.jsx").decode()
+            self.assertIn("<strong>Hi</strong>", app)
+            self.assertIn("Updated &amp; clearer", app)
+            self.assertNotIn("script>", app)
+
+    def test_template_edits_are_limited_to_numeric_keys_and_200_entries(self):
+        template = {
+            "name": "demo-page", "title": "Demo page", "status": "approved",
+            "html": "<h1>Hello</h1>",
+        }
+        edits = {"255": "Late slot", "01": "kept", "abc": "bad", "-1": "bad", "1.5": "bad", "1000": "bad"}
+        edits.update({str(index): f"Line {index}" for index in range(260)})
+        with patch.object(design_studio.design_lib, "get_template", return_value=template):
+            safe = design_studio._safe_document({
+                "id": "template-edit-limit", "title": "Limits",
+                "nodes": [{"id": "template-node-01", "type": "template",
+                           "template_id": "demo-page", "template_edits": edits}],
+            })
+        stored = safe["nodes"][0]["template_edits"]
+        self.assertEqual(len(stored), 200)
+        self.assertTrue(all(key.isdigit() for key in stored))
+        self.assertEqual(stored["01"], "kept")
+        self.assertIn("255", stored)
+        self.assertNotIn("abc", stored)
+        self.assertNotIn("-1", stored)
+        self.assertNotIn("1000", stored)
+
+    def test_event_invitation_templates_are_approved_and_clean(self):
+        import design_lib
+        for name, title in (("birthday-invitation", "Birthday invitation website"),
+                            ("wedding-invitation", "Wedding invitation website")):
+            item = design_lib.get_template(name)
+            self.assertIsNotNone(item, name)
+            self.assertEqual(item["title"], title)
+            self.assertEqual(item["status"], "approved")
+            self.assertEqual(item["industry"], "Events")
+            self.assertEqual(item["category"], "Invitation")
+            self.assertEqual(item["themePreset"], "creative-studio")
+            self.assertTrue(design_studio._template_edit_slots(item["html"]), name)
+            errors = [issue for issue in design_lib.check_all(item["html"], item["css"])
+                      if issue["level"] == "error"]
+            self.assertEqual(errors, [], name)
+            page = design_lib.preview_template_html(name, "light")
+            self.assertIn(item["html"], page)
+            archive, filename = design_lib.template_export(name)
+            self.assertEqual(filename, f"goks-template-{name}.zip")
+            with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+                self.assertIn(name + "/index.html", zipped.namelist())
+                self.assertIn(item["html"], zipped.read(name + "/index.html").decode())
+
     def test_approved_library_component_nodes_are_validated_rendered_and_exported(self):
         component = {
             "name": "product-card", "title": "Approved product card",

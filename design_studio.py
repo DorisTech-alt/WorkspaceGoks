@@ -12,6 +12,7 @@ import re
 import time
 import uuid
 import zipfile
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -295,6 +296,191 @@ def _logo_svg(node: dict, node_attr: str = "", style_attr: str = "") -> str:
             f'font-family="{font}" font-weight="700" font-size="{size}" fill="{fg}">{html.escape(text)}</text></svg>')
 
 
+TEMPLATE_TEXT_TAGS = {
+    "h1", "h2", "h3", "h4", "h5", "h6", "p", "a", "button", "li",
+    "blockquote", "figcaption", "small", "dt", "dd", "label",
+}
+INLINE_TEXT_TAGS = {"em", "strong", "b", "i", "u", "span", "br", "small", "sup", "sub", "mark"}
+BLOCKED_INLINE_TAGS = {"script", "style", "iframe", "object", "embed", "template", "svg", "math", "noscript"}
+VOID_HTML_TAGS = {
+    "area", "base", "br", "col", "embed", "hr", "img", "input",
+    "link", "meta", "param", "source", "track", "wbr",
+}
+MAX_TEMPLATE_EDIT_CHARS = 1200
+
+
+class _InlineTextSanitizer(HTMLParser):
+    """Keep safe inline formatting and drop attributes, markup and scripts."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.open_tags: list[str] = []
+        self.blocked = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in BLOCKED_INLINE_TAGS:
+            self.blocked += 1
+            return
+        if self.blocked:
+            return
+        if tag == "br":
+            self.parts.append("<br>")
+        elif tag in INLINE_TEXT_TAGS:
+            self.parts.append(f"<{tag}>")
+            self.open_tags.append(tag)
+
+    def handle_startendtag(self, tag, attrs):
+        if tag in BLOCKED_INLINE_TAGS or self.blocked:
+            return
+        if tag == "br":
+            self.parts.append("<br>")
+        elif tag in INLINE_TEXT_TAGS:
+            self.parts.append(f"<{tag}></{tag}>")
+
+    def handle_endtag(self, tag):
+        if tag in BLOCKED_INLINE_TAGS:
+            if self.blocked:
+                self.blocked -= 1
+            return
+        if self.blocked:
+            return
+        if tag in INLINE_TEXT_TAGS and tag != "br" and tag in self.open_tags:
+            while self.open_tags:
+                top = self.open_tags.pop()
+                self.parts.append(f"</{top}>")
+                if top == tag:
+                    break
+
+    def handle_data(self, data):
+        if not self.blocked and data:
+            self.parts.append(html.escape(data, quote=False))
+
+    def result(self) -> str:
+        while self.open_tags:
+            self.parts.append(f"</{self.open_tags.pop()}>")
+        return "".join(self.parts)
+
+
+def _sanitize_inline_html(value: str) -> str:
+    parser = _InlineTextSanitizer()
+    parser.feed(str(value or "")[:MAX_TEMPLATE_EDIT_CHARS])
+    parser.close()
+    return parser.result()
+
+
+class _TemplateSlotParser(HTMLParser):
+    """Locate editable leaf text elements and their inner HTML offsets."""
+
+    def __init__(self, source: str):
+        super().__init__(convert_charrefs=True)
+        self.source = source
+        self.line_offsets = [0]
+        for line in source.splitlines(keepends=True):
+            self.line_offsets.append(self.line_offsets[-1] + len(line))
+        self.root = {"tag": None, "children": [], "text": [], "candidate": False, "inner_start": 0, "inner_end": 0}
+        self.stack = [self.root]
+        self.candidates: list[dict] = []
+        self.broken = False
+
+    def _position(self) -> int:
+        line, column = self.getpos()
+        if 1 <= line <= len(self.line_offsets):
+            return self.line_offsets[line - 1] + column
+        return len(self.source)
+
+    def handle_starttag(self, tag, attrs):
+        node = {"tag": tag, "children": [], "text": [], "candidate": tag in TEMPLATE_TEXT_TAGS,
+                "inner_start": 0, "inner_end": 0}
+        self.stack[-1]["children"].append(node)
+        if tag in VOID_HTML_TAGS:
+            return
+        node["inner_start"] = self._position() + len(self.get_starttag_text() or "")
+        if node["candidate"]:
+            self.candidates.append(node)
+        self.stack.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        node = {"tag": tag, "children": [], "text": [], "candidate": False, "inner_start": 0, "inner_end": 0}
+        self.stack[-1]["children"].append(node)
+
+    def handle_endtag(self, tag):
+        if len(self.stack) <= 1 or self.stack[-1]["tag"] != tag:
+            self.broken = True
+            for index in range(len(self.stack) - 1, 0, -1):
+                if self.stack[index]["tag"] == tag:
+                    del self.stack[index:]
+                    return
+            return
+        node = self.stack.pop()
+        if node["candidate"]:
+            node["inner_end"] = self._position()
+
+    def handle_data(self, data):
+        self.stack[-1]["text"].append(data)
+
+
+def _template_edit_slots(template_html: str) -> list[tuple[int, int]]:
+    parser = _TemplateSlotParser(template_html)
+    try:
+        parser.feed(template_html)
+        parser.close()
+    except Exception:
+        return []
+    if parser.broken or len(parser.stack) != 1:
+        return []
+
+    def node_text(node):
+        parts = list(node["text"])
+        for child in node["children"]:
+            parts.append(node_text(child))
+        return "".join(parts)
+
+    def has_candidate_descendant(node):
+        for child in node["children"]:
+            if child["candidate"] or has_candidate_descendant(child):
+                return True
+        return False
+
+    def inline_only(node):
+        """Editable text slots may only contain inline formatting, never controls or layout blocks."""
+        for child in node["children"]:
+            if child["tag"] not in INLINE_TEXT_TAGS or not inline_only(child):
+                return False
+        return True
+
+    slots = []
+    for node in parser.candidates:
+        if has_candidate_descendant(node):
+            continue
+        if not inline_only(node):
+            continue
+        if not node_text(node).strip():
+            continue
+        slots.append((node["inner_start"], node["inner_end"]))
+    return slots
+
+
+def _apply_template_edits(template_html: str, edits) -> str:
+    """Apply inline text edits to a template fragment without touching its other markup."""
+    if not isinstance(edits, dict) or not edits:
+        return template_html
+    slots = _template_edit_slots(template_html)
+    if not slots:
+        return template_html
+    replacements = []
+    for index, (start, end) in enumerate(slots):
+        key = str(index)
+        if key in edits and isinstance(edits[key], str):
+            replacements.append((start, end, _sanitize_inline_html(edits[key])))
+    if not replacements:
+        return template_html
+    result = template_html
+    for start, end, value in sorted(replacements, key=lambda item: item[0], reverse=True):
+        result = result[:start] + value + result[end:]
+    return result
+
+
 def _safe_nodes(nodes) -> list[dict]:
     if not isinstance(nodes, list):
         return []
@@ -310,6 +496,7 @@ def _safe_nodes(nodes) -> list[dict]:
             continue
         template_id = ""
         template_title = ""
+        template_edits = {}
         library_component_id = ""
         if kind == "template":
             template_id = str(item.get("template_id") or "").strip().lower()
@@ -319,6 +506,15 @@ def _safe_nodes(nodes) -> list[dict]:
             if not approved_template or approved_template.get("status") != "approved":
                 continue
             template_title = " ".join(str(approved_template.get("title") or template_id).split())[:120]
+            raw_edits = item.get("template_edits")
+            if isinstance(raw_edits, dict):
+                for key, value in raw_edits.items():
+                    if len(template_edits) >= 200:
+                        break
+                    key = str(key)
+                    if not re.fullmatch(r"\d{1,3}", key) or not isinstance(value, str):
+                        continue
+                    template_edits[key] = _sanitize_inline_html(value)
         if kind == "library_component":
             library_component_id = str(item.get("library_component_id") or item.get("component_id") or "").strip().lower()
             if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", library_component_id):
@@ -379,6 +575,8 @@ def _safe_nodes(nodes) -> list[dict]:
             "library_component_id": library_component_id,
             "library_component_title": (" ".join(str(design_lib.get_component(library_component_id).get("title") or library_component_id).split())[:120] if library_component_id else ""),
         }
+        if kind == "template":
+            node["template_edits"] = template_edits
         local_src = node["src"].startswith("/files/design-assets/") and ".." not in Path(node["src"]).parts and "\\" not in node["src"]
         if node["src"] and not (_https_url(node["src"]) or local_src):
             node["src"] = ""
@@ -716,7 +914,8 @@ def _html_node(node: dict, children: dict, local_assets: bool = False) -> str:
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
-        return '<div class="studio-library-template"' + node_attr + style_attr + '>' + str(template.get("html", "")) + "</div>"
+        body = _apply_template_edits(str(template.get("html", "")), node.get("template_edits"))
+        return '<div class="studio-library-template"' + node_attr + style_attr + '>' + body + "</div>"
     if kind == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":
@@ -791,9 +990,10 @@ def _react_node(node: dict, children: dict, indent: int = 2) -> str:
         template = design_lib.get_template(node.get("template_id", ""))
         if not template or template.get("status") != "approved":
             return ""
+        body = _apply_template_edits(str(template.get("html", "")), node.get("template_edits"))
         return (pad + '<div className="studio-library-template" data-goks-node-id={' + node_id +
                 '} style={' + style + '} dangerouslySetInnerHTML={{__html: ' +
-                json.dumps(str(template.get("html", "")), ensure_ascii=True) + "}} />")
+                json.dumps(body, ensure_ascii=True) + "}} />")
     if node["type"] == "library_component":
         component = design_lib.get_component(node.get("library_component_id", ""))
         if not component or component.get("status") != "approved":

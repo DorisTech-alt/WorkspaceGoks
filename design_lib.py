@@ -457,6 +457,9 @@ font:var(--gk-text-md)/1.55 var(--gk-font-sans)}
 h1,h2,h3{line-height:1.25;margin:0 0 var(--gk-space-2)}
 :where(h1,h2,h3){text-wrap:balance;overflow-wrap:anywhere}
 :where(p,li){text-wrap:pretty}
+:where(a){color:var(--gk-color-accent)}
+:where(a[class]){color:inherit;text-decoration:none}
+:where(nav a){text-decoration:none}
 :where(input,select,textarea){font-family:inherit}
 :focus-visible{outline:3px solid var(--gk-color-accent);outline-offset:3px}
 @media(pointer:coarse){:where(button,select,input:not([type=checkbox],[type=radio])){min-height:44px}}
