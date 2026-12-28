@@ -441,40 +441,88 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
 
 <section id="academy" hidden aria-label="Learning Academy">
   <aside class="academy-sidebar">
-    <div class="academy-brand"><h2>Learn a Language</h2><p>Structured lessons for real-world skills.</p></div>
-    <div class="academy-total"><strong>Your learning progress</strong><span id="academy-overall-progress">0 lessons completed</span><div class="academy-progress"><i id="academy-overall-bar" style="width:0%"></i></div></div>
-    <label class="sr-only" for="academy-search">Search courses</label>
-    <input class="academy-search" id="academy-search" type="search" placeholder="Search courses…" autocomplete="off">
+    <div class="academy-brand">
+      <span class="academy-eyebrow">Goks Academy</span>
+      <h2>Learn a Language</h2>
+      <p>Structured courses, guided practice and assessed projects.</p>
+    </div>
+    <div class="academy-total">
+      <div class="academy-total-head"><strong>Overall progress</strong><span id="academy-overall-pct">0%</span></div>
+      <span id="academy-overall-progress">0 lessons completed</span>
+      <div class="academy-progress" role="progressbar" aria-label="Overall learning progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="academy-overall-bar" style="width:0%"></i></div>
+    </div>
+    <div class="academy-search-wrap">
+      <label class="sr-only" for="academy-search">Search courses and lessons</label>
+      <input class="academy-search" id="academy-search" type="search" placeholder="Search courses or lessons…" autocomplete="off">
+    </div>
+    <span class="academy-nav-title">Course catalog</span>
     <nav class="academy-course-list" id="academy-course-list" aria-label="Courses"></nav>
   </aside>
   <div class="academy-main">
-    <div class="academy-heading">
-      <div><h1 id="academy-course-title">Python programming</h1><p id="academy-course-summary"></p><p class="academy-muted" id="academy-course-count"></p></div>
-      <button class="mini" id="academy-back" type="button">Back to chat</button>
+    <header class="academy-heading">
+      <div class="academy-heading-copy">
+        <span class="academy-course-category" id="academy-course-category"></span>
+        <h1 id="academy-course-title">Python programming</h1>
+        <p id="academy-course-summary"></p>
+        <div class="academy-course-meta">
+          <span id="academy-course-count"></span>
+          <span id="academy-course-modules"></span>
+        </div>
+      </div>
+      <button class="mini academy-back" id="academy-back" type="button">Back to chat</button>
+    </header>
+    <div class="academy-course-strip">
+      <span class="academy-skills-label">Skills covered</span>
+      <div class="academy-skills" id="academy-skills"></div>
     </div>
-    <div class="academy-skills" id="academy-skills"></div>
     <div class="academy-layout">
-      <div class="academy-modules" id="academy-modules" aria-label="Course modules"></div>
+      <section class="academy-curriculum" aria-label="Course modules">
+        <div class="academy-curriculum-head"><h2>Curriculum</h2><span id="academy-module-count"></span></div>
+        <div class="academy-modules" id="academy-modules"></div>
+      </section>
       <article class="academy-lesson-panel" id="academy-lesson">
-        <header><div><p class="academy-module-label" id="academy-lesson-module"></p><h2 id="academy-lesson-title"></h2></div><div class="academy-actions"><button id="academy-download-notes" type="button">Download lesson notes</button><button id="academy-download-pack" type="button">Download course pack</button><button id="academy-download-formulas" type="button" hidden>Formula sheet</button><button class="primary" id="academy-mark-done" type="button">Mark lesson complete</button></div></header>
-        <section class="academy-block"><h3>In simple English</h3><p id="academy-lesson-simple"></p></section>
+        <header class="academy-lesson-head">
+          <div class="academy-lesson-heading">
+            <p class="academy-module-label" id="academy-lesson-module"></p>
+            <h2 id="academy-lesson-title"></h2>
+            <p class="academy-lesson-meta" id="academy-lesson-meta"></p>
+          </div>
+          <div class="academy-lesson-actions">
+            <details class="academy-materials">
+              <summary>Course materials</summary>
+              <div class="academy-materials-menu">
+                <button id="academy-download-notes" type="button">Download lesson notes</button>
+                <button id="academy-download-pack" type="button">Download course pack</button>
+                <button id="academy-download-formulas" type="button" hidden>Formula sheet</button>
+              </div>
+            </details>
+            <button class="primary" id="academy-mark-done" type="button">Mark lesson complete</button>
+          </div>
+        </header>
+        <section class="academy-block academy-block-lead"><h3>In simple English</h3><p id="academy-lesson-simple"></p></section>
         <section class="academy-block"><h3>Industry words you should know</h3><div class="academy-terms" id="academy-lesson-terms"></div></section>
-        <section class="academy-block"><h3>Code or worked example</h3><pre class="academy-code"><code id="academy-lesson-code"></code></pre></section>
-        <section class="academy-block"><h3>Practice this</h3><p id="academy-lesson-practice"></p></section>
+        <section class="academy-block">
+          <div class="academy-block-head"><h3>Code or worked example</h3><button class="academy-copy-btn" id="academy-copy-example" type="button">Copy example</button></div>
+          <pre class="academy-code"><code id="academy-lesson-code"></code></pre>
+        </section>
+        <section class="academy-block academy-callout"><h3>Practice this</h3><p id="academy-lesson-practice"></p></section>
         <section class="academy-block"><h3>Questions people may ask you</h3><ul class="academy-question-list" id="academy-lesson-questions"></ul></section>
 
-        <section class="academy-block academy-practice"><h3>Try it yourself</h3><p class="academy-muted">Edit the HTML, CSS or JavaScript. Run it in an isolated preview. The preview cannot access the app's files or login data.</p>
+        <section class="academy-block academy-workbench academy-practice">
+          <div class="academy-workbench-head"><div><h3>Try it yourself</h3><p class="academy-muted">Edit the HTML, CSS or JavaScript. Run it in an isolated preview. The preview cannot access the app's files or login data.</p></div><span class="academy-workbench-badge">Browser sandbox</span></div>
           <div class="academy-editor-grid">
             <label>HTML<textarea id="academy-editor-html" spellcheck="false" rows="7"></textarea></label>
             <label>CSS<textarea id="academy-editor-css" spellcheck="false" rows="7"></textarea></label>
             <label>JavaScript<textarea id="academy-editor-js" spellcheck="false" rows="7"></textarea></label>
           </div>
           <div class="academy-actions"><button class="primary" id="academy-run-code" type="button">Run preview</button><button id="academy-reset-code" type="button">Reset example</button><span id="academy-run-status" class="academy-muted" role="status">Preview is paused.</span></div>
-          <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+          <div class="academy-preview-frame">
+            <div class="academy-preview-bar"><span>Live preview</span><span>Restricted frame</span></div>
+            <iframe id="academy-code-preview" title="Your code preview" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+          </div>
         </section>
-        <section class="academy-block academy-python-practice" hidden>
-          <h3>Python coding practice</h3>
-          <p class="academy-muted">Start small: change one line, click Run Python, then read the result. Your code runs in a temporary Docker container, not inside the main app. It cannot use the internet or open your personal files.</p>
+        <section class="academy-block academy-workbench academy-python-practice" hidden>
+          <div class="academy-workbench-head"><div><h3>Python coding practice</h3><p class="academy-muted">Start small: change one line, click Run Python, then read the result. Your code runs in a temporary Docker container, not inside the main app. It cannot use the internet or open your personal files.</p></div><span class="academy-workbench-badge">Isolated runner</span></div>
           <details class="academy-python-setup">
             <summary>Set up Python practice (one-time setup)</summary>
             <ol><li>Install and start <strong>Docker Desktop</strong> on Windows.</li><li>Open the Goks project folder containing <code>Dockerfile.academy-python</code>.</li><li>Open PowerShell in that folder and run:</li></ol>
@@ -503,17 +551,27 @@ for number in range(1, 4):
           <div class="academy-python-output-head"><h4>Output</h4><span id="academy-python-exit" class="academy-exit-badge" hidden></span><button type="button" id="academy-copy-python-output" class="academy-copy-command">Copy output</button></div>
           <pre id="academy-python-output" class="academy-code" aria-live="polite"></pre>
         </section>
-        <section class="academy-block academy-sql-practice" hidden>
-          <h3>SQL practice</h3>
-          <p class="academy-muted">Use the sample database. Queries are read-only, limited to the sample tables and capped at 100 result rows. Changes to the app or your files are not possible here.</p>
+        <section class="academy-block academy-workbench academy-sql-practice" hidden>
+          <div class="academy-workbench-head"><div><h3>SQL practice</h3><p class="academy-muted">Use the sample database. Queries are read-only, limited to the sample tables and capped at 100 result rows. Changes to the app or your files are not possible here.</p></div><span class="academy-workbench-badge">Read-only database</span></div>
           <div class="academy-sql-schema"><strong>Sample tables</strong><span><code>employees</code>: employee_id, employee_name, department, city, salary</span><span><code>sales</code>: sale_id, employee_id, product_id, quantity, sale_date</span><span><code>products</code>: product_id, product_name, category, unit_price</span></div>
           <label class="academy-sql-label" for="academy-sql-editor">Your SQL query</label>
           <textarea id="academy-sql-editor" spellcheck="false" rows="8">SELECT employee_name, department, city FROM employees ORDER BY employee_name;</textarea>
           <div class="academy-actions"><button class="primary" id="academy-run-sql" type="button">Run query</button><button id="academy-reset-sql" type="button">Reset example</button><span id="academy-sql-status" class="academy-muted" role="status">Ready. The sample database is read-only.</span></div>
           <div id="academy-sql-results" class="academy-sql-results" aria-live="polite"></div>
         </section>
-        <section class="academy-block"><h3>Quick knowledge check</h3><div id="academy-quiz" class="academy-quiz"></div><p id="academy-quiz-result" class="academy-muted" role="status"></p></section>
-        <section class="academy-block"><h3>Practical projects</h3><p class="academy-muted">Build something real, then use the checklist to track your work.</p><div id="academy-projects" class="academy-projects"></div></section>
+        <section class="academy-block">
+          <div class="academy-block-head"><h3>Quick knowledge check</h3><span class="academy-block-note">Answers are explained after checking</span></div>
+          <div id="academy-quiz" class="academy-quiz"></div><p id="academy-quiz-result" class="academy-muted" role="status"></p>
+        </section>
+        <section class="academy-block">
+          <div class="academy-block-head"><h3>Practical projects</h3><span class="academy-block-note">Portfolio evidence</span></div>
+          <p class="academy-muted">Build something real, then use the checklist to track your work.</p>
+          <div id="academy-projects" class="academy-projects"></div>
+        </section>
+        <footer class="academy-lesson-footer" aria-label="Lesson navigation">
+          <button id="academy-prev-lesson" type="button"><span>Previous</span><strong id="academy-prev-lesson-title"></strong></button>
+          <button id="academy-next-lesson" type="button"><span>Next</span><strong id="academy-next-lesson-title"></strong></button>
+        </footer>
       </article>
     </div>
   </div>

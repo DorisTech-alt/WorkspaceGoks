@@ -114,5 +114,44 @@ class LearningAcademyTests(unittest.TestCase):
         self.assertIn('fetch("/api/academy/sql"', script)
         self.assertIn("Only SELECT queries", (ROOT / "academy_sql.py").read_text(encoding="utf-8"))
 
+    def test_academy_has_course_outline_lesson_navigation_and_materials_menu(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        css = (ROOT / "static" / "learning-academy.css").read_text(encoding="utf-8")
+        for element_id in (
+            "academy-course-category",
+            "academy-course-modules",
+            "academy-module-count",
+            "academy-lesson-meta",
+            "academy-copy-example",
+            "academy-prev-lesson",
+            "academy-next-lesson",
+            "academy-prev-lesson-title",
+            "academy-next-lesson-title",
+        ):
+            with self.subTest(element=element_id):
+                self.assertIn('id="' + element_id + '"', html)
+        for feature in (
+            "courseEntries",
+            "renderModules",
+            "restoreLocation",
+            "saveLocation",
+            "goLesson",
+            "workspacegoks:academy-location:v1",
+            "Success criteria",
+            "lessonView(entry,keepActivities)",
+        ):
+            with self.subTest(feature=feature):
+                self.assertIn(feature, script)
+        for class_name in (
+            ".academy-curriculum",
+            ".academy-lesson-meta",
+            ".academy-lesson-footer",
+            ".academy-materials-menu",
+            ".academy-project-kicker",
+        ):
+            with self.subTest(selector=class_name):
+                self.assertIn(class_name, css)
+
 if __name__ == "__main__":
     unittest.main()
