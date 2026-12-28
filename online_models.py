@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
+import model_tuning
 from paths import DATA
 
 FILE = DATA / "online_providers.json"
@@ -525,20 +526,73 @@ def _preserve_gemini_tool_metadata(provider):
     return host.endswith("googleapis.com") or "gemini" in host or "gemini" in name
 
 
+_TUNING_PARAMETER_NAMES = ("temperature", "top_p", "max_tokens", "max_output_tokens")
+_REJECTION_TOKENS = (
+    "unsupported", "not supported", "unknown parameter", "unrecognized",
+    "unexpected field", "extra field", "additional properties", "invalid parameter",
+    "not allowed", "not permitted", "does not support", "cannot be used",
+)
+
+
 def _parallel_tool_parameter_rejected(error: Exception) -> bool:
     detail = str(error).lower()
     if "parallel_tool_calls" not in detail:
         return False
-    return any(token in detail for token in (
-        "unsupported", "not supported", "unknown parameter", "unrecognized",
-        "unexpected field", "extra field", "additional properties", "invalid parameter",
-    ))
+    return any(token in detail for token in _REJECTION_TOKENS)
 
 
-async def stream_chat(model_ref, messages, tools=None):
+def _tuning_parameter_rejected(error: Exception) -> bool:
+    detail = str(error).lower()
+    if not any(name in detail for name in _TUNING_PARAMETER_NAMES):
+        return False
+    return any(token in detail for token in _REJECTION_TOKENS)
+
+
+def _has_tuning_parameters(payload: dict) -> bool:
+    return any(name in payload for name in _TUNING_PARAMETER_NAMES)
+
+
+def _payload_without_rejected_options(payload: dict, error: Exception):
+    """Return a copy without one rejected optional field group, or None."""
+    if payload.get("parallel_tool_calls") and _parallel_tool_parameter_rejected(error):
+        # Some OpenAI-compatible gateways implement function calling but
+        # reject this optional parallelism hint. Keep the full tool schema.
+        compatible = copy.deepcopy(payload)
+        compatible.pop("parallel_tool_calls", None)
+        return compatible
+    if _has_tuning_parameters(payload) and _tuning_parameter_rejected(error):
+        # Task auto-tuning is optional; a strict provider or reasoning model
+        # may reject temperature/top_p/output budgets. Keep messages and tools.
+        compatible = copy.deepcopy(payload)
+        for name in _TUNING_PARAMETER_NAMES:
+            compatible.pop(name, None)
+        return compatible
+    return None
+
+
+async def _post_with_compatibility_retry(provider, endpoint, payload):
+    try:
+        return await _post_provider(provider, endpoint, payload)
+    except RuntimeError as exc:
+        retry_payload = _payload_without_rejected_options(payload, exc)
+        if retry_payload is None:
+            raise
+    try:
+        return await _post_provider(provider, endpoint, retry_payload)
+    except RuntimeError as exc:
+        retry_again = _payload_without_rejected_options(retry_payload, exc)
+        if retry_again is None:
+            raise
+    return await _post_provider(provider, endpoint, retry_again)
+
+
+async def stream_chat(model_ref, messages, tools=None, auto_tune=True):
     """Call the selected protocol and emit one Ollama-shaped content/tool-call result."""
     provider, model = resolve_model(model_ref)
     tools = tools or []
+    parameters = model_tuning.online_parameters(
+        messages, api_mode=provider["api_mode"], tools=bool(tools), enabled=bool(auto_tune)
+    )
     if provider["api_mode"] == "responses":
         instructions, input_items = _responses_input(messages)
         payload = {"model": model, "input": input_items}
@@ -548,7 +602,8 @@ async def stream_chat(model_ref, messages, tools=None):
         if api_tools:
             payload["tools"] = api_tools
             payload["tool_choice"] = "auto"
-        data = await _post_provider(provider, "/responses", payload)
+        payload.update(parameters)
+        data = await _post_with_compatibility_retry(provider, "/responses", payload)
         message = _responses_response_message(data)
     else:
         payload = {
@@ -559,16 +614,8 @@ async def stream_chat(model_ref, messages, tools=None):
             payload["tools"] = tools
             payload["tool_choice"] = "auto"
             payload["parallel_tool_calls"] = True
-        try:
-            data = await _post_provider(provider, "/chat/completions", payload)
-        except RuntimeError as exc:
-            if not payload.get("parallel_tool_calls") or not _parallel_tool_parameter_rejected(exc):
-                raise
-            # Some OpenAI-compatible gateways implement function calling but
-            # reject this optional parallelism hint. Keep the full tool schema.
-            compatible_payload = copy.deepcopy(payload)
-            compatible_payload.pop("parallel_tool_calls", None)
-            data = await _post_provider(provider, "/chat/completions", compatible_payload)
+        payload.update(parameters)
+        data = await _post_with_compatibility_retry(provider, "/chat/completions", payload)
         message = _chat_response_message(data)
     yield {"message": message}
 
@@ -605,10 +652,13 @@ async def test_provider(provider_id):
     }
 
 
-def sync_chat(model_ref, messages, tools=None):
+def sync_chat(model_ref, messages, tools=None, auto_tune=True):
     """Synchronous one-turn adapter used by specialist workers for either provider protocol."""
     provider, model = resolve_model(model_ref)
     tools = tools or []
+    parameters = model_tuning.online_parameters(
+        messages, api_mode=provider["api_mode"], tools=bool(tools), enabled=bool(auto_tune)
+    )
     if provider["api_mode"] == "responses":
         instructions, input_items = _responses_input(messages)
         payload = {"model": model, "input": input_items}
@@ -628,31 +678,33 @@ def sync_chat(model_ref, messages, tools=None):
             payload["parallel_tool_calls"] = True
         endpoint = "/chat/completions"
         convert = _chat_response_message
+    payload.update(parameters)
     url = provider["base_url"].rstrip("/") + endpoint
     headers = {"Authorization": "Bearer " + provider["api_key"], "Content-Type": "application/json"}
-    try:
-        with httpx.Client(timeout=httpx.Timeout(connect=20, read=240, write=60, pool=30)) as client:
-            try:
-                response = client.post(url, headers=headers, json=payload)
-            except httpx.HTTPError:
+
+    def send(client, body):
+        response = client.post(url, headers=headers, json=body)
+        if response.status_code != 200:
+            detail = response.text[:1600]
+            raise RuntimeError(_provider_http_error_message(
+                response.status_code, detail, provider.get("api_key", "")
+            ))
+        return response
+
+    with httpx.Client(timeout=httpx.Timeout(connect=20, read=240, write=60, pool=30)) as client:
+        try:
+            response = send(client, payload)
+        except RuntimeError as exc:
+            retry_payload = _payload_without_rejected_options(payload, exc)
+            if retry_payload is None:
                 raise
-            if response.status_code != 200:
-                detail = response.text[:1600]
-                error = RuntimeError(_provider_http_error_message(
-                    response.status_code, detail, provider.get("api_key", "")
-                ))
-                if not payload.get("parallel_tool_calls") or not _parallel_tool_parameter_rejected(error):
-                    raise error
-                compatible_payload = copy.deepcopy(payload)
-                compatible_payload.pop("parallel_tool_calls", None)
-                response = client.post(url, headers=headers, json=compatible_payload)
-            if response.status_code != 200:
-                detail = response.text[:1600]
-                raise RuntimeError(_provider_http_error_message(
-                    response.status_code, detail, provider.get("api_key", "")
-                ))
-    except httpx.HTTPError:
-        raise
+            try:
+                response = send(client, retry_payload)
+            except RuntimeError as retry_error:
+                retry_again = _payload_without_rejected_options(retry_payload, retry_error)
+                if retry_again is None:
+                    raise
+                response = send(client, retry_again)
     try:
         return convert(response.json())
     except ValueError as exc:

@@ -32,6 +32,7 @@ import governance
 import model_manager
 import online_models
 import model_catalog
+import model_tuning
 import validation_engine
 import change_protection
 import remote_recovery
@@ -77,7 +78,7 @@ MAX_ROUNDS = 6        # max tool-calling rounds per message
 KEEP_MESSAGES = 20    # messages sent to the model (the full chat is still saved)
 NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image", "generate_video"}
 SETTINGS_FILE = ROOT / "settings.json"
-SETTINGS = {"scope": "workspace", "keep_vision": False, "memory_saver": False, "disabled_tools": []}   # scope always starts at workspace
+SETTINGS = {"scope": "workspace", "keep_vision": False, "memory_saver": False, "auto_tune": True, "disabled_tools": []}   # scope always starts at workspace
 try:
     SETTINGS.update({k: v for k, v in json.loads(SETTINGS_FILE.read_text("utf-8")).items() if k != "scope"})
 except (OSError, ValueError):
@@ -86,7 +87,12 @@ MCP = McpManager(ROOT / "mcp.json")
 
 
 def save_settings() -> None:
-    SETTINGS_FILE.write_text(json.dumps({k: SETTINGS[k] for k in ("keep_vision", "memory_saver", "disabled_tools")}), "utf-8")
+    SETTINGS_FILE.write_text(json.dumps({
+        "keep_vision": SETTINGS.get("keep_vision", False),
+        "memory_saver": SETTINGS.get("memory_saver", False),
+        "auto_tune": SETTINGS.get("auto_tune", True),
+        "disabled_tools": SETTINGS.get("disabled_tools", []),
+    }), "utf-8")
 
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -528,7 +534,10 @@ def describe_image(path: str, question: str = "Describe this image in detail.") 
 
 def ask_coder(task: str) -> str:
     """Second model: hand a coding task to the coder model."""
-    payload = {"model": CODER_MODEL, "stream": False, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m", "options": {"num_ctx": NUM_CTX},
+    options = model_tuning.options_for_task(
+        "coding", enabled=bool(SETTINGS.get("auto_tune", True)), fallback_ctx=NUM_CTX
+    )
+    payload = {"model": CODER_MODEL, "stream": False, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m", "options": options,
                "messages": [{"role": "system", "content": "You are an expert programmer. Reply with working code and brief notes."},
                             {"role": "user", "content": task}]}
     r = httpx.post(f"{OLLAMA}/api/chat", json=payload, timeout=900)
@@ -1150,8 +1159,9 @@ def save_session(sid: str) -> None:
     temporary.replace(target)
 
 
-def context(history: list) -> list:
-    rest = redact_payload(history[1:][-KEEP_MESSAGES:])
+def context(history: list, limit=None) -> list:
+    keep = KEEP_MESSAGES if limit is None else max(1, int(limit))
+    rest = redact_payload(history[1:][-keep:])
     while rest and rest[0]["role"] != "user":
         rest.pop(0)
     head = [{"role": "system", "content": redact_secrets(brain.build_system(SYSTEM, MCP.names()))}]
@@ -1233,12 +1243,14 @@ def validation_guarded_reply(content: str, projects=None) -> str:
 
 
 async def ollama_stream(model: str, messages: list, tools):
+    auto_tune = bool(SETTINGS.get("auto_tune", True))
     if model.startswith("online::"):
-        async for chunk in online_models.stream_chat(model, messages, tools):
+        async for chunk in online_models.stream_chat(model, messages, tools, auto_tune=auto_tune):
             yield chunk
         return
+    options = model_tuning.ollama_options(messages, tools=bool(tools), enabled=auto_tune, fallback_ctx=NUM_CTX)
     payload = {"model": model, "messages": messages, "stream": True, "keep_alive": 0 if SETTINGS.get("memory_saver") else "2m",
-               "options": {"num_ctx": NUM_CTX}}
+               "options": options}
     if tools:
         payload["tools"] = tools
     async with httpx.AsyncClient(timeout=None) as c:
@@ -1265,13 +1277,22 @@ async def run_chat(sid: str, text: str, model: str, images: list):
         history.append({"role": "user", "content": text})
         save_session(sid)
 
+        auto_tune = bool(SETTINGS.get("auto_tune", True))
+        profile = model_tuning.profile_for_messages(history, enabled=auto_tune, has_images=bool(images))
+        max_rounds = profile.get("max_rounds") or MAX_ROUNDS
+        keep_messages = profile.get("keep_messages") or KEEP_MESSAGES
+        if auto_tune and profile.get("label"):
+            yield ev("status", text=(
+                f"Auto-tuned for {profile['label']} · {profile['num_ctx'] // 1024}K context"
+                f" · up to {max_rounds} tool rounds"
+            ))
         use_tools = True
         validation_projects = {str(WORKSPACE.resolve())}
         final_answered = False
-        for _ in range(MAX_ROUNDS):
+        for _ in range(max_rounds):
             content, calls, provider_message, provider_items = "", [], None, None
             try:
-                async for chunk in ollama_stream(model, context(history), active_tools() if use_tools else None):
+                async for chunk in ollama_stream(model, context(history, keep_messages), active_tools() if use_tools else None):
                     msg = chunk.get("message", {})
                     if msg.get("content"):
                         content += msg["content"]
@@ -1419,7 +1440,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
             # mid-task with no reply.
             try:
                 wrap_content = ""
-                async for chunk in ollama_stream(model, context(history), None):
+                async for chunk in ollama_stream(model, context(history, keep_messages), None):
                     msg = chunk.get("message", {})
                     if msg.get("content"):
                         wrap_content += msg["content"]
@@ -1750,6 +1771,8 @@ async def settings(request: Request):
         SETTINGS["keep_vision"] = bool(b["keep_vision"])
     if "memory_saver" in b:
         SETTINGS["memory_saver"] = bool(b["memory_saver"])
+    if "auto_tune" in b:
+        SETTINGS["auto_tune"] = bool(b["auto_tune"])
     if isinstance(b.get("disabled_tools"), list):
         SETTINGS["disabled_tools"] = [str(x) for x in b["disabled_tools"]]
     save_settings()

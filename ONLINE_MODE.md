@@ -30,6 +30,17 @@ For other gateways, choose the protocol they document. Custom providers can use 
 
 Free access is provider/account/model dependent and quota limited. Google AI Studio, Groq and OpenRouter advertise free tiers; OpenRouter's :free model IDs have rate limits and the free catalogue changes. Cerebras and NVIDIA access may be trial/prototyping or account-tier limited; SambaNova availability and limits are account-specific. A provider preset does not guarantee free usage or function-calling support. Google evaluates free-tier eligibility per account/project, so some projects may be ineligible. Mistral's current Free mode includes no API inference usage, so it is not listed as a free API preset (a paid Mistral API key can still be added as a custom provider). Check each provider's current dashboard before relying on it.
 
+## Task auto-tuning
+
+Goks automatically tunes model runtime settings for the type of request: everyday chat, coding and debugging, data analysis, reasoning and maths, research and current events, writing, planning, or long-document analysis. The task is inferred from the recent messages and read-only tool activity; no extra content is sent to the provider.
+
+- Local Ollama models receive a task-specific context window (never above 8192 tokens), temperature, top_p and output budget.
+- Online models receive matching temperature, top_p and output-token budgets (never above 2048 tokens) in either the Chat Completions or Responses protocol.
+- Tool-enabled requests keep a lower temperature for reliable tool calls, and research/coding/planning tasks allow more tool rounds while writing uses fewer.
+- If an online provider rejects an optional tuning field, Goks retries without the tuning fields while keeping the tools and conversation intact.
+
+Turn **Auto-tune by task** off under **Skills, knowledge, settings → Models → Storage & performance** to use fixed default settings.
+
 ## Online tool execution
 
 Online models receive the current active Goks tools, including file inspection/editing, project checks, web research, design tools, MCP connections, image generation when configured, and run_subagents. The exact set respects the user's enabled/disabled tool settings and available local integrations.
