@@ -1305,8 +1305,8 @@ function toolCard(e){
   const c = el('div', 'tool lvl' + level); c.dataset.id = e.id;
   c.dataset.tool = e.name;
   const head = el('div', 'head');
-  head.append(el('span', 'level', 'Level ' + level + ' \u00b7 ' + (v.level_label || 'Read only')),
-              el('span', 'state', e.needs_approval ? 'Waiting for you' : 'Running'));
+  head.append(el('span', 'level', v.level_label || 'Read-only'),
+              el('span', 'state', e.needs_approval ? 'Awaiting your approval' : 'Running'));
   c.append(head, el('div', 'headline', v.headline || e.name));
   if(e.name==='generate_image' && !e.needs_approval) head.querySelector('.state').textContent='Creating image…';
   const a = e.args || {};

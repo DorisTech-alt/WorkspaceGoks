@@ -982,7 +982,7 @@ def design_propose(name: str, title: str, category: str, purpose: str, html: str
     return "Saved as a proposal. The user must approve it in the Design library before it becomes part of the library." + note
 
 
-LEVEL_LABELS = {1: "Read only", 2: "Safe development command", 3: "File edit", 4: "Packages or network", 5: "Deploy, delete or system change"}
+LEVEL_LABELS = {1: "Read-only", 2: "Safe command", 3: "File change", 4: "Network / install", 5: "High-impact"}
 _RISKY = re.compile(r"\b(rm|del|erase|rmdir|rd|format|shutdown|reg|deploy|publish|remove-item|clear-content|uninstall|sudo|mkfs|diskpart|bcdedit)\b|drop\s+table|git\s+push|git\s+reset\s+--hard|db\s+push|terraform\s+destroy|kubectl\s+delete|docker\s+system\s+prune|sc\s+delete", re.I)
 _NETWORK = re.compile(r"\b(npm|pnpm|yarn|pip3?|winget|choco|cargo|apt|brew|go)\s+(install|add|i|get)\b|pub\s+(add|get)|\b(curl|wget|invoke-webrequest|invoke-restmethod)\b|git\s+(clone|pull|fetch)|docker\s+pull|ollama\s+pull|huggingface-cli\s+download", re.I)
 
