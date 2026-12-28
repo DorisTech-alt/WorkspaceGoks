@@ -1267,6 +1267,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
 
         use_tools = True
         validation_projects = {str(WORKSPACE.resolve())}
+        final_answered = False
         for _ in range(MAX_ROUNDS):
             content, calls, provider_message, provider_items = "", [], None, None
             try:
@@ -1308,6 +1309,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 save_session(sid)
                 if safe_content:
                     yield ev("token", text=safe_content)
+                final_answered = True
                 break
 
             batch_validation_ids = set()
@@ -1410,6 +1412,24 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 assistant["content"] = safe_content
                 if safe_content:
                     yield ev("token", text=safe_content)
+        if not final_answered:
+            # The tool-calling budget ran out before the model produced a closing
+            # answer. Make one final tools-free pass so the conversation ends with a
+            # clear summary of what was done and what is left, instead of cutting off
+            # mid-task with no reply.
+            try:
+                wrap_content = ""
+                async for chunk in ollama_stream(model, context(history), None):
+                    msg = chunk.get("message", {})
+                    if msg.get("content"):
+                        wrap_content += msg["content"]
+                if wrap_content.strip():
+                    safe_content = validation_guarded_reply(wrap_content.strip(), validation_projects)
+                    history.append({"role": "assistant", "content": safe_content})
+                    save_session(sid)
+                    yield ev("token", text=safe_content)
+            except Exception as wrap_error:
+                yield ev("notice", text="I ran out of tool steps for this message. " + redact_secrets(str(wrap_error))[:200])
         yield ev("done")
     finally:
         save_session(sid)
