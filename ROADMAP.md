@@ -1,6 +1,7 @@
 # Goks Product Roadmap
 
-Last updated: 2026-12-26  
+Last updated: 2026-12-28
+
 Tracking issue: [#33 — Finish Goks QA integration and remaining upgrades](https://github.com/DorisTech-alt/WorkspaceGoks/issues/33)
 
 This roadmap is the working plan, not a release promise. Status refers to the actual GitHub target branch; work merged into the QA branch is not yet shipped on `main`.
@@ -14,6 +15,10 @@ The QA integration branch is merged into `main`. The remaining gate is release v
 1. **Model Store / Ollama overview** — [PR #32](https://github.com/DorisTech-alt/WorkspaceGoks/pull/32) merged into `qa/workspacegoks-completion` and now included on `main`.
 2. **QA-to-main completion** — [PR #16](https://github.com/DorisTech-alt/WorkspaceGoks/pull/16) merged into `main` at commit `74ab642` after all required checks passed on head `423433a` (Python/browser, Windows installer, Android API 26 and 35 install/launch, APK, Flutter, and the Studio/chat site smoke). The QA branch and `main` had unrelated histories; `main` was merged into QA (`423433a`) to resolve the conflict while keeping all QA content.
 3. **Release verification** — verify the main commit `74ab642` build artifacts, Windows install/launch, and Android install/launch on API 26 and API 35. Run smoke tests for chat, providers/tools, image/video generation, Learning Academy, Model Store and Visual Studio. Live image/video provider generation still requires a configured provider and real credentials; it is not covered by CI.
+
+## Completed on main after QA integration
+
+- [PR #45](https://github.com/DorisTech-alt/WorkspaceGoks/pull/45) — **Visual Studio easy start and template editing.** Added the first-open start panel with quick actions, a searchable/category template gallery and starter projects; inline canvas text editing with sanitized rich-text edits, cancel/save, undo and a template properties panel (reset, choose, duplicate, delete); Birthday invitation and Wedding invitation templates (31 approved templates total); shared anchor reset; starter projects now open the code editor and live preview automatically. Merged at `ca9b9c8` after all seven required checks passed on exact head `57e55bb`: Quality checks (python-and-browser, Flutter starter analysis and widget tests, Android compatibility build, Android 26 and Android 35 install/launch), Android companion APK and Windows installer. Local evidence: 221 unit tests, markup audit, `node --check`, site/chat smoke, manual Chromium VDS checks across all 31 templates and 1440/768/375 layouts. Evidence recorded on [issue #33](https://github.com/DorisTech-alt/WorkspaceGoks/issues/33#issuecomment-8146099363).
 
 ## Next — safety and release readiness
 
