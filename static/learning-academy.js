@@ -88,20 +88,88 @@ modules:[{title:"SQL foundations",lessons:[
 {title:"Join related tables",simple:"A JOIN combines rows from related tables. An INNER JOIN keeps matching rows. A LEFT JOIN keeps every row from the left table and adds matching data from the right table when it exists.",terms:[["JOIN","Combines rows from two or more tables."],["INNER JOIN","Returns rows with a match on both sides."],["LEFT JOIN","Keeps every left-side row, even when no right-side match exists."],["Join key","The columns used to match related records."]],code:"SELECT employees.employee_name, sales.sale_date, products.product_name, sales.quantity\nFROM sales\nINNER JOIN employees ON sales.employee_id = employees.employee_id\nINNER JOIN products ON sales.product_id = products.product_id\nORDER BY sales.sale_date;",practice:"Join sales to employees and show each employee's sales count. Check that your joins do not multiply rows unexpectedly.",questions:["What happens to unmatched rows in an INNER JOIN?","Why should you check row counts after a JOIN?"]}
 ]}]});
 const storageKey="workspacegoks:learning-progress:v1";
+const locationKey="workspacegoks:academy-location:v1";
 let progress={},activeCourse="python",activeLesson="",searchTerm="";
 try{progress=JSON.parse(localStorage.getItem(storageKey)||"{}")||{};}catch(_){}
+const courseEntries=c=>c.modules.flatMap((m,moduleIndex)=>m.lessons.map((lesson,lessonIndex)=>({course:c,module:m,moduleIndex,lesson,lessonIndex})));
 const allLessons=()=>courses.flatMap(c=>c.modules.flatMap(m=>m.lessons.map(l=>({course:c,module:m,lesson:l}))));
 const key=(c,l)=>c.id+":"+l.title;
 const done=(c,l)=>!!progress[key(c,l)];
 const stats=c=>{const a=c.modules.flatMap(m=>m.lessons);return {total:a.length,done:a.filter(l=>done(c,l)).length};};
 const current=()=>courses.find(c=>c.id===activeCourse)||courses[0];
-const find=(cid,title)=>{const c=courses.find(x=>x.id===cid);if(!c)return null;for(const m of c.modules){const l=m.lessons.find(x=>x.title===title);if(l)return {course:c,module:m,lesson:l};}return null;};
+const find=(cid,title)=>{const c=courses.find(x=>x.id===cid);if(!c)return null;return courseEntries(c).find(e=>e.lesson.title===title)||null;};
 function save(){try{localStorage.setItem(storageKey,JSON.stringify(progress));}catch(_){}}
-function list(){const q=searchTerm.trim().toLowerCase();const matches=courses.filter(c=>(c.title+" "+c.category+" "+c.summary+" "+c.skills.join(" ")).toLowerCase().includes(q));$("academy-course-list").innerHTML=matches.map(c=>{const s=stats(c);return '<button class="academy-course '+(c.id===activeCourse?'is-active':'')+'" type="button" data-course="'+esc(c.id)+'" aria-pressed="'+(c.id===activeCourse)+'"><span class="academy-course-top"><strong>'+esc(c.title)+'</strong><span>'+s.done+'/'+s.total+'</span></span><span class="academy-course-meta">'+esc(c.category)+'</span><span class="academy-progress"><i style="width:'+(s.total?s.done/s.total*100:0)+'%"></i></span></button>';}).join("")||'<p class="academy-muted">No courses match that search.</p>';}
-function lessonView(entry){const c=entry.course,m=entry.module,l=entry.lesson; renderActivities(entry);$("academy-lesson-title").textContent=l.title;$("academy-lesson-module").textContent=m.title;$("academy-lesson-simple").textContent=l.simple;$("academy-lesson-terms").innerHTML=l.terms.map(t=>'<div class="academy-term"><strong>'+esc(t[0])+'</strong><span>'+esc(t[1])+'</span></div>').join("");$("academy-lesson-code").textContent=l.code;$("academy-lesson-practice").textContent=l.practice;$("academy-lesson-questions").innerHTML=l.questions.map(q=>'<li>'+esc(q)+'</li>').join("");$("academy-mark-done").textContent=done(c,l)?"Completed ✓":"Mark lesson complete";$("academy-mark-done").setAttribute("aria-pressed",String(done(c,l)));document.querySelectorAll(".academy-lesson").forEach(b=>b.classList.toggle("is-active",b.dataset.lesson===l.title));}
-function courseView(){const c=current(),s=stats(c);$("academy-course-title").textContent=c.title;$("academy-course-summary").textContent=c.summary;$("academy-course-count").textContent=s.done+" of "+s.total+" lessons completed";$("academy-download-formulas").hidden=!c.formulas;$("academy-skills").innerHTML=c.skills.map(x=>"<span>"+esc(x)+"</span>").join("");$("academy-modules").innerHTML=c.modules.map((m,i)=>'<section class="academy-module"><h3><span>Module '+(i+1)+'</span>'+esc(m.title)+'</h3><div class="academy-lesson-list">'+m.lessons.map(l=>'<button type="button" class="academy-lesson '+(l.title===activeLesson?'is-active':'')+(done(c,l)?' is-done':'')+'" data-lesson="'+esc(l.title)+'"><span class="academy-lesson-check">'+(done(c,l)?'✓':'○')+'</span><span>'+esc(l.title)+'</span><span class="academy-lesson-arrow">›</span></button>').join("")+'</div></section>').join("");const entry=find(c.id,activeLesson)||find(c.id,c.modules[0].lessons[0].title);if(entry){activeLesson=entry.lesson.title;lessonView(entry);}}
-function render(){list();courseView();const a=allLessons(),d=a.filter(x=>done(x.course,x.lesson)).length;$("academy-overall-progress").textContent=d+" of "+a.length+" lessons completed";$("academy-overall-bar").style.width=(a.length?d/a.length*100:0)+"%";}
-function setCourse(id){activeCourse=id;activeLesson=courses.find(c=>c.id===id).modules[0].lessons[0].title;render();}
+function saveLocation(){try{localStorage.setItem(locationKey,JSON.stringify({course:activeCourse,lesson:activeLesson}));}catch(_){}}
+function restoreLocation(){try{const saved=JSON.parse(localStorage.getItem(locationKey)||"null");if(saved&&find(saved.course,saved.lesson)){activeCourse=saved.course;activeLesson=saved.lesson;return true;}}catch(_){}return false;}
+function list(){
+  const q=searchTerm.trim().toLowerCase();
+  const matches=courses.filter(c=>{
+    const text=[c.title,c.category,c.summary,c.skills.join(" "),...c.modules.flatMap(m=>[m.title,...m.lessons.flatMap(l=>[l.title,l.simple])])].join(" ").toLowerCase();
+    return text.includes(q);
+  });
+  const groups=new Map();
+  matches.forEach(c=>{if(!groups.has(c.category))groups.set(c.category,[]);groups.get(c.category).push(c);});
+  $("academy-course-list").innerHTML=[...groups.entries()].map(([category,items])=>'<div class="academy-course-group"><span class="academy-course-group-label">'+esc(category)+'</span>'+items.map(c=>{
+    const s=stats(c),pct=s.total?Math.round(s.done/s.total*100):0;
+    return '<button class="academy-course '+(c.id===activeCourse?'is-active':'')+'" type="button" data-course="'+esc(c.id)+'" aria-pressed="'+(c.id===activeCourse)+'"><span class="academy-course-top"><strong>'+esc(c.title)+'</strong><span>'+pct+'%</span></span><span class="academy-course-meta">'+s.done+' of '+s.total+' lessons</span><span class="academy-progress"><i style="width:'+pct+'%"></i></span></button>';
+  }).join("")+'</div>').join("")||'<p class="academy-muted">No courses or lessons match that search.</p>';
+}
+function lessonView(entry,keepActivities){
+ const c=entry.course,m=entry.module,l=entry.lesson;
+ if(!keepActivities)renderActivities(entry);
+ const entries=courseEntries(c),position=entries.findIndex(e=>e.lesson.title===l.title);
+ const wordCount=[l.simple,l.practice,l.code,(l.terms||[]).map(t=>t[0]+" "+t[1]).join(" "),(l.questions||[]).join(" ")].join(" ").trim().split(/\s+/).length;
+ const minutes=Math.max(1,Math.round(wordCount/180));
+ $("academy-lesson-title").textContent=l.title;
+ $("academy-lesson-module").textContent="Module "+(entry.moduleIndex+1)+" · "+m.title;
+ $("academy-lesson-meta").textContent="Lesson "+(position+1)+" of "+entries.length+" · "+minutes+" min read";
+ $("academy-lesson-simple").textContent=l.simple;
+ $("academy-lesson-terms").innerHTML=l.terms.map(t=>'<div class="academy-term"><strong>'+esc(t[0])+'</strong><span>'+esc(t[1])+'</span></div>').join("");
+ $("academy-lesson-code").textContent=l.code;
+ $("academy-lesson-practice").textContent=l.practice;
+ $("academy-lesson-questions").innerHTML=l.questions.map(q=>'<li>'+esc(q)+'</li>').join("");
+ const mark=$("academy-mark-done"),complete=done(c,l);
+ mark.textContent=complete?"Completed ✓":"Mark lesson complete";
+ mark.setAttribute("aria-pressed",String(complete));
+ mark.classList.toggle("is-done",complete);
+ const prev=entries[position-1],next=entries[position+1],prevBtn=$("academy-prev-lesson"),nextBtn=$("academy-next-lesson");
+ prevBtn.disabled=!prev; nextBtn.disabled=!next;
+ prevBtn.dataset.lesson=prev?prev.lesson.title:"";
+ nextBtn.dataset.lesson=next?next.lesson.title:"";
+ $("academy-prev-lesson-title").textContent=prev?prev.lesson.title:"Start of course";
+ $("academy-next-lesson-title").textContent=next?next.lesson.title:"End of course";
+ document.querySelectorAll(".academy-lesson").forEach(b=>{
+  const active=b.dataset.lesson===l.title;
+  b.classList.toggle("is-active",active);
+  if(active)b.setAttribute("aria-current","true");else b.removeAttribute("aria-current");
+ });
+ const materials=document.querySelector(".academy-materials"); if(materials)materials.open=false;
+ $("academy-copy-example").textContent="Copy example";
+}
+function renderModules(c){
+ $("academy-modules").innerHTML=c.modules.map((m,i)=>{
+  const completed=m.lessons.filter(l=>done(c,l)).length,percent=m.lessons.length?completed/m.lessons.length*100:0;
+  return '<section class="academy-module"><div class="academy-module-head"><div><span class="academy-module-kicker">Module '+(i+1)+'</span><h3>'+esc(m.title)+'</h3></div><span class="academy-module-count">'+completed+'/'+m.lessons.length+'</span></div><span class="academy-module-bar"><i style="width:'+percent+'%"></i></span><div class="academy-lesson-list">'+m.lessons.map(l=>{
+   const isActive=l.title===activeLesson,isDone=done(c,l);
+   return '<button type="button" class="academy-lesson '+(isActive?'is-active ':'')+(isDone?'is-done':'')+'" data-lesson="'+esc(l.title)+'"'+(isActive?' aria-current="true"':'')+'><span class="academy-lesson-check">'+(isDone?'✓':'')+'</span><span class="academy-lesson-label">'+esc(l.title)+'</span><span class="academy-lesson-arrow">›</span></button>';
+  }).join("")+'</div></section>';
+ }).join("");
+}
+function courseView(keepActivities){
+ const c=current(),s=stats(c);
+ $("academy-course-category").textContent=c.category;
+ $("academy-course-title").textContent=c.title;
+ $("academy-course-summary").textContent=c.summary;
+ $("academy-course-count").textContent=s.done+" of "+s.total+" lessons completed";
+ $("academy-course-modules").textContent=c.modules.length+" module"+(c.modules.length===1?"":"s");
+ $("academy-module-count").textContent=c.modules.length+" module"+(c.modules.length===1?"":"s")+" · "+s.total+" lessons";
+ $("academy-download-formulas").hidden=!c.formulas;
+ $("academy-skills").innerHTML=c.skills.map(x=>"<span>"+esc(x)+"</span>").join("");
+ const entry=find(c.id,activeLesson)||find(c.id,c.modules[0].lessons[0].title);
+ if(entry){activeLesson=entry.lesson.title;renderModules(c);lessonView(entry,keepActivities);}
+}
+function render(keepActivities){list();courseView(keepActivities);const a=allLessons(),d=a.filter(x=>done(x.course,x.lesson)).length,percent=a.length?Math.round(d/a.length*100):0;$("academy-overall-progress").textContent=d+" of "+a.length+" lessons completed";$("academy-overall-pct").textContent=percent+"%";$("academy-overall-bar").style.width=percent+"%";const bar=document.querySelector(".academy-total .academy-progress");if(bar)bar.setAttribute("aria-valuenow",String(percent));saveLocation();}
+function setCourse(id){const c=courses.find(x=>x.id===id);if(!c)return;activeCourse=id;activeLesson=c.modules[0].lessons[0].title;searchTerm="";$("academy-search").value="";render();}
 function saveMarkdown(filename,body){const url=URL.createObjectURL(new Blob([body],{type:"text/markdown;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function lessonMarkdown(e){const l=e.lesson;return "## "+l.title+"\n\n### Simple explanation\n"+l.simple+"\n\n### Industry terms\n"+l.terms.map(t=>"- **"+t[0]+":** "+t[1]).join("\n")+"\n\n### Example\n\n"+l.code+"\n\n### Practice\n"+l.practice+"\n\n### Questions you may be asked\n"+l.questions.map(q=>"- "+q).join("\n")+"\n";}
 function download(){const e=find(activeCourse,activeLesson);if(!e)return;saveMarkdown(e.course.id+"-"+e.lesson.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".md","# "+e.lesson.title+"\n\nCourse: "+e.course.title+"\nModule: "+e.module.title+"\n\n"+lessonMarkdown(e));}
@@ -157,10 +225,12 @@ function renderProjectCards(course, projects, saved) {
     const complete=document.createElement("input"); complete.type="checkbox"; complete.dataset.project=String(index);
     complete.checked=!!saved["project:"+course.id+":"+index];
     const summary=document.createElement("span");
+    const kicker=document.createElement("span"); kicker.className="academy-project-kicker"; kicker.textContent="Project "+(index+1);
     const title=document.createElement("strong"); title.textContent=project[0];
     const description=document.createElement("small"); description.textContent=project[1];
-    summary.append(title,description); completeLabel.append(complete,summary); card.append(completeLabel);
+    summary.append(kicker,title,description); completeLabel.append(complete,summary); card.append(completeLabel);
     const rubric=document.createElement("div"); rubric.className="academy-rubric";
+    const rubricTitle=document.createElement("p"); rubricTitle.className="academy-rubric-title"; rubricTitle.textContent="Success criteria"; rubric.append(rubricTitle);
     (projectRubrics[course.id]?.[index]||[]).forEach((criterion,criterionIndex)=>{
       const label=document.createElement("label"), box=document.createElement("input");
       box.type="checkbox"; box.dataset.rubric=index+":"+criterionIndex;
@@ -331,34 +401,77 @@ function runStudentPreview(){
  localStorage.setItem(draftKey,JSON.stringify(saved));
 }
 
-function init(){if(!$("academy"))return;activeLesson=courses[0].modules[0].lessons[0].title;$("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});$("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});$("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b){activeLesson=b.dataset.lesson;courseView();}});$("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render();});$("academy-download-notes").addEventListener("click",download);$("academy-download-pack").addEventListener("click",downloadCoursePack);$("academy-download-formulas").addEventListener("click",downloadFormulaSheet);$("academy-run-code").addEventListener("click",runStudentPreview);$("academy-run-sql").addEventListener("click",runSqlPractice);$("academy-run-python").addEventListener("click",runPythonPractice);$("academy-check-python").addEventListener("click",refreshPythonStatus);$("academy-copy-build").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .");$("academy-python-status").textContent="Build command copied.";}catch(_){$("academy-python-status").textContent="Copy is unavailable. Select and copy the command shown above.";}});$("academy-reset-python").addEventListener("click",()=>{const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");delete saved["python:"+activeCourse];localStorage.setItem(draftKey,JSON.stringify(saved));const entry=find(activeCourse,activeLesson);if(entry)renderActivities(entry);$("academy-python-output").textContent="";});$("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});$("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});$("academy-quiz").addEventListener("click",e=>{
-  if(e.target.id!=="academy-check-quiz")return;
- const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
- let score=0;
- const feedback=qs.map((q,i)=>{
-  const selected=document.querySelector("input[name=academy-q-"+i+"]:checked");
-  const correct=!!selected&&Number(selected.value)===q[4];
-  if(correct)score++;
-  const answer=[q[1],q[2],q[3]].filter(Boolean)[q[4]];
-  const item=document.createElement("li"); item.className=correct?"is-correct":"is-incorrect";
-  const heading=document.createElement("strong"); heading.textContent=correct?"Correct":"Review this answer";
-  const detail=document.createElement("span"); detail.textContent=explanations[i]||("Correct answer: "+answer);
-  item.append(heading,detail); return item;
- });
- const scores=JSON.parse(localStorage.getItem(quizScoreKey)||"{}"), previous=scores[activeCourse];
- scores[activeCourse]={latest:score,total:qs.length,best:Math.max(score,previous?.best||0)};
- localStorage.setItem(quizScoreKey,JSON.stringify(scores));
- $("academy-quiz-result").textContent="Score: "+score+" of "+qs.length+". Best: "+scores[activeCourse].best+" of "+qs.length+".";
- let panel=$("academy-quiz-feedback");
- if(!panel){panel=document.createElement("ol");panel.id="academy-quiz-feedback";panel.className="academy-quiz-feedback";$("academy-quiz").append(panel);}
- panel.replaceChildren(...feedback);
-});$("academy-projects").addEventListener("change",e=>{
- if(!e.target.matches("[data-project],[data-rubric],[data-evidence]"))return;
+function revealLessonPanel(){
+ if(window.matchMedia&&window.matchMedia("(max-width:1040px)").matches){const panel=$("academy-lesson");if(panel)panel.scrollIntoView({block:"start"});}
+}
+function goLesson(title){
+ if(!title)return;
+ activeLesson=title;saveLocation();courseView();revealLessonPanel();
+}
+async function copyCodeExample(){
+ const button=$("academy-copy-example"),text=$("academy-lesson-code").textContent;
+ try{
+  if(window.GoksClipboard?.copy){const copied=await window.GoksClipboard.copy(text);if(!copied)throw new Error("copy failed");}
+  else await navigator.clipboard.writeText(text);
+  button.textContent="Copied ✓";
+ }catch(_){button.textContent="Copy unavailable";}
+ setTimeout(()=>{button.textContent="Copy example";},1800);
+}
+function saveProjectField(target){
  const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");
- if(e.target.matches("[data-project]"))saved["project:"+activeCourse+":"+e.target.dataset.project]=e.target.checked;
- else if(e.target.matches("[data-rubric]")){const parts=e.target.dataset.rubric.split(":");saved["rubric:"+activeCourse+":"+parts[0]+":"+parts[1]]=e.target.checked;}
- else saved["evidence:"+activeCourse+":"+e.target.dataset.evidence]=e.target.value;
+ if(target.matches("[data-project]"))saved["project:"+activeCourse+":"+target.dataset.project]=target.checked;
+ else if(target.matches("[data-rubric]")){const parts=target.dataset.rubric.split(":");saved["rubric:"+activeCourse+":"+parts[0]+":"+parts[1]]=target.checked;}
+ else saved["evidence:"+activeCourse+":"+target.dataset.evidence]=target.value;
  localStorage.setItem(draftKey,JSON.stringify(saved));
-});initPythonPanel();render();}
+}
+function init(){
+ if(!$("academy"))return;
+ if(!restoreLocation())activeLesson=courses[0].modules[0].lessons[0].title;
+ $("academy-search").addEventListener("input",e=>{searchTerm=e.target.value;list();});
+ $("academy-course-list").addEventListener("click",e=>{const b=e.target.closest("[data-course]");if(b)setCourse(b.dataset.course);});
+ $("academy-modules").addEventListener("click",e=>{const b=e.target.closest("[data-lesson]");if(b)goLesson(b.dataset.lesson);});
+ $("academy-prev-lesson").addEventListener("click",e=>goLesson(e.currentTarget.dataset.lesson));
+ $("academy-next-lesson").addEventListener("click",e=>goLesson(e.currentTarget.dataset.lesson));
+ $("academy-mark-done").addEventListener("click",()=>{const e=find(activeCourse,activeLesson);if(!e)return;const k=key(e.course,e.lesson);if(progress[k])delete progress[k];else progress[k]=true;save();render(true);});
+ $("academy-download-notes").addEventListener("click",download);
+ $("academy-download-pack").addEventListener("click",downloadCoursePack);
+ $("academy-download-formulas").addEventListener("click",downloadFormulaSheet);
+ $("academy-copy-example").addEventListener("click",copyCodeExample);
+ document.querySelectorAll(".academy-materials-menu button").forEach(btn=>btn.addEventListener("click",()=>{const details=btn.closest(".academy-materials");if(details)details.open=false;}));
+ $("academy-run-code").addEventListener("click",runStudentPreview);
+ $("academy-run-sql").addEventListener("click",runSqlPractice);
+ $("academy-run-python").addEventListener("click",runPythonPractice);
+ $("academy-check-python").addEventListener("click",refreshPythonStatus);
+ $("academy-copy-build").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("docker build -f Dockerfile.academy-python -t workspacegoks-academy-python:3.12 .");$("academy-python-status").textContent="Build command copied.";}catch(_){$("academy-python-status").textContent="Copy is unavailable. Select and copy the command shown above.";}});
+ $("academy-reset-python").addEventListener("click",()=>{const saved=JSON.parse(localStorage.getItem(draftKey)||"{}");delete saved["python:"+activeCourse];localStorage.setItem(draftKey,JSON.stringify(saved));const entry=find(activeCourse,activeLesson);if(entry)renderActivities(entry);$("academy-python-output").textContent="";});
+ $("academy-reset-sql").addEventListener("click",()=>{$("academy-sql-editor").value="SELECT employee_name, department, city FROM employees ORDER BY employee_name;";$("academy-sql-results").replaceChildren();$("academy-sql-status").textContent="Example restored. Run it to see the result.";});
+ $("academy-reset-code").addEventListener("click",()=>{ $("academy-editor-html").value=starter.html;$("academy-editor-css").value=starter.css;$("academy-editor-js").value=starter.js;runStudentPreview();});
+ $("academy-quiz").addEventListener("click",e=>{
+  if(e.target.id!=="academy-check-quiz")return;
+  const qs=quizBank[activeCourse]||[], explanations=quizExplanations[activeCourse]||[];
+  let score=0;
+  const feedback=qs.map((q,i)=>{
+   const selected=document.querySelector("input[name=academy-q-"+i+"]:checked");
+   const correct=!!selected&&Number(selected.value)===q[4];
+   if(correct)score++;
+   const answer=[q[1],q[2],q[3]].filter(Boolean)[q[4]];
+   const item=document.createElement("li"); item.className=correct?"is-correct":"is-incorrect";
+   const heading=document.createElement("strong"); heading.textContent=(correct?"Correct · ":"Review · ")+q[0];
+   const detail=document.createElement("span"); detail.textContent=explanations[i]||("Correct answer: "+answer);
+   item.append(heading,detail); return item;
+  });
+  const scores=JSON.parse(localStorage.getItem(quizScoreKey)||"{}"), previous=scores[activeCourse];
+  scores[activeCourse]={latest:score,total:qs.length,best:Math.max(score,previous?.best||0)};
+  localStorage.setItem(quizScoreKey,JSON.stringify(scores));
+  $("academy-quiz-result").textContent="Score: "+score+" of "+qs.length+". Best: "+scores[activeCourse].best+" of "+qs.length+".";
+  let panel=$("academy-quiz-feedback");
+  if(!panel){panel=document.createElement("ol");panel.id="academy-quiz-feedback";panel.className="academy-quiz-feedback";$("academy-quiz").append(panel);}
+  panel.replaceChildren(...feedback);
+ });
+ $("academy-projects").addEventListener("change",e=>{if(!e.target.matches("[data-project],[data-rubric],[data-evidence]"))return;saveProjectField(e.target);});
+ $("academy-projects").addEventListener("input",e=>{if(e.target.matches("[data-evidence]"))saveProjectField(e.target);});
+ initPythonPanel();
+ render();
+}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 })();
