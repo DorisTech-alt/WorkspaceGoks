@@ -32,7 +32,7 @@ Free access is provider/account/model dependent and quota limited. Google AI Stu
 
 ## Task auto-tuning
 
-Goks automatically tunes model runtime settings for the type of request: everyday chat, coding and debugging, data analysis, reasoning and maths, research and current events, writing, planning, or long-document analysis. The task is inferred from the recent messages and read-only tool activity; no extra content is sent to the provider.
+Goks automatically tunes model runtime settings for the type of request: everyday chat, coding and debugging, data analysis, reasoning and maths, research and current events, writing, planning, or long-document analysis. The task is inferred from the recent messages and tool activity (including coding and research tool calls); no extra content is sent to the provider.
 
 - Local Ollama models receive a task-specific context window (never above 8192 tokens), temperature, top_p and output budget.
 - Online models receive matching temperature, top_p and output-token budgets (never above 2048 tokens) in either the Chat Completions or Responses protocol.
