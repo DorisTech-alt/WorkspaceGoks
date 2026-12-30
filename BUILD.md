@@ -30,7 +30,7 @@ A separate Android companion APK can connect to Goks running on the Windows lapt
 1. Install Goks on Windows and start it.
 2. Open **Settings → Connections → Connect your phone to this laptop**.
 3. Press **Enable phone pairing**. Goks shows a private IPv4 address and a six-digit pairing code that expires after 15 minutes.
-4. Install **WorkspaceGoks Companion** on the Android phone. Put the phone and laptop on the same trusted private Wi-Fi network.
+4. Install **Goks Companion** on the Android phone. Put the phone and laptop on the same trusted private Wi-Fi network.
 5. Enter the laptop IPv4 address and the one-time code in the companion and confirm the connection.
 6. Use **Disable laptop access** in Goks to revoke the phone session. The companion also has a Disconnect control.
 

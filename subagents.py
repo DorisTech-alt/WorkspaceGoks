@@ -163,7 +163,7 @@ def _run_one(role: str, task: str, model: str, tool_funcs=None, tool_specs=None)
     safe_funcs = {name: func for name, func in (tool_funcs or {}).items() if name in AGENT_TOOL_NAMES}
     safe_specs = [item for item in (tool_specs or []) if (item.get("function") or {}).get("name") in safe_funcs]
     system = (
-        f"You are the {spec['title']} specialist sub-agent in WorkspaceGoks. "
+        f"You are the {spec['title']} specialist sub-agent in Goks. "
         "You can use the explicitly supplied read-only research, project inspection, file-reading and design tools. "
         "You cannot write or delete files, run shell commands, start or stop services, deploy, publish, mutate connected services, "
         "change settings, or approve actions. Never claim to have made changes. "
@@ -343,7 +343,7 @@ def test_subagent_models(roles=None, model_ref: str = "") -> dict:
                 if model not in available:
                     raise ValueError("Selected local model is not installed in the connected Ollama instance.")
             probe = _model_call(model, [
-                {"role": "system", "content": "This is a WorkspaceGoks specialist model connection test. Reply with the single word READY."},
+                {"role": "system", "content": "This is a Goks specialist model connection test. Reply with the single word READY."},
                 {"role": "user", "content": "Reply READY."},
             ], [])
             answer = str(probe.get("content") or "").strip()
@@ -405,7 +405,7 @@ def test_subagent_models(roles=None, model_ref: str = "") -> dict:
                     "keep_alive": "30s",
                     "options": {"num_ctx": 1024, "num_predict": 12, "temperature": 0},
                     "messages": [
-                        {"role": "system", "content": "This is a WorkspaceGoks specialist model connection test. Reply with the single word READY."},
+                        {"role": "system", "content": "This is a Goks specialist model connection test. Reply with the single word READY."},
                         {"role": "user", "content": "Reply READY."},
                     ],
                 },

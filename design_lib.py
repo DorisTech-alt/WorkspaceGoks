@@ -2,6 +2,7 @@
 
 Everything lives as plain files in libraries/design-system so people and other AI tools can read and edit them.
 """
+import base64
 import html as _html
 import io
 import json
@@ -9,11 +10,14 @@ import re
 import sys
 import time
 import zipfile
+from functools import lru_cache
 from html.parser import HTMLParser
+from pathlib import Path
 
-from paths import DATA
+from paths import BUNDLE, DATA
 
 LIB = DATA / "libraries" / "design-system"
+STATIC_ASSETS = (BUNDLE / "static" / "assets").resolve()
 COMPONENTS = LIB / "components"
 TEMPLATES = LIB / "templates"
 PROJECTS = LIB / "projects"
@@ -209,13 +213,82 @@ def _score_record(record: dict, words: set[str]) -> int:
                (w in hay["rest"].lower()) for w in words)
 
 
+ASSET_TOKEN_RE = re.compile(r"\{\{asset:([A-Za-z0-9_./-]+)\}\}")
+ASSET_MIME_TYPES = {
+    ".webp": "image/webp",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+}
+MAX_ASSET_BYTES = 2_500_000
+
+
+def resolve_asset_tokens(text: str) -> str:
+    """Replace {{asset:...}} tokens with deterministic embedded data URLs.
+
+    Assets are read from the bundled static/assets directory. Unsafe or missing
+    names are left untouched so templates fail visibly instead of loading an
+    unintended file. Embedding keeps previews, exports and standalone template
+    ZIPs self-contained and compatible with the Studio CSP.
+    """
+    if not isinstance(text, str) or "{{asset:" not in text:
+        return text or ""
+
+    def replace(match):
+        relative = match.group(1)
+        data_url = _cached_asset_data_url(relative)
+        return data_url if data_url else match.group(0)
+
+    return ASSET_TOKEN_RE.sub(replace, text)
+
+
+def _cached_asset_data_url(relative: str) -> str | None:
+    if not relative or relative.startswith("/") or ".." in relative.split("/") or "\\" in relative:
+        return None
+    suffix = Path(relative).suffix.lower()
+    if suffix not in ASSET_MIME_TYPES:
+        return None
+    try:
+        base = STATIC_ASSETS.resolve()
+        target = (base / relative).resolve()
+        target.relative_to(base)
+        stat = target.stat()
+        if not target.is_file() or stat.st_size <= 0 or stat.st_size > MAX_ASSET_BYTES:
+            return None
+        return _read_asset_data_url(relative, MIME_TYPES=suffix, stat_key=(stat.st_mtime_ns, stat.st_size))
+    except (OSError, ValueError):
+        return None
+
+
+@lru_cache(maxsize=96)
+def _read_asset_data_url(relative: str, MIME_TYPES: str, stat_key: tuple[int, int]) -> str | None:
+    try:
+        target = (STATIC_ASSETS.resolve() / relative).resolve()
+        target.relative_to(STATIC_ASSETS.resolve())
+        payload = target.read_bytes()
+        if not payload:
+            return None
+        encoded = base64.b64encode(payload).decode("ascii")
+        return f"data:{ASSET_MIME_TYPES[MIME_TYPES]};base64,{encoded}"
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _resolve_template_assets(item: dict) -> dict:
+    for field in ("html", "css"):
+        if isinstance(item.get(field), str):
+            item[field] = resolve_asset_tokens(item[field])
+    return item
+
+
 def all_templates() -> list:
     out = []
     for f in TEMPLATES.glob("*.json"):
         try:
             item = json.loads(f.read_text("utf-8"))
             item["kind"] = "page-template"
-            out.append(item)
+            out.append(_resolve_template_assets(item))
         except (OSError, ValueError):
             continue
     return sorted(out, key=lambda x: (x.get("industry", ""), x.get("title", "")))
@@ -226,7 +299,7 @@ def get_template(name: str):
         return None
     f = TEMPLATES / f"{name}.json"
     try:
-        return json.loads(f.read_text("utf-8")) if f.is_file() else None
+        return _resolve_template_assets(json.loads(f.read_text("utf-8"))) if f.is_file() else None
     except (OSError, ValueError):
         return None
 
@@ -332,10 +405,37 @@ def template_export(name: str):
             "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
             f"<title>{_html.escape(item.get('title', name))}</title><link rel=\"stylesheet\" href=\"styles.css\"></head>"
             f"<body>{item.get('html', '')}</body></html>")
+    credits = item.get("credits") or []
+    credit_lines = ""
+    if credits:
+        rows = []
+        for credit in credits:
+            if not isinstance(credit, dict):
+                continue
+            title = credit.get("title") or credit.get("asset") or "Untitled"
+            details = [credit.get("creator", ""), credit.get("license", ""), credit.get("source", "")]
+            details = [detail for detail in details if detail]
+            modified = credit.get("modified", "")
+            line = f"- **{title}**"
+            if details:
+                line += " — " + " · ".join(details)
+            if credit.get("asset"):
+                line += f" (`static/assets/{credit['asset']}`)"
+            if modified:
+                line += f". {modified}"
+            rows.append(line)
+        if rows:
+            credit_lines = (
+                "\n## Image credits\n\n"
+                "Images are embedded as data URLs so the exported page is self-contained. "
+                "Keep these attribution notes when you reuse or replace them.\n\n"
+                + "\n".join(rows) + "\n"
+            )
     readme = (f"# {item.get('title', name)}\n\n{item.get('purpose', '')}\n\n"
               f"Industry: {item.get('industry', '')}\nTheme preset: {preset or 'base'}\nVersion: {item.get('version', '1.0.0')}\n\n"
               "This is a front-end starter design, not a connected payment, wallet, trading, or backend implementation. "
-              "Connect validated APIs, authorization, server-side validation, security controls and tests before production use.\n")
+              "Connect validated APIs, authorization, server-side validation, security controls and tests before production use.\n"
+              + credit_lines)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(f"{name}/index.html", page)

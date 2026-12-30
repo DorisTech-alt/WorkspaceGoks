@@ -9,7 +9,7 @@ esac
 
 package_name="com.gokstech.workspacegoks.companion.debug"
 apk_path="./apk/app-debug.apk"
-screenshot_path="./workspacegoks-android-api${api_level}.png"
+screenshot_path="./goks-android-api${api_level}.png"
 
 test -s "$apk_path" || { echo "Debug APK is missing or empty: $apk_path" >&2; exit 1; }
 

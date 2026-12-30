@@ -189,7 +189,7 @@ def remove_downloaded_gguf(name):
         raise ValueError("Symbolic links cannot be removed through the model store.")
     target = candidate.resolve()
     if target.parent != STORE.resolve() or not target.is_file():
-        raise FileNotFoundError("That downloaded model file is not present in the WorkspaceGoks model store.")
+        raise FileNotFoundError("That downloaded model file is not present in the Goks model store.")
     with _lock:
         for job in _jobs.values():
             if Path(job.get("destination", "")).resolve() == target and job.get("status") == "downloading":

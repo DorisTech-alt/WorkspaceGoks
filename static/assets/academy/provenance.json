@@ -1,0 +1,108 @@
+{
+  "screenshots": [
+    {
+      "width": 1200,
+      "height": 653,
+      "id": "python-isolation",
+      "file": "code-python-isolation.webp",
+      "source": "academy_python.py",
+      "start_line": 126,
+      "end_line": 140,
+      "title": "Isolated Python runner arguments",
+      "alt": "Real Goks code from academy_python.py lines 126 to 140 showing Docker network, read-only, capability and resource limits.",
+      "bytes": 44564,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 901,
+      "id": "sql-authorizer",
+      "file": "code-sql-authorizer.webp",
+      "source": "academy_sql.py",
+      "start_line": 56,
+      "end_line": 78,
+      "title": "Read-only SQL authoriser",
+      "alt": "Real Goks code from academy_sql.py lines 56 to 78 showing SELECT validation and the SQLite authorizer.",
+      "bytes": 64910,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 478,
+      "id": "learning-academy-ui",
+      "file": "code-learning-academy-ui.webp",
+      "source": "static/learning-academy.js",
+      "start_line": 171,
+      "end_line": 180,
+      "title": "Lesson completion state and navigation",
+      "alt": "Real Goks code from static/learning-academy.js lines 171 to 180 showing accessible completion state and previous/next lesson controls.",
+      "bytes": 40694,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 1088,
+      "id": "academy-responsive-css",
+      "file": "code-academy-responsive-css.webp",
+      "source": "static/learning-academy.css",
+      "start_line": 334,
+      "end_line": 363,
+      "title": "Responsive Academy layout rules",
+      "alt": "Real Goks CSS from static/learning-academy.css lines 334 to 363 showing tablet and phone responsive rules.",
+      "bytes": 82474,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 746,
+      "id": "academy-accessible-markup",
+      "file": "code-academy-markup.webp",
+      "source": "static/index.html",
+      "start_line": 483,
+      "end_line": 500,
+      "title": "Accessible lesson header and materials menu",
+      "alt": "Real Goks HTML from static/index.html lines 483 to 500 showing lesson headings, the materials menu and the completion button.",
+      "bytes": 67456,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 498,
+      "id": "design-contrast",
+      "file": "code-design-contrast.webp",
+      "source": "design_lib.py",
+      "start_line": 41,
+      "end_line": 50,
+      "title": "WCAG contrast calculation",
+      "alt": "Real Goks Python from design_lib.py lines 41 to 50 showing relative luminance and contrast ratio calculations.",
+      "bytes": 26724,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 1149,
+      "id": "task-tuning",
+      "file": "code-task-tuning.webp",
+      "source": "model_tuning.py",
+      "start_line": 20,
+      "end_line": 50,
+      "title": "Bounded task-aware model settings",
+      "alt": "Real Goks Python from model_tuning.py lines 20 to 50 showing task profiles, local context and online output limits.",
+      "bytes": 54042,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    },
+    {
+      "width": 1200,
+      "height": 777,
+      "id": "release-compatibility",
+      "file": "code-release-compatibility.webp",
+      "source": "release_updates.py",
+      "start_line": 13,
+      "end_line": 31,
+      "title": "Goks and legacy release asset names",
+      "alt": "Real Goks Python from release_updates.py lines 13 to 31 showing Goks asset names and legacy WorkspaceGoks fallback names.",
+      "bytes": 44838,
+      "captured_by": ".github/scripts/capture_code_screenshots.py"
+    }
+  ]
+}

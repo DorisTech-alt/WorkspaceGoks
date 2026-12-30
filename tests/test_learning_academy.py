@@ -153,5 +153,134 @@ class LearningAcademyTests(unittest.TestCase):
             with self.subTest(selector=class_name):
                 self.assertIn(class_name, css)
 
+    def test_depth_script_is_linked_and_renders_deep_sections(self):
+        import json
+        html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        css = (ROOT / "static" / "learning-academy.css").read_text(encoding="utf-8")
+        self.assertIn('/static/learning-academy-depth.js', html)
+        self.assertIn('id="academy-lesson-depth"', html)
+        for feature in ("lessonDepth", "depthText", "renderDepth", "depthMarkdown", "depthAsset"):
+            with self.subTest(feature=feature):
+                self.assertIn(feature, script)
+        # Depth sections are rendered into the lesson panel and counted in read time.
+        self.assertIn("renderDepth(entry)", script)
+        self.assertIn("depthText(depth)", script)
+        for heading in ("Deep dive", "More worked examples", "Common mistakes",
+                        "Stretch task", "Interview questions with model answers",
+                        "Real code from this repository"):
+            with self.subTest(heading=heading):
+                self.assertIn(heading, script)
+        for selector in (".academy-lesson-depth", ".academy-depth-prose",
+                         ".academy-example-grid", ".academy-pitfalls",
+                         ".academy-interview-item", ".academy-walkthrough-figure"):
+            with self.subTest(selector=selector):
+                self.assertIn(selector, css)
+
+    def test_every_lesson_has_structured_depth_content(self):
+        import json
+        import re
+        depth_src = (ROOT / "static" / "learning-academy-depth.js").read_text(encoding="utf-8")
+        academy_src = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        start = depth_src.index("{", depth_src.index("window.GoksLessonDepth"))
+        depth, _ = json.JSONDecoder().raw_decode(depth_src[start:])
+
+        # Course ids in the depth file match the course ids defined in the academy
+        # (courses are declared in the array literal and the SQL course is pushed).
+        academy_courses = set(re.findall(r'id:"([a-z-]+)",title:"', academy_src))
+        self.assertEqual(len(academy_courses), 9)
+        self.assertEqual(set(depth.keys()), academy_courses)
+
+        lesson_titles = 0
+        for course_id, lessons in depth.items():
+            for title, entry in lessons.items():
+                lesson_titles += 1
+                label = f"{course_id}/{title}"
+                # The lesson title must exist in the academy course data.
+                self.assertIn(f'title:"{title}"', academy_src, label)
+                self.assertGreaterEqual(len(entry.get("deepDive", [])), 2, label)
+                self.assertGreaterEqual(len(entry.get("steps", [])), 3, label)
+                examples = entry.get("examples", [])
+                self.assertEqual(len(examples), 2, label)
+                for ex in examples:
+                    for key in ("title", "code", "output", "note"):
+                        self.assertIn(key, ex, label)
+                        self.assertTrue(str(ex[key]).strip(), f"{label} example {key} empty")
+                self.assertGreaterEqual(len(entry.get("pitfalls", [])), 3, label)
+                stretch = entry.get("stretch", {})
+                for key in ("task", "hint", "solution"):
+                    self.assertTrue(str(stretch.get(key, "")).strip(), f"{label} stretch {key}")
+                interview = entry.get("interview", [])
+                self.assertGreaterEqual(len(interview), 3, label)
+                for qa in interview:
+                    self.assertTrue(str(qa.get("q", "")).strip(), label)
+                    self.assertTrue(str(qa.get("a", "")).strip(), label)
+        self.assertEqual(lesson_titles, 46)
+
+    def test_depth_walkthroughs_reference_real_captured_screenshots(self):
+        import json
+        depth_src = (ROOT / "static" / "learning-academy-depth.js").read_text(encoding="utf-8")
+        start = depth_src.index("{", depth_src.index("window.GoksLessonDepth"))
+        depth, _ = json.JSONDecoder().raw_decode(depth_src[start:])
+        provenance = json.loads((ROOT / "static" / "assets" / "academy" / "provenance.json").read_text(encoding="utf-8"))
+        # Depth data stores asset paths relative to static/assets/, so walkthrough
+        # screenshots are prefixed with the academy/ directory.
+        by_file = {f"academy/{row['file']}": row for row in provenance["screenshots"]}
+        walkthrough_count = 0
+        for course_id, lessons in depth.items():
+            for title, entry in lessons.items():
+                walk = entry.get("walkthrough")
+                if not walk:
+                    continue
+                walkthrough_count += 1
+                label = f"{course_id}/{title}"
+                image = walk["image"]
+                self.assertTrue(image.startswith("academy/"), f"{label}: {image} not academy-prefixed")
+                self.assertIn(image, by_file, f"{label}: {image} not in provenance")
+                row = by_file[image]
+                # The screenshot must come from a real source file in the repo.
+                self.assertTrue((ROOT / row["source"]).is_file(), f"{label}: missing source {row['source']}")
+                self.assertEqual(walk["lines"], f"{row['start_line']}–{row['end_line']}", label)
+                self.assertEqual(walk["alt"], row["alt"], label)
+                for key in ("title", "source", "caption"):
+                    self.assertTrue(str(walk.get(key, "")).strip(), f"{label} walkthrough {key}")
+                self.assertGreaterEqual(len(walk.get("points", [])), 3, label)
+        # Every captured screenshot is used by at least one lesson.
+        self.assertGreaterEqual(walkthrough_count, 8)
+        used = {entry["walkthrough"]["image"] for lessons in depth.values()
+                for entry in lessons.values() if entry.get("walkthrough")}
+        self.assertEqual(used, set(by_file.keys()))
+
+    def test_depth_figures_use_real_licensed_photos_with_credits(self):
+        import json
+        depth_src = (ROOT / "static" / "learning-academy-depth.js").read_text(encoding="utf-8")
+        start = depth_src.index("{", depth_src.index("window.GoksLessonDepth"))
+        depth, _ = json.JSONDecoder().raw_decode(depth_src[start:])
+        design_credits = json.loads((ROOT / "static" / "assets" / "design" / "credits.json").read_text(encoding="utf-8"))
+        # Depth data stores photo figures relative to static/assets/, prefixed design/.
+        credit_files = {f"design/{row['file']}" for row in design_credits["photos"]}
+        figure_count = 0
+        for lessons in depth.values():
+            for entry in lessons.values():
+                fig = entry.get("figure")
+                if not fig:
+                    continue
+                figure_count += 1
+                self.assertTrue(fig["image"].startswith("design/"), f"figure {fig['image']} not design-prefixed")
+                self.assertIn(fig["image"], credit_files, f"figure {fig['image']} missing from design credits")
+                self.assertTrue(str(fig.get("alt", "")).strip())
+                self.assertTrue(str(fig.get("caption", "")).strip())
+                self.assertTrue(str(fig.get("credit", "")).strip())
+        self.assertGreaterEqual(figure_count, 1)
+
+    def test_lesson_downloads_include_depth_content(self):
+        script = (ROOT / "static" / "learning-academy.js").read_text(encoding="utf-8")
+        # The Markdown export must weave depth sections into the lesson notes.
+        self.assertIn("depthMarkdown(depth)", script)
+        for marker in ("### Deep dive", "### Worked example", "### Stretch task",
+                       "### Interview questions with model answers", "### Common mistakes"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, script)
+
 if __name__ == "__main__":
     unittest.main()

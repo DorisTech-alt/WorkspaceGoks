@@ -10,6 +10,8 @@ from unittest.mock import patch
 
 import design_studio
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 PIXEL_PNG = base64.b64decode(
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII="
@@ -560,6 +562,76 @@ class DesignStudioProviderTests(unittest.TestCase):
             with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
                 self.assertIn(name + "/index.html", zipped.namelist())
                 self.assertIn(item["html"], zipped.read(name + "/index.html").decode())
+
+    def test_asset_token_resolution_is_safe_and_deterministic(self):
+        import design_lib
+        # A real bundled asset resolves to an embedded data URL.
+        resolved = design_lib.resolve_asset_tokens('<img src="{{asset:design/market-lagos.webp}}">')
+        self.assertTrue(resolved.startswith('<img src="data:image/webp;base64,'))
+        self.assertNotIn("{{asset:", resolved)
+        # Resolving twice is stable (cached, deterministic).
+        self.assertEqual(resolved, design_lib.resolve_asset_tokens('<img src="{{asset:design/market-lagos.webp}}">'))
+        # Missing assets are left untouched rather than crashing or loading something else.
+        missing = design_lib.resolve_asset_tokens('<img src="{{asset:design/does-not-exist.webp}}">')
+        self.assertIn("{{asset:design/does-not-exist.webp}}", missing)
+        # Path traversal and absolute paths are rejected.
+        for bad in ("{{asset:../../../etc/passwd}}", "{{asset:/etc/passwd}}",
+                    "{{asset:design/../../secret.webp}}", "{{asset:design/x.svg}}"):
+            with self.subTest(bad=bad):
+                self.assertIn(bad, design_lib.resolve_asset_tokens(f'<img src="{bad}">'))
+
+    def test_photo_templates_embed_real_images_and_credits(self):
+        import design_lib
+        photo_templates = [
+            "portfolio-photographer", "commerce-storefront", "commerce-product-page",
+            "real-estate-listing", "agency-marketing-website", "developer-console-dashboard",
+        ]
+        credits_file = ROOT / "static" / "assets" / "design" / "credits.json"
+        self.assertTrue(credits_file.is_file())
+        credit_files = {row["file"] for row in json.loads(credits_file.read_text("utf-8"))["photos"]}
+        for name in photo_templates:
+            item = design_lib.get_template(name)
+            self.assertIsNotNone(item, name)
+            html = item["html"]
+            # No unresolved asset tokens remain after resolution.
+            self.assertNotIn("{{asset:", html, name)
+            # Real images are embedded as data URLs.
+            self.assertIn("data:image/", html, name)
+            # Every <img> carries meaningful alt text.
+            self.assertNotIn('alt=""', html, name)
+            # No accessibility errors.
+            errors = [issue for issue in design_lib.check_all(html, item["css"])
+                      if issue["level"] == "error"]
+            self.assertEqual(errors, [], name)
+            # Credits are recorded for the photos actually used.
+            credits = item.get("credits") or []
+            self.assertTrue(credits, f"{name}: no credits recorded")
+            used_assets = {c["asset"].split("/")[-1] for c in credits if "asset" in c}
+            for asset in used_assets:
+                if asset.startswith("design/"):
+                    self.assertIn(asset.split("/", 1)[1], credit_files, f"{name}: {asset} not in credits.json")
+            for credit in credits:
+                for key in ("title", "asset", "creator", "license", "source"):
+                    self.assertIn(key, credit, f"{name}: credit missing {key}")
+
+    def test_template_export_is_self_contained_and_documents_credits(self):
+        import design_lib
+        name = "portfolio-photographer"
+        archive, filename = design_lib.template_export(name)
+        self.assertEqual(filename, f"goks-template-{name}.zip")
+        with zipfile.ZipFile(io.BytesIO(archive)) as zipped:
+            index = zipped.read(f"{name}/index.html").decode()
+            readme = zipped.read(f"{name}/README.md").decode()
+            template_json = json.loads(zipped.read(f"{name}/template.json").decode())
+            # The exported page embeds images and references no external asset files.
+            self.assertIn("data:image/", index)
+            self.assertNotIn("{{asset:", index)
+            self.assertNotIn("static/assets", index)
+            # Credits are documented for humans and preserved in metadata.
+            self.assertIn("Image credits", readme)
+            self.assertTrue(template_json.get("credits"))
+            # Exported HTML stays under the 2 MB per-file export limit.
+            self.assertLess(len(index), 2 * 1024 * 1024)
 
     def test_approved_library_component_nodes_are_validated_rendered_and_exported(self):
         component = {
