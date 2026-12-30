@@ -1,6 +1,6 @@
 # Specialist sub-agents
 
-WorkspaceGoks can delegate a single task to a small team of specialist local models. The agents run concurrently, return separate structured reviews and do not make changes.
+Goks can delegate a single task to a small team of specialist local models. The agents run concurrently, return separate structured reviews and do not make changes.
 
 ## Available roles
 

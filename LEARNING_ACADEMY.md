@@ -15,6 +15,21 @@ Every lesson should use:
 
 Keep the real professional terms. Explain them simply instead of replacing them with vague words.
 
+## Lesson depth layer
+
+Every lesson also carries a structured depth layer in `static/learning-academy-depth.js`, keyed by course id and exact lesson title. Each entry contains:
+
+- `deepDive`: two or more paragraphs that explain the concept, why it matters and how professionals use it.
+- `steps`: a short ordered method for working through the topic.
+- `examples`: two fully worked examples with code, expected output and an explanatory note.
+- `pitfalls`: common mistakes and how to avoid them.
+- `stretch`: a harder task with a hint and a worked solution.
+- `interview`: interview questions with model answers.
+- `walkthrough` (optional): a real, line-numbered screenshot captured from this repository, with the source file, line range and the points to notice.
+- `figure` (optional): a real licensed photograph used to ground an abstract idea, with alt text, caption and credit.
+
+The depth layer is rendered in the lesson panel, counted in the estimated read time, and included in the Markdown lesson notes and course packs. Code screenshots are generated from live source by `.github/scripts/capture_code_screenshots.py` and their provenance (source file, line range, dimensions) is recorded in `static/assets/academy/provenance.json`. Photographs are stored under `static/assets/design/` with licensing recorded in `static/assets/design/credits.json`. No lesson invents code or image data: screenshots come from the checked-out repository and photos are CC0, public-domain or CC-BY works with attribution.
+
 ## Starter course catalogue
 
 - Python programming

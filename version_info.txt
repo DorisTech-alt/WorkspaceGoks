@@ -13,12 +13,12 @@ VSVersionInfo(
     StringFileInfo([
       StringTable('040904B0', [
         StringStruct('CompanyName', 'Adegoke Technologies Limited'),
-        StringStruct('FileDescription', 'WorkspaceGoks desktop application'),
+        StringStruct('FileDescription', 'Goks desktop application'),
         StringStruct('FileVersion', '1.4.0.0'),
         StringStruct('InternalName', 'Goks'),
         StringStruct('LegalCopyright', 'Copyright (C) 2026 Oyafunke adewunmi joel - Adegoke Technologies Limited'),
         StringStruct('OriginalFilename', 'Goks.exe'),
-        StringStruct('ProductName', 'WorkspaceGoks'),
+        StringStruct('ProductName', 'Goks'),
         StringStruct('ProductVersion', '1.4.0')
       ])
     ]),

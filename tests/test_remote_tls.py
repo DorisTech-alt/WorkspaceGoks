@@ -37,7 +37,7 @@ class RemoteTlsIdentityTests(unittest.TestCase):
             serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo
         )
         self.assertEqual(cert_public, key_public)
-        self.assertIn("WorkspaceGoks Local Companion", certificate.subject.rfc4514_string())
+        self.assertIn("Goks Local Companion", certificate.subject.rfc4514_string())
         sans = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
         self.assertIn("localhost", sans.get_values_for_type(x509.DNSName))
         self.assertIn("127.0.0.1", [str(value) for value in sans.get_values_for_type(x509.IPAddress)])

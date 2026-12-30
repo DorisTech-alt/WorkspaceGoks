@@ -58,6 +58,33 @@ class ReleaseUpdateTests(unittest.TestCase):
         result = release_updates.format_release_check("1.3.0", mismatched_asset)
         self.assertNotIn("windows_setup", result["assets"])
 
+    def test_goks_branded_assets_are_preferred_when_both_names_exist(self):
+        release = self.release(assets=[
+            {"name": "WorkspaceGoks-Setup.exe", "browser_download_url":
+             "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/WorkspaceGoks-Setup.exe"},
+            {"name": "WorkspaceGoks-Windows-Portable.zip", "browser_download_url":
+             "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/WorkspaceGoks-Windows-Portable.zip"},
+            {"name": "WorkspaceGoks-Companion.apk", "browser_download_url":
+             "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/WorkspaceGoks-Companion.apk"},
+            {"name": "Goks-Setup.exe", "browser_download_url":
+             "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/Goks-Setup.exe"},
+            {"name": "Goks-Windows-Portable.zip", "browser_download_url":
+             "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/Goks-Windows-Portable.zip"},
+            {"name": "Goks-Companion.apk", "browser_download_url":
+             "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/Goks-Companion.apk"},
+        ])
+        assets = release_updates.format_release_check("1.3.0", release)["assets"]
+        self.assertTrue(assets["windows_setup"].endswith("/Goks-Setup.exe"))
+        self.assertTrue(assets["windows_portable"].endswith("/Goks-Windows-Portable.zip"))
+        self.assertTrue(assets["android_apk"].endswith("/Goks-Companion.apk"))
+
+    def test_goks_branded_asset_urls_still_need_matching_github_paths(self):
+        release = self.release(assets=[{
+            "name": "Goks-Setup.exe",
+            "browser_download_url": "https://github.com/DorisTech-alt/WorkspaceGoks/releases/download/v1.4.0/other.exe",
+        }])
+        self.assertNotIn("windows_setup", release_updates.format_release_check("1.3.0", release)["assets"])
+
     def test_missing_release_returns_a_non_error_status(self):
         response = Mock(status_code=404)
         response.status_code = 404

@@ -114,11 +114,50 @@ function list(){
     return '<button class="academy-course '+(c.id===activeCourse?'is-active':'')+'" type="button" data-course="'+esc(c.id)+'" aria-pressed="'+(c.id===activeCourse)+'"><span class="academy-course-top"><strong>'+esc(c.title)+'</strong><span>'+pct+'%</span></span><span class="academy-course-meta">'+s.done+' of '+s.total+' lessons</span><span class="academy-progress"><i style="width:'+pct+'%"></i></span></button>';
   }).join("")+'</div>').join("")||'<p class="academy-muted">No courses or lessons match that search.</p>';
 }
+function lessonDepth(cid,title){const bank=window.GoksLessonDepth||{};const course=bank[cid];return course&&typeof course==="object"&&course[title]?course[title]:null;}
+function depthText(d){
+ if(!d)return "";
+ const parts=[],add=v=>{if(typeof v==="string"&&v.trim())parts.push(v);};
+ const deep=Array.isArray(d.deepDive)?d.deepDive:(d.deepDive?[d.deepDive]:[]);
+ deep.forEach(add);
+ (d.steps||[]).forEach(add);
+ (d.examples||[]).forEach(x=>{add(x.title);add(x.code);add(x.output);add(x.note);});
+ (d.pitfalls||[]).forEach(add);
+ if(d.stretch){add(d.stretch.task);add(d.stretch.hint);add(d.stretch.solution);}
+ (d.interview||[]).forEach(x=>{add(x.q);add(x.a);});
+ if(d.walkthrough){add(d.walkthrough.title);add(d.walkthrough.alt);add(d.walkthrough.caption);(d.walkthrough.points||[]).forEach(add);}
+ if(d.figure){add(d.figure.alt);add(d.figure.caption);add(d.figure.credit);}
+ return parts.join(" ");
+}
+function depthAsset(path){const value=String(path||"");if(/^https?:/i.test(value)||value.startsWith("data:")||value.startsWith("/"))return value;return "/static/assets/"+value.replace(/^\.?\//,"");}
+function depthFigure(figure,cls){
+ if(!figure||!figure.image)return "";
+ const caption=figure.caption||figure.credit?'<figcaption>'+esc(figure.caption||"")+(figure.credit?' <span class="academy-credit">'+esc(figure.credit)+'</span>':'')+'</figcaption>':"";
+ return '<figure class="'+cls+'"><img src="'+esc(depthAsset(figure.image))+'" alt="'+esc(figure.alt||"")+'" loading="lazy" decoding="async">'+caption+'</figure>';
+}
+function renderDepth(entry){
+ const host=$("academy-lesson-depth");if(!host)return;
+ const d=lessonDepth(entry.course.id,entry.lesson.title);
+ if(!d){host.hidden=true;host.innerHTML="";return;}
+ host.hidden=false;
+ const deep=Array.isArray(d.deepDive)?d.deepDive:(d.deepDive?[d.deepDive]:[]);
+ let html="";
+ if(deep.length)html+='<section class="academy-block academy-depth-section"><h3>Deep dive</h3><div class="academy-depth-prose">'+deep.map(p=>'<p>'+esc(p)+'</p>').join("")+'</div></section>';
+ if(d.figure)html+='<section class="academy-block academy-depth-section">'+depthFigure(d.figure,"academy-figure")+'</section>';
+ if(d.steps&&d.steps.length)html+='<section class="academy-block academy-depth-section"><h3>How to work through it</h3><ol class="academy-depth-steps">'+d.steps.map(s=>'<li>'+esc(s)+'</li>').join("")+'</ol></section>';
+ if(d.examples&&d.examples.length)html+='<section class="academy-block academy-depth-section"><h3>More worked examples</h3><div class="academy-example-grid">'+d.examples.map((ex,i)=>'<article class="academy-example"><span class="academy-example-kicker">Example '+(i+1)+'</span><h4>'+esc(ex.title||"")+'</h4><pre class="academy-code academy-example-code"><code>'+esc(ex.code||"")+'</code></pre><div class="academy-example-output"><strong>Output</strong><pre>'+esc(ex.output||"")+'</pre></div><p>'+esc(ex.note||"")+'</p></article>').join("")+'</div></section>';
+ if(d.walkthrough)html+='<section class="academy-block academy-depth-section"><h3>Real code from this repository</h3><div class="academy-walkthrough-head"><strong>'+esc(d.walkthrough.title||"")+'</strong>'+(d.walkthrough.source?'<span>'+esc(d.walkthrough.source)+(d.walkthrough.lines?' · lines '+esc(d.walkthrough.lines):'')+'</span>':'')+'</div>'+depthFigure({image:d.walkthrough.image,alt:d.walkthrough.alt,caption:d.walkthrough.caption,credit:d.walkthrough.credit},"academy-walkthrough-figure")+(d.walkthrough.points&&d.walkthrough.points.length?'<ul class="academy-walkthrough-points">'+d.walkthrough.points.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul>':'')+'</section>';
+ if(d.pitfalls&&d.pitfalls.length)html+='<section class="academy-block academy-depth-section"><h3>Common mistakes and how to avoid them</h3><ul class="academy-pitfalls">'+d.pitfalls.map(p=>'<li>'+esc(p)+'</li>').join("")+'</ul></section>';
+ if(d.stretch)html+='<section class="academy-block academy-depth-section academy-stretch"><h3>Stretch task</h3><p>'+esc(d.stretch.task||"")+'</p><details><summary>Hint</summary><p>'+esc(d.stretch.hint||"")+'</p></details><details><summary>Worked solution and explanation</summary><pre class="academy-code"><code>'+esc(d.stretch.solution||"")+'</code></pre></details></section>';
+ if(d.interview&&d.interview.length)html+='<section class="academy-block academy-depth-section"><h3>Interview questions with model answers</h3><div class="academy-interview">'+d.interview.map(qa=>'<details class="academy-interview-item"><summary>'+esc(qa.q||"")+'</summary><p>'+esc(qa.a||"")+'</p></details>').join("")+'</div></section>';
+ host.innerHTML=html;
+}
 function lessonView(entry,keepActivities){
  const c=entry.course,m=entry.module,l=entry.lesson;
  if(!keepActivities)renderActivities(entry);
  const entries=courseEntries(c),position=entries.findIndex(e=>e.lesson.title===l.title);
- const wordCount=[l.simple,l.practice,l.code,(l.terms||[]).map(t=>t[0]+" "+t[1]).join(" "),(l.questions||[]).join(" ")].join(" ").trim().split(/\s+/).length;
+ const depth=lessonDepth(c.id,l.title);
+ const wordCount=[l.simple,l.practice,l.code,(l.terms||[]).map(t=>t[0]+" "+t[1]).join(" "),(l.questions||[]).join(" "),depthText(depth)].join(" ").trim().split(/\s+/).length;
  const minutes=Math.max(1,Math.round(wordCount/180));
  $("academy-lesson-title").textContent=l.title;
  $("academy-lesson-module").textContent="Module "+(entry.moduleIndex+1)+" · "+m.title;
@@ -128,6 +167,7 @@ function lessonView(entry,keepActivities){
  $("academy-lesson-code").textContent=l.code;
  $("academy-lesson-practice").textContent=l.practice;
  $("academy-lesson-questions").innerHTML=l.questions.map(q=>'<li>'+esc(q)+'</li>').join("");
+ renderDepth(entry);
  const mark=$("academy-mark-done"),complete=done(c,l);
  mark.textContent=complete?"Completed ✓":"Mark lesson complete";
  mark.setAttribute("aria-pressed",String(complete));
@@ -171,7 +211,21 @@ function courseView(keepActivities){
 function render(keepActivities){list();courseView(keepActivities);const a=allLessons(),d=a.filter(x=>done(x.course,x.lesson)).length,percent=a.length?Math.round(d/a.length*100):0;$("academy-overall-progress").textContent=d+" of "+a.length+" lessons completed";$("academy-overall-pct").textContent=percent+"%";$("academy-overall-bar").style.width=percent+"%";const bar=document.querySelector(".academy-total .academy-progress");if(bar)bar.setAttribute("aria-valuenow",String(percent));saveLocation();}
 function setCourse(id){const c=courses.find(x=>x.id===id);if(!c)return;activeCourse=id;activeLesson=c.modules[0].lessons[0].title;searchTerm="";$("academy-search").value="";render();}
 function saveMarkdown(filename,body){const url=URL.createObjectURL(new Blob([body],{type:"text/markdown;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-function lessonMarkdown(e){const l=e.lesson;return "## "+l.title+"\n\n### Simple explanation\n"+l.simple+"\n\n### Industry terms\n"+l.terms.map(t=>"- **"+t[0]+":** "+t[1]).join("\n")+"\n\n### Example\n\n"+l.code+"\n\n### Practice\n"+l.practice+"\n\n### Questions you may be asked\n"+l.questions.map(q=>"- "+q).join("\n")+"\n";}
+function depthMarkdown(d){
+ if(!d)return "";
+ const fence="```",parts=[];
+ const deep=Array.isArray(d.deepDive)?d.deepDive:(d.deepDive?[d.deepDive]:[]);
+ if(deep.length)parts.push("### Deep dive\n\n"+deep.join("\n\n"));
+ if(d.figure)parts.push("### Real-world picture\n\n!["+(d.figure.alt||"")+"]("+depthAsset(d.figure.image)+")\n\n"+(d.figure.caption||"")+(d.figure.credit?" — "+d.figure.credit:""));
+ if(d.steps&&d.steps.length)parts.push("### How to work through it\n\n"+d.steps.map((s,i)=>(i+1)+". "+s).join("\n"));
+ (d.examples||[]).forEach((ex,i)=>{parts.push("### Worked example "+(i+1)+": "+(ex.title||"")+"\n\n"+fence+"\n"+(ex.code||"")+"\n"+fence+"\n\n**Output**\n\n"+fence+"\n"+(ex.output||"")+"\n"+fence+"\n\n"+(ex.note||""));});
+ if(d.walkthrough){const w=d.walkthrough,extra=[];if(w.source)extra.push("Source: "+w.source+(w.lines?" lines "+w.lines:""));if(w.points&&w.points.length)extra.push(w.points.map(p=>"- "+p).join("\n"));parts.push("### Real code walkthrough: "+(w.title||"")+"\n\n!["+(w.alt||"")+"]("+depthAsset(w.image)+")\n\n"+extra.join("\n\n"));}
+ if(d.pitfalls&&d.pitfalls.length)parts.push("### Common mistakes\n\n"+d.pitfalls.map(p=>"- "+p).join("\n"));
+ if(d.stretch)parts.push("### Stretch task\n\n"+(d.stretch.task||"")+"\n\n**Hint:** "+(d.stretch.hint||"")+"\n\n**Worked solution:**\n\n"+fence+"\n"+(d.stretch.solution||"")+"\n"+fence);
+ if(d.interview&&d.interview.length)parts.push("### Interview questions with model answers\n\n"+d.interview.map(qa=>"**Q: "+(qa.q||"")+"**\n\nA: "+(qa.a||"")).join("\n\n"));
+ return parts.length?"\n\n"+parts.join("\n\n")+"\n":"";
+}
+function lessonMarkdown(e){const l=e.lesson;const depth=lessonDepth(e.course.id,l.title);return "## "+l.title+"\n\n### Simple explanation\n"+l.simple+"\n\n### Industry terms\n"+l.terms.map(t=>"- **"+t[0]+":** "+t[1]).join("\n")+"\n\n### Example\n\n"+l.code+"\n\n### Practice\n"+l.practice+"\n\n### Questions you may be asked\n"+l.questions.map(q=>"- "+q).join("\n")+"\n"+depthMarkdown(depth);}
 function download(){const e=find(activeCourse,activeLesson);if(!e)return;saveMarkdown(e.course.id+"-"+e.lesson.title.toLowerCase().replace(/[^a-z0-9]+/g,"-")+".md","# "+e.lesson.title+"\n\nCourse: "+e.course.title+"\nModule: "+e.module.title+"\n\n"+lessonMarkdown(e));}
 function downloadCoursePack(){const c=current();const sections=c.modules.flatMap(m=>m.lessons.map(l=>({course:c,module:m,lesson:l})));const body="# "+c.title+"\n\n"+c.summary+"\n\n"+sections.map(e=>"## Module: "+e.module.title+"\n\n"+lessonMarkdown(e)).join("\n---\n\n");saveMarkdown(c.id+"-course-pack.md",body);}
 function downloadFormulaSheet(){const c=current();if(!c.formulas)return;const body="# Mathematics reference sheet\n\n"+c.formulas.map(f=>"- **"+f[0]+":** "+f[1]).join("\n")+"\n\n## Wolfram Language reminders\n\n- Differentiate: D[expression, variable]\n- Integrate: Integrate[expression, variable]\n- Solve equations: Solve[equation, variable]\n- Plot a function: Plot[expression, {variable, min, max}]\n\nCheck the meaning and assumptions behind each result.";saveMarkdown("mathematics-formula-sheet.md",body);}

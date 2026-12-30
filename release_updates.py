@@ -11,10 +11,23 @@ REPOSITORY = "DorisTech-alt/WorkspaceGoks"
 LATEST_RELEASE_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 _RELEASE_TAG = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 _ALLOWED_ASSETS = {
+    "Goks-Setup.exe": "windows_setup",
+    "Goks-Windows-Portable.zip": "windows_portable",
+    "Goks-Companion.apk": "android_apk",
     "WorkspaceGoks-Setup.exe": "windows_setup",
     "WorkspaceGoks-Windows-Portable.zip": "windows_portable",
     "WorkspaceGoks-Companion.apk": "android_apk",
     "SHA256SUMS.txt": "checksums",
+}
+# Prefer the Goks-branded download when a release publishes both names for older clients.
+_ASSET_PRIORITY = {
+    "Goks-Setup.exe": 2,
+    "Goks-Windows-Portable.zip": 2,
+    "Goks-Companion.apk": 2,
+    "SHA256SUMS.txt": 2,
+    "WorkspaceGoks-Setup.exe": 1,
+    "WorkspaceGoks-Windows-Portable.zip": 1,
+    "WorkspaceGoks-Companion.apk": 1,
 }
 
 
@@ -50,12 +63,16 @@ def format_release_check(current_version: str, release: dict) -> dict:
     if parsed_release.scheme != "https" or parsed_release.hostname != "github.com":
         raise ValueError("GitHub returned an invalid release page URL.")
 
-    assets = {}
+    selected_assets = {}
     for asset in release.get("assets") or []:
         if isinstance(asset, dict):
             trusted = _trusted_release_asset(asset)
             if trusted:
-                assets[trusted[0]] = trusted[1]
+                key, url = trusted
+                priority = _ASSET_PRIORITY.get(str(asset.get("name") or ""), 0)
+                if key not in selected_assets or priority > selected_assets[key][0]:
+                    selected_assets[key] = (priority, url)
+    assets = {key: value[1] for key, value in selected_assets.items()}
 
     base = {
         "current_version": "v" + ".".join(map(str, current_key)),
@@ -79,7 +96,7 @@ def check_latest_release(current_version: str, client_get=None) -> dict:
         headers={
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "WorkspaceGoks-update-check",
+            "User-Agent": "Goks-update-check",
         },
         timeout=10.0,
     )

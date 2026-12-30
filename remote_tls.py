@@ -85,7 +85,7 @@ def _generate_identity() -> tuple[bytes, bytes]:
     subject = issuer = x509.Name([
         x509.NameAttribute(NameOID.COUNTRY_NAME, "NG"),
         x509.NameAttribute(NameOID.ORGANIZATION_NAME, "Adegoke Technologies Limited"),
-        x509.NameAttribute(NameOID.COMMON_NAME, "WorkspaceGoks Local Companion"),
+        x509.NameAttribute(NameOID.COMMON_NAME, "Goks Local Companion"),
     ])
     now = datetime.now(timezone.utc)
     sans = [

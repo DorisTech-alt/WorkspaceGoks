@@ -52,7 +52,7 @@ def _dpapi_transform(value: bytes, protect: bool) -> bytes:
             ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(DataBlob),
         ]
         ok = transform(
-            ctypes.byref(input_blob), "WorkspaceGoks online provider API key",
+            ctypes.byref(input_blob), "Goks online provider API key",
             None, None, None, 0x1, ctypes.byref(output_blob),
         )
     else:

@@ -181,7 +181,7 @@ public final class MainActivity extends Activity {
         LinearLayout page = column();
         page.setPadding(dp(24), dp(34), dp(24), dp(30));
 
-        TextView brand = text("WORKSPACEGOKS", 13, 0xFF176A80);
+        TextView brand = text("GOKS", 13, 0xFF176A80);
         brand.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         page.addView(brand);
 
@@ -269,7 +269,7 @@ public final class MainActivity extends Activity {
         privacyParams.topMargin = dp(18);
         page.addView(privacy, privacyParams);
 
-        TextView footer = text("WorkspaceGoks Companion · Private laptop pairing", 11, 0xFF7D8D92);
+        TextView footer = text("Goks Companion · Private laptop pairing", 11, 0xFF7D8D92);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = params(-1, -2);
         footerParams.topMargin = dp(28);
@@ -564,7 +564,7 @@ public final class MainActivity extends Activity {
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(10), dp(5), dp(10), dp(5));
         top.setBackgroundColor(0xFF102B35);
-        TextView label = text("WORKSPACEGOKS", 13, 0xFFFFFFFF);
+        TextView label = text("GOKS", 13, 0xFFFFFFFF);
         label.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         top.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         Button disconnect = button("Disconnect");
@@ -638,7 +638,7 @@ public final class MainActivity extends Activity {
             try {
                 ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 if (clipboard == null) return false;
-                clipboard.setPrimaryClip(ClipData.newPlainText("WorkspaceGoks", value));
+                clipboard.setPrimaryClip(ClipData.newPlainText("Goks", value));
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Copied to clipboard", Toast.LENGTH_SHORT).show());
                 return true;
             } catch (Exception ignored) {
@@ -653,7 +653,7 @@ public final class MainActivity extends Activity {
                 Intent send = new Intent(Intent.ACTION_SEND);
                 send.setType("text/plain");
                 send.putExtra(Intent.EXTRA_TEXT, value);
-                Intent chooser = Intent.createChooser(send, "Share from WorkspaceGoks");
+                Intent chooser = Intent.createChooser(send, "Share from Goks");
                 runOnUiThread(() -> {
                     try {
                         startActivity(chooser);

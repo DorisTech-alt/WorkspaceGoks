@@ -94,7 +94,7 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
     provider = (provider or "openverse").lower()
     page = max(1, min(int(page or 1), 10))
     try:
-        with httpx.Client(timeout=15, follow_redirects=True, headers={"User-Agent": "WorkspaceGoks-DesignStudio/1.0"}) as client:
+        with httpx.Client(timeout=15, follow_redirects=True, headers={"User-Agent": "Goks-DesignStudio/1.0"}) as client:
             if provider == "unsplash":
                 key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
                 if not key:
@@ -123,10 +123,10 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
                     if username:
                         profile = f"https://unsplash.com/@{username}"
                     joiner = "&" if "?" in profile else "?"
-                    profile += joiner + "utm_source=workspacegoks&utm_medium=referral"
+                    profile += joiner + "utm_source=goks&utm_medium=referral"
                     landing = links.get("html") or "https://unsplash.com"
                     joiner = "&" if "?" in landing else "?"
-                    landing += joiner + "utm_source=workspacegoks&utm_medium=referral"
+                    landing += joiner + "utm_source=goks&utm_medium=referral"
                     results.append({
                         "id": str(photo.get("id", "")), "provider": "unsplash",
                         "title": photo.get("alt_description") or photo.get("description") or "Unsplash photograph",
@@ -1140,7 +1140,7 @@ createRoot(document.getElementById("root")).render(
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
-        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "description": str(doc["title"])[:120], "author": "Goks Design Export",
         "main": "electron-main.cjs",
         "scripts": {
             "dev": "vite", "build": "vite build", "preview": "vite preview",
@@ -1256,10 +1256,10 @@ def _software_packaging_files(title: str, vite: bool = True) -> dict[str, str]:
     """Return web, container, PWA and desktop build files for an exported project."""
     slug = re.sub(r"[^a-z0-9-]+", "-", str(title or "goks-app").lower()).strip("-")[:42] or "goks-app"
     app_id = "com.workspacegoks." + slug.replace("-", "")
-    app_title = str(title or "WorkspaceGoks app").replace('"', "")[:60]
+    app_title = str(title or "Goks app").replace('"', "")[:60]
     manifest = {
-        "name": str(title or "WorkspaceGoks app")[:80],
-        "short_name": str(title or "WorkspaceGoks")[:24],
+        "name": str(title or "Goks app")[:80],
+        "short_name": str(title or "Goks")[:24],
         "start_url": "./",
         "scope": "./",
         "display": "standalone",
@@ -1676,7 +1676,7 @@ def export_vue_document(data: dict) -> bytes:
     package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-design",
         "private": True, "version": "1.0.0", "type": "module",
-        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "description": str(doc["title"])[:120], "author": "Goks Design Export",
         "main": "electron-main.cjs",
         "scripts": {
             "dev": "vite", "build": "vite build", "preview": "vite preview",
@@ -1856,7 +1856,7 @@ def export_document(data: dict) -> bytes:
     static_package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", doc["title"].lower()).strip("-")[:48] or "goks-static-app",
         "version": "1.0.0", "private": True, "main": "electron-main.cjs",
-        "description": str(doc["title"])[:120], "author": "WorkspaceGoks Design Export",
+        "description": str(doc["title"])[:120], "author": "Goks Design Export",
         "scripts": {
             "build": "node scripts/prepare-static.mjs",
             "desktop": "electron .",
@@ -1903,7 +1903,7 @@ def export_source_project(data: dict) -> bytes:
     """Package user-edited HTML/CSS/JavaScript as an editable, deployable static project."""
     if not isinstance(data, dict):
         raise ValueError("Source export must be an object.")
-    title = str(data.get("title") or "WorkspaceGoks project").strip()[:120]
+    title = str(data.get("title") or "Goks project").strip()[:120]
     page, css, js = data.get("html"), data.get("css"), data.get("js", "")
     if not isinstance(page, str) or not isinstance(css, str) or not isinstance(js, str):
         raise ValueError("HTML, CSS and JavaScript source must be text.")
@@ -1922,7 +1922,7 @@ def export_source_project(data: dict) -> bytes:
     static_package = {
         "name": re.sub(r"[^a-z0-9-]+", "-", title.lower()).strip("-")[:48] or "goks-static-app",
         "version": "1.0.0", "private": True, "main": "electron-main.cjs",
-        "description": title, "author": "WorkspaceGoks Design Export",
+        "description": title, "author": "Goks Design Export",
         "scripts": {
             "build": "node scripts/prepare-static.mjs",
             "desktop": "electron .",
@@ -1938,7 +1938,7 @@ def export_source_project(data: dict) -> bytes:
         archive.writestr("script.js", js)
         archive.writestr("README.md", (
             f"# {title}\n\n"
-            "Editable HTML, CSS and JavaScript project exported from WorkspaceGoks.\n\n"
+            "Editable HTML, CSS and JavaScript project exported from Goks.\n\n"
             "Open index.html in a browser, or open this folder in VS Code. "
             "Edit index.html, styles.css and script.js; local media is stored in assets/.\n\n"
             "See DEPLOYMENT.md for Netlify, Vercel and Cloudflare Pages hosting instructions.\n"

@@ -507,6 +507,7 @@ table.cr caption{text-align:left;font-weight:650;padding:8px 10px}
         </section>
         <section class="academy-block academy-callout"><h3>Practice this</h3><p id="academy-lesson-practice"></p></section>
         <section class="academy-block"><h3>Questions people may ask you</h3><ul class="academy-question-list" id="academy-lesson-questions"></ul></section>
+        <div class="academy-lesson-depth" id="academy-lesson-depth" hidden></div>
 
         <section class="academy-block academy-workbench academy-practice">
           <div class="academy-workbench-head"><div><h3>Try it yourself</h3><p class="academy-muted">Edit the HTML, CSS or JavaScript. Run it in an isolated preview. The preview cannot access the app's files or login data.</p></div><span class="academy-workbench-badge">Browser sandbox</span></div>
@@ -909,8 +910,8 @@ Has the contract been approved?"></textarea>
   </div>
 </section>
 
-<section id="guide" class="info-page" hidden aria-label="WorkspaceGoks human-friendly guide">
-  <header class="info-head"><div><h2>WorkspaceGoks — simple user guide</h2><p>Step-by-step help in everyday language. Start with the first card, then open the section you need.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
+<section id="guide" class="info-page" hidden aria-label="Goks human-friendly guide">
+  <header class="info-head"><div><h2>Goks — simple user guide</h2><p>Step-by-step help in everyday language. Start with the first card, then open the section you need.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
   <div class="info-content">
     <article class="info-card"><h3>1. Your first conversation</h3><ol><li>Look at the Chat model menu in the left sidebar and choose a model.</li><li>Click the message box at the bottom. Type what you need in ordinary language, then press Enter or select Send. Use Shift+Enter for a new line.</li><li>Be clear about the result you want. For example: “Check my project, explain the problem, then suggest a safe fix.”</li><li>When the app asks permission to change files, run a command or contact an outside service, read the request before approving it.</li></ol><p>You do not need to know special commands to chat. Just describe the work.</p></article>
     <article class="info-card"><h3>2. Paste, attach, copy and share</h3><ol><li>Use Paste or press Ctrl+V while the message box is selected to insert copied text. Use Attach to choose a file or picture from your computer.</li><li>After a message or reply, use Copy to copy that item. Use Share to send it through a sharing option supported by Windows; when sharing is unavailable, the app copies the text instead.</li><li>Use Copy chat or Share chat above the conversation to copy or share the whole conversation, including work results and tool output.</li><li>In Visual studio, use Copy HTML or Copy CSS to copy the source code. You can also download the files.</li></ol><p>Never attach passwords, API keys, private keys, recovery codes or other secrets.</p></article>
@@ -922,7 +923,7 @@ Has the contract been approved?"></textarea>
     <article class="info-card"><h3>8. Work safely with project files</h3><p>Set File access in the sidebar. Workspace folder only is the safest setting for normal work. Choose a wider setting only when the task really needs it. Attach or open the files you want the assistant to inspect, and tell it which result you expect.</p><p>Open Rules &amp; project safety to review project rules, research records, inspect a project, create a backup checkpoint and run validation. A checkpoint is a safety copy. Validation checks the result; it does not guarantee that every feature of your project works. Review the report and any detected changes before restoring or reverting anything.</p></article>
     <article class="info-card"><h3>9. Tools, connections and specialist helpers</h3><p>In Skills, knowledge, settings → Tools, turn tools on or off depending on the task. Tools give the assistant ways to inspect files and carry out approved work. In Connections, set up MCP servers only when you need an external service. Keep credentials private and prefer environment variables for secrets.</p><p>Open Sub-agents to ask specialist helpers to review a task, such as planning, design, frontend, backend, testing or security. Runs appear in the Task board with each specialist's progress and results. You can reopen saved results, retry partial or failed tasks, and recover interrupted tasks after restarting Goks. Specialists return findings for the main assistant to review; they do not write files or deploy.</p></article>
     <article class="info-card"><h3>10. Connect the Android companion</h3><ol><li>Connect the phone and laptop to the same trusted private Wi-Fi network. Open Goks → Settings → Connections and enable phone pairing.</li><li>Enter the HTTPS address and six-digit code shown by Goks into the companion app.</li><li>The phone first reads the laptop's public certificate fingerprint without sending the code. Compare every group with the SHA-256 fingerprint shown in Goks. Continue only when the values match exactly.</li><li>After confirmation, the code and session are sent over the pinned HTTPS connection. The phone remembers that certificate for future connections. If the laptop's certificate changes, stop and verify the new fingerprint before pairing again.</li><li>Disable laptop access when you finish. Do not expose the companion listener to the public internet.</li></ol></article>
-    <article class="info-card"><h3>11. Updates, company and support</h3><p>Open Updates to see the version installed on this computer and its release notes. To update, download the newest GoksSetup.exe, close Goks and run the installer over the existing installation. Open this page again to check the installed version.</p><p>WorkspaceGoks is developed by Oyafunke adewunmi joel and associated with <strong>Adegoke Technologies Limited</strong>. For help, email <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include the app version and the error message, but never send passwords, API keys or private signing files.</p></article>
+    <article class="info-card"><h3>11. Updates, company and support</h3><p>Open Updates to see the version installed on this computer and its release notes. To update, download the newest GoksSetup.exe, close Goks and run the installer over the existing installation. Open this page again to check the installed version.</p><p>Goks is developed by Oyafunke adewunmi joel and associated with <strong>Adegoke Technologies Limited</strong>. For help, email <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>. Include the app version and the error message, but never send passwords, API keys or private signing files.</p></article>
     <article class="info-card"><h3>12. Export a website or software app</h3>
       <p>Choose <strong>Static site</strong>, <strong>React</strong> or <strong>Vue</strong>. Every ZIP includes a short README and a full <code>DEPLOYMENT.md</code> guide.</p>
       <h4>Build on your computer</h4><p>Install Node.js 22 or newer, extract the ZIP, open a terminal in that folder and run:</p><pre><code>npm install
@@ -953,11 +954,11 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
   </div>
 </section>
 
-<section id="about" class="info-page" hidden aria-label="About WorkspaceGoks">
+<section id="about" class="info-page" hidden aria-label="About Goks">
   <header class="info-head"><div><h2>About & rights</h2><p>Product ownership, publisher details and support.</p></div><button class="mini info-back" type="button">Back to chat</button></header>
   <div class="info-content">
-    <article class="info-card"><h3>WorkspaceGoks</h3><dl class="about-list"><dt>Developer</dt><dd>Oyafunke adewunmi joel</dd><dt>Publisher</dt><dd>Oyafunke adewunmi joel</dd><dt>Company</dt><dd>Adegoke Technologies Limited</dd><dt>Support</dt><dd><a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a></dd><dt>Application version</dt><dd id="about-version">Loading…</dd></dl></article>
-    <article class="info-card rights-card"><h3>Creator rights and usage terms</h3><p>WorkspaceGoks is a product created by Oyafunke adewunmi joel. Users may use the product for their own work, but may not sell, resell, sublicense, or charge another person for access to or distribution of this product without first requesting and receiving the creator’s written permission.</p><p>Do not remove or misrepresent the developer and publisher attribution. For commercial licensing or permission requests, contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>.</p></article>
+    <article class="info-card"><h3>Goks</h3><dl class="about-list"><dt>Developer</dt><dd>Oyafunke adewunmi joel</dd><dt>Publisher</dt><dd>Oyafunke adewunmi joel</dd><dt>Company</dt><dd>Adegoke Technologies Limited</dd><dt>Support</dt><dd><a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a></dd><dt>Application version</dt><dd id="about-version">Loading…</dd></dl></article>
+    <article class="info-card rights-card"><h3>Creator rights and usage terms</h3><p>Goks is a product created by Oyafunke adewunmi joel. Users may use the product for their own work, but may not sell, resell, sublicense, or charge another person for access to or distribution of this product without first requesting and receiving the creator’s written permission.</p><p>Do not remove or misrepresent the developer and publisher attribution. For commercial licensing or permission requests, contact <a href="mailto:wunmiade69@gmail.com">wunmiade69@gmail.com</a>.</p></article>
   </div>
 </section>
 
@@ -1354,7 +1355,7 @@ async function shareText(text){
     try{if(window.GoksNativeClipboard.shareText(value))return'Share options opened.';}catch(_){}
   }
   if(typeof navigator.share==='function'){
-    try{await navigator.share({title:'WorkspaceGoks',text:value});return'Shared.';}
+    try{await navigator.share({title:'Goks',text:value});return'Shared.';}
     catch(error){if(error?.name==='AbortError')return'Share cancelled.';}
   }
   return await copyTextToClipboard(value)?'Sharing is not available here; copied instead.':'Could not access sharing or clipboard. Select the text and press Ctrl+C.';
@@ -2693,6 +2694,7 @@ setInterval(()=>{if(!gov.hidden)loadMonitoredFolders().catch(()=>{});},5000);
 (()=>{const b=document.getElementById("mobile-menu-toggle"),r=document.getElementById("app-rail");if(!b||!r)return;const close=()=>{r.classList.remove("mobile-open");b.setAttribute("aria-expanded","false");b.setAttribute("aria-label","Open navigation");};b.addEventListener("click",()=>{const open=r.classList.toggle("mobile-open");b.setAttribute("aria-expanded",String(open));b.setAttribute("aria-label",open?"Close navigation":"Open navigation");});r.addEventListener("click",e=>{if(e.target.closest("button")&&e.target.id!=="mobile-menu-toggle")close();});document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});})();
 </script>
 <script src="/static/subagents.js"></script>
+<script src="/static/learning-academy-depth.js"></script>
 <script src="/static/learning-academy.js"></script>
 <script src="/static/design-studio.js"></script>
 <script>
