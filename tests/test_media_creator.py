@@ -62,7 +62,7 @@ class LocalPdfCreationTests(unittest.TestCase):
 
     def test_create_pdf_saves_unique_workspace_files_and_adds_pdf_suffix(self):
         with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
+            workspace = Path(tmp).resolve()
             with patch.object(server, "WORKSPACE", workspace), \
                  patch.object(server, "SETTINGS", {"scope": "workspace"}):
                 first = server.create_pdf(content="# Hello\n\n- one\n- two", title="Test Report")
@@ -82,7 +82,7 @@ class LocalPdfCreationTests(unittest.TestCase):
 
     def test_create_pdf_rejects_empty_content_and_unsafe_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
+            workspace = Path(tmp).resolve()
             with patch.object(server, "WORKSPACE", workspace), \
                  patch.object(server, "SETTINGS", {"scope": "workspace"}):
                 with self.assertRaisesRegex(ValueError, "Enter the content"):
@@ -96,7 +96,7 @@ class LocalPdfCreationTests(unittest.TestCase):
 class GenerateImageTests(unittest.TestCase):
     def test_missing_image_service_falls_back_to_builtin_png_or_jpg_renderer(self):
         with tempfile.TemporaryDirectory() as tmp:
-            workspace = Path(tmp)
+            workspace = Path(tmp).resolve()
             with patch.object(server, "WORKSPACE", workspace), \
                  patch.object(server, "_media_service_settings", return_value=("", "", "not connected")):
                 png_result = server.generate_image("A minimal poster for a bakery", "png")
@@ -118,7 +118,7 @@ class GenerateImageTests(unittest.TestCase):
 
     def test_configured_external_image_service_is_still_preferred(self):
         with tempfile.TemporaryDirectory() as tmp, \
-             patch.object(server, "WORKSPACE", Path(tmp)), \
+             patch.object(server, "WORKSPACE", Path(tmp).resolve()), \
              patch.object(server, "_media_service_settings", return_value=("https://image.example/generate", "key", "hosted")), \
              patch.object(server, "_call_media_service", return_value="Saved images/external.png (hosted)") as call:
             result = server.generate_image("A photo of a harbour at dusk", "png")

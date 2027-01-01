@@ -63,7 +63,7 @@ class MediaGenerationTests(unittest.TestCase):
         self.assertEqual(server._media_candidates(payload), [payload])
 
     def test_generated_files_use_unique_names_and_detect_png(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(server, "WORKSPACE", Path(tmp)):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(server, "WORKSPACE", Path(tmp).resolve()):
             first = server._save_generated_media(PNG_BYTES, "image", "image/png")
             second = server._save_generated_media(PNG_BYTES, "image", "image/png")
             self.assertTrue(first.startswith("images/"))
@@ -175,7 +175,7 @@ class MediaGenerationTests(unittest.TestCase):
         self.assertNotIn("\\n", result)
 
     def test_missing_services_use_local_image_renderer_and_explain_video_requirement(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(server, "WORKSPACE", Path(tmp)), \
+        with tempfile.TemporaryDirectory() as tmp, patch.object(server, "WORKSPACE", Path(tmp).resolve()), \
              patch.object(server, "_media_service_settings", return_value=("", "", "not connected")):
             image_result = server.generate_image("A flower")
             video_result = server.generate_video("A flower opening")
