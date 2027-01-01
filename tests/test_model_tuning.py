@@ -109,6 +109,26 @@ class TaskDetectionTests(unittest.TestCase):
         ]
         self.assertEqual(model_tuning.detect_task_from_messages(messages), "coding")
 
+    def test_social_search_and_image_or_pdf_creation_get_matching_profiles(self):
+        for prompt in (
+            "Search TikTok for what people are saying about the new phone",
+            "Find trending Reddit posts about electric cars",
+            "Check YouTube for phone camera reviews",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(model_tuning.detect_task(prompt), "research")
+        for prompt in (
+            "Create a poster for a local bakery",
+            "Generate a PDF invoice for a client",
+            "Make a logo for my coffee shop",
+        ):
+            with self.subTest(prompt=prompt):
+                self.assertEqual(model_tuning.detect_task(prompt), "writing")
+        self.assertEqual(
+            model_tuning.detect_task("Review this contract and summarise the key risks. " + "clause " * 1200),
+            "long_context",
+        )
+
 
 class ProfileTests(unittest.TestCase):
     def test_profiles_are_bounded_for_low_memory_and_cost(self):
@@ -144,6 +164,24 @@ class ProfileTests(unittest.TestCase):
         profile = model_tuning.profile_for_task("does-not-exist")
         self.assertEqual(profile["task"], "general")
         self.assertEqual(profile["num_ctx"], model_tuning.TASK_PROFILES["general"]["num_ctx"])
+
+    def test_style_guidance_is_bounded_and_discourages_ai_sounding_writing(self):
+        for task in model_tuning.TASK_STYLE_GUIDANCE:
+            with self.subTest(task=task):
+                text = model_tuning.style_guidance(task)
+                self.assertTrue(text)
+                self.assertLessEqual(len(text), 420)
+        self.assertEqual(
+            model_tuning.style_guidance("does-not-exist"),
+            model_tuning.style_guidance("general"),
+        )
+        writing = model_tuning.style_guidance("writing").lower()
+        self.assertIn("natural", writing)
+        self.assertIn("delve", writing)
+        self.assertIn("tapestry", writing)
+        self.assertIn("directly", model_tuning.style_guidance("general").lower())
+        self.assertIn("confirmed facts", model_tuning.style_guidance("research").lower())
+        self.assertIn("file names", model_tuning.style_guidance("coding").lower())
 
     def test_tool_requests_cap_temperature_for_reliable_tool_calls(self):
         for task, data in model_tuning.TASK_PROFILES.items():

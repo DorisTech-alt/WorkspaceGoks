@@ -794,5 +794,224 @@ class DesignStudioProviderTests(unittest.TestCase):
             self.assertIn("npm run desktop:dist", zipped.read("DEPLOYMENT.md").decode())
 
 
+class DesignStudioFreeProviderTests(unittest.TestCase):
+    class Response:
+        status_code = 200
+        headers = {}
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.payload
+
+    def test_wikimedia_search_filters_non_commercial_licences_and_strips_html(self):
+        captured = {}
+
+        class Client:
+            def __init__(self, **kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def get(self, url, params):
+                captured["url"], captured["params"] = url, params
+                return DesignStudioFreeProviderTests.Response({"query": {"pages": {
+                    "1": {"pageid": 1, "title": "File:Harbour at dusk.jpg", "imageinfo": [{
+                        "url": "https://upload.wikimedia.org/harbour.jpg",
+                        "thumburl": "https://upload.wikimedia.org/harbour-thumb.jpg",
+                        "descriptionurl": "https://commons.wikimedia.org/wiki/File:Harbour_at_dusk.jpg",
+                        "width": 1600, "height": 900,
+                        "extmetadata": {
+                            "LicenseShortName": {"value": "CC BY-SA 4.0"},
+                            "LicenseUrl": {"value": "https://creativecommons.org/licenses/by-sa/4.0/"},
+                            "Artist": {"value": "<a href='https://example.org/jane'>Jane Doe</a>"},
+                        },
+                    }]},
+                    "2": {"pageid": 2, "title": "File:No commercial.jpg", "imageinfo": [{
+                        "url": "https://upload.wikimedia.org/no.jpg",
+                        "descriptionurl": "https://commons.wikimedia.org/wiki/File:No.jpg",
+                        "extmetadata": {"LicenseShortName": {"value": "CC BY-NC 4.0"}},
+                    }]},
+                    "3": {"pageid": 3, "title": "File:Old map.png", "imageinfo": [{
+                        "url": "https://upload.wikimedia.org/map.png",
+                        "thumburl": "https://upload.wikimedia.org/map-thumb.png",
+                        "descriptionurl": "https://commons.wikimedia.org/wiki/File:Old_map.png",
+                        "extmetadata": {"LicenseShortName": {"value": "Public domain"}},
+                    }]},
+                }}})
+
+        with patch.object(design_studio.httpx, "Client", Client):
+            result = design_studio.search_assets("harbour", "wikimedia")
+        self.assertEqual(result["provider"], "wikimedia")
+        self.assertEqual([row["id"] for row in result["results"]], ["1", "3"])
+        first = result["results"][0]
+        self.assertEqual(first["provider"], "wikimedia")
+        self.assertEqual(first["title"], "Harbour at dusk.jpg")
+        self.assertEqual(first["creator"], "Jane Doe")
+        self.assertEqual(first["license"], "CC BY-SA 4.0")
+        self.assertEqual(first["license_url"], "https://creativecommons.org/licenses/by-sa/4.0/")
+        self.assertEqual(first["thumbnail"], "https://upload.wikimedia.org/harbour-thumb.jpg")
+        self.assertEqual(result["results"][1]["license"], "Public domain")
+        self.assertIn("filetype:bitmap", captured["params"]["gsrsearch"])
+        self.assertEqual(captured["params"]["gsrnamespace"], 6)
+        self.assertEqual(captured["params"]["action"], "query")
+
+    def test_wikimedia_busy_error_returns_friendly_message(self):
+        class Client:
+            def __init__(self, **kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def get(self, url, params):
+                return DesignStudioFreeProviderTests.Response(
+                    {"error": {"code": "cirrussearch-too-busy-error", "info": "Search is too busy"}}
+                )
+
+        with patch.object(design_studio.httpx, "Client", Client):
+            result = design_studio.search_assets("leather bag", "wikimedia")
+        self.assertEqual(result["results"], [])
+        self.assertIn("busy", result["message"].lower())
+
+    def test_met_search_keeps_only_public_domain_artworks_with_images(self):
+        class Client:
+            def __init__(self, **kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def get(self, url, params=None):
+                if "search" in url:
+                    return DesignStudioFreeProviderTests.Response({"objectIDs": [101, 102, 103]})
+                if url.endswith("/101"):
+                    return DesignStudioFreeProviderTests.Response({
+                        "isPublicDomain": True, "primaryImage": "https://images.metmuseum.org/101.jpg",
+                        "primaryImageSmall": "https://images.metmuseum.org/101-small.jpg",
+                        "title": "Harbour painting", "artistDisplayName": "A Painter",
+                        "artistWikidata_URL": "https://www.wikidata.org/wiki/Q1",
+                        "objectURL": "https://www.metmuseum.org/art/collection/search/101",
+                    })
+                if url.endswith("/102"):
+                    return DesignStudioFreeProviderTests.Response({
+                        "isPublicDomain": False, "primaryImage": "https://images.metmuseum.org/102.jpg",
+                        "title": "Restricted work",
+                    })
+                return DesignStudioFreeProviderTests.Response({
+                    "isPublicDomain": True, "primaryImage": "", "title": "No image",
+                })
+
+        with patch.object(design_studio.httpx, "Client", Client):
+            result = design_studio.search_assets("harbour painting", "met")
+        self.assertEqual(len(result["results"]), 1)
+        item = result["results"][0]
+        self.assertEqual(item["provider"], "met")
+        self.assertEqual(item["title"], "Harbour painting")
+        self.assertEqual(item["creator"], "A Painter")
+        self.assertEqual(item["license"], "Public Domain (CC0)")
+        self.assertEqual(item["source_url"], "https://www.metmuseum.org/art/collection/search/101")
+
+    def test_nasa_search_upgrades_agency_links_to_https(self):
+        captured = {}
+
+        class Client:
+            def __init__(self, **kwargs):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def get(self, url, params):
+                captured["url"], captured["params"] = url, params
+                return DesignStudioFreeProviderTests.Response({"collection": {"items": [{
+                    "data": [{"nasa_id": "iss065e001", "title": "Earth from orbit",
+                              "secondary_creator": "NASA astronaut", "center": "JSC"}],
+                    "links": [
+                        {"href": "http://images-assets.nasa.gov/thumb.jpg", "width": 320},
+                        {"href": "http://images-assets.nasa.gov/medium.jpg", "width": 1024},
+                    ],
+                }]}})
+
+        with patch.object(design_studio.httpx, "Client", Client):
+            result = design_studio.search_assets("earth orbit", "nasa")
+        self.assertEqual(len(result["results"]), 1)
+        item = result["results"][0]
+        self.assertEqual(item["provider"], "nasa")
+        self.assertEqual(item["src"], "https://images-assets.nasa.gov/medium.jpg")
+        self.assertEqual(item["thumbnail"], "https://images-assets.nasa.gov/thumb.jpg")
+        self.assertEqual(item["source_url"], "https://images.nasa.gov/details/iss065e001")
+        self.assertEqual(captured["params"]["media_type"], "image")
+
+    def test_all_free_sources_combines_deduplicates_and_reports_unavailable_source(self):
+        def fake_search(source, query, page):
+            if source == "openverse":
+                return {"results": [{"id": "o1", "provider": "openverse", "src": "https://cdn.example/one.jpg"}]}
+            if source == "wikimedia":
+                raise design_studio.httpx.ConnectError("offline")
+            if source == "met":
+                return {"results": [{"id": "m1", "provider": "met", "src": "https://cdn.example/one.jpg"}]}
+            return {"results": [{"id": "n1", "provider": "nasa", "src": "https://cdn.example/two.jpg"}]}
+
+        with patch.object(design_studio, "_search_one", side_effect=fake_search):
+            result = design_studio.search_assets("harbour", "all")
+        self.assertEqual(result["provider"], "all")
+        self.assertEqual([row["id"] for row in result["results"]], ["o1", "n1"])
+        self.assertEqual(result["sources"], {"openverse": 1, "wikimedia": 0, "met": 1, "nasa": 1})
+        self.assertIn("wikimedia", result["message"].lower())
+        self.assertEqual(result["total"], 2)
+
+    def test_missing_unsplash_key_reports_configuration_without_http_call(self):
+        with patch.dict(os.environ, {"UNSPLASH_ACCESS_KEY": ""}), \
+             patch.object(design_studio, "_search_one") as search:
+            result = design_studio.search_assets("harbour", "unsplash")
+        search.assert_not_called()
+        self.assertFalse(result["configured"])
+        self.assertEqual(result["results"], [])
+        self.assertIn("UNSPLASH_ACCESS_KEY", result["message"])
+
+    def test_unknown_provider_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "Choose Openverse"):
+            design_studio.search_assets("harbour", "not-a-provider")
+
+    def test_server_design_asset_search_formats_provider_and_credit_links(self):
+        import server
+
+        payload = {
+            "provider": "all", "configured": True, "results": [{
+                "title": "Harbour", "creator": "Jane Doe", "provider": "wikimedia",
+                "src": "https://upload.wikimedia.org/harbour.jpg",
+                "license": "CC BY-SA 4.0", "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+                "creator_url": "https://example.org/jane",
+                "source_url": "https://commons.wikimedia.org/wiki/File:Harbour.jpg",
+                "attribution": "Harbour by Jane Doe",
+            }],
+        }
+        with patch.object(server.design_studio, "search_assets", return_value=payload):
+            text = server.design_asset_search("harbour", "all")
+        self.assertIn("1 image results from all free sources", text)
+        self.assertIn("https://upload.wikimedia.org/harbour.jpg", text)
+        self.assertIn("https://creativecommons.org/licenses/by-sa/4.0/", text)
+        self.assertIn("https://example.org/jane", text)
+        self.assertIn("https://commons.wikimedia.org/wiki/File:Harbour.jpg", text)
+
+
 if __name__ == "__main__":
     unittest.main()

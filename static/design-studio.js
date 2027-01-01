@@ -1685,21 +1685,87 @@
     };
     add().catch((error)=>note(error.message,true));
   }
+  const providerLabels={openverse:"Openverse",wikimedia:"Wikimedia Commons",met:"The Met",nasa:"NASA",unsplash:"Unsplash"};
+  let previewReturnFocus=null;
+  function assetLinks(asset){
+    const links=[];
+    if(asset.creator_url)links.push(["Creator",asset.creator_url]);
+    if(asset.source_url)links.push(["Source",asset.source_url]);
+    if(asset.license_url)links.push([asset.license||"Licence",asset.license_url]);
+    return links;
+  }
+  function appendAssetLinks(container,asset){
+    assetLinks(asset).forEach(([label,href])=>{
+      const a=document.createElement("a");a.href=href;a.target="_blank";a.rel="noopener noreferrer";
+      a.textContent=label;a.title=label+" (opens in a new tab)";container.append(a);
+    });
+    return container;
+  }
+  function closeAssetPreview(){
+    const existing=document.getElementById("studio-asset-preview");
+    if(!existing)return;
+    if(existing._keyHandler)document.removeEventListener("keydown",existing._keyHandler);
+    existing.remove();
+    if(previewReturnFocus&&previewReturnFocus.isConnected)previewReturnFocus.focus();
+    previewReturnFocus=null;
+  }
+  function openAssetPreview(asset,trigger){
+    closeAssetPreview();
+    previewReturnFocus=trigger||document.activeElement;
+    const overlay=document.createElement("div");overlay.className="studio-preview-backdrop";overlay.id="studio-asset-preview";
+    overlay.setAttribute("role","dialog");overlay.setAttribute("aria-modal","true");
+    overlay.setAttribute("aria-label",asset.title||"Image preview");
+    const panel=document.createElement("div");panel.className="studio-preview-panel";
+    const head=document.createElement("div");head.className="studio-preview-head";
+    const title=document.createElement("strong");title.textContent=asset.title||asset.alt||"Image preview";
+    const close=document.createElement("button");close.type="button";close.className="studio-preview-close";close.textContent="Close preview";close.setAttribute("aria-label","Close image preview");
+    close.onclick=closeAssetPreview;head.append(title,close);
+    const stage=document.createElement("div");stage.className="studio-preview-stage";
+    const img=document.createElement("img");img.src=asset.src||asset.thumbnail||"";img.alt=asset.title||asset.alt||"Full-size image preview";img.decoding="async";
+    const status=document.createElement("p");status.className="studio-preview-status";status.setAttribute("role","status");
+    if(!img.src){status.textContent="This result has no preview image.";stage.append(status);}
+    else{
+      status.textContent="Loading full-size image…";
+      img.onload=()=>{status.textContent="";};
+      img.onerror=()=>{status.textContent="The full-size image could not load. Open the source link below to view it on the provider's site.";img.replaceWith(status);};
+      stage.append(img,status);
+    }
+    const info=document.createElement("div");info.className="studio-preview-info";
+    const byline=document.createElement("span");byline.textContent=(asset.creator||providerLabels[asset.provider]||"Unknown creator")+(asset.provider?" · "+(providerLabels[asset.provider]||asset.provider):"");
+    const licence=document.createElement("span");licence.textContent=(asset.provider==="unsplash"?"Unsplash License":asset.license||"Check licence")+(asset.hotlink_required?" · hotlinked":"");
+    const links=document.createElement("div");links.className="studio-media-links";appendAssetLinks(links,asset);
+    const actions=document.createElement("div");actions.className="studio-preview-actions";
+    const use=document.createElement("button");use.type="button";use.className="mini";use.textContent="Use in design";
+    use.onclick=()=>{insertAsset(asset);closeAssetPreview();};
+    actions.append(use);
+    info.append(byline,licence);if(links.childElementCount)info.append(links);info.append(actions);
+    panel.append(head,stage,info);overlay.append(panel);document.body.append(overlay);
+    const keyHandler=(event)=>{if(event.key==="Escape"){event.preventDefault();closeAssetPreview();}};
+    overlay._keyHandler=keyHandler;document.addEventListener("keydown",keyHandler);
+    overlay.addEventListener("click",(event)=>{if(event.target===overlay)closeAssetPreview();});
+    close.focus();
+  }
   function renderAssets(results) {
+    closeAssetPreview();
     const box=$("studio-media-results");box.innerHTML="";
     if(!results.length){box.textContent="No images matched. Try another search or use a local upload.";return;}
     results.forEach((asset)=>{
       const card=document.createElement("article");card.className="studio-media-card";
+      const thumb=document.createElement("button");thumb.type="button";thumb.className="studio-media-thumb";
+      thumb.setAttribute("aria-label","Open larger preview of "+(asset.title||"image"));
       const img=document.createElement("img");img.loading="lazy";img.src=asset.thumbnail||asset.src;img.alt=asset.title||"Search result";
+      const zoom=document.createElement("span");zoom.className="studio-media-zoom";zoom.setAttribute("aria-hidden","true");zoom.textContent="Preview";
+      thumb.append(img,zoom);thumb.onclick=()=>openAssetPreview(asset,thumb);
       const meta=document.createElement("div");meta.className="meta";
-      const creator=document.createElement("strong");creator.textContent=asset.creator||asset.provider;
-      const licence=document.createElement("span");licence.textContent=(asset.provider==="unsplash"?"Unsplash":asset.license||"Licence details") + (asset.hotlink_required?" · hotlinked":"");
-      meta.append(creator,licence);
-      if(asset.creator_url){const a=document.createElement("a");a.href=asset.creator_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Photographer";meta.append(a);}
-      if(asset.source_url){const a=document.createElement("a");a.href=asset.source_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Source";meta.append(a);}
-      if(asset.license_url){const a=document.createElement("a");a.href=asset.license_url;a.target="_blank";a.rel="noopener noreferrer";a.textContent=asset.license||"Licence";meta.append(a);}
-      const button=document.createElement("button");button.type="button";button.textContent="Use in design";button.onclick=()=>insertAsset(asset);
-      card.append(img,meta,button);box.append(card);
+      const title=document.createElement("strong");title.className="studio-media-title";title.textContent=asset.title||"Untitled image";title.title=asset.title||"";
+      const providerLabel=providerLabels[asset.provider]||asset.provider||"";
+      const creator=document.createElement("span");creator.className="studio-media-creator";creator.textContent=(asset.creator||providerLabel||"Unknown creator")+(asset.creator&&providerLabel?" · "+providerLabel:"");
+      const licence=document.createElement("span");licence.className="studio-media-license";licence.textContent=(asset.provider==="unsplash"?"Unsplash":asset.license||"Check licence")+(asset.hotlink_required?" · hotlinked":"");
+      meta.append(title,creator,licence);
+      const links=document.createElement("div");links.className="studio-media-links";appendAssetLinks(links,asset);
+      if(links.childElementCount)meta.append(links);
+      const button=document.createElement("button");button.type="button";button.className="studio-use-asset";button.textContent="Use in design";button.onclick=()=>insertAsset(asset);
+      card.append(thumb,meta,button);box.append(card);
     });
   }
   async function searchImages() {
@@ -1910,6 +1976,7 @@
     }
     insertAsset(asset);
   });
+  window.GoksMediaPreview={open:(asset,trigger)=>openAssetPreview(asset||{},trigger)};
   document.addEventListener("DOMContentLoaded",()=>{
     restoreLocalDraft();
     $("studio-undo")?.addEventListener("click",undoDocument);

@@ -38,15 +38,22 @@ Goks automatically tunes model runtime settings for the type of request: everyda
 - Online models receive matching temperature, top_p and output-token budgets (never above 2048 tokens) in either the Chat Completions or Responses protocol.
 - Tool-enabled requests keep a lower temperature for reliable tool calls, and research/coding/planning tasks allow more tool rounds while writing uses fewer.
 - If an online provider rejects an optional tuning field, Goks retries without the tuning fields while keeping the tools and conversation intact.
+- When auto-tune is on, the task's style guidance is also added as a prompt-level reminder: answer the user's question directly, be plain and natural, avoid AI boilerplate, and separate confirmed facts from claims. These reminders improve tone and accuracy guidance; they are not accuracy or performance guarantees.
 
 Turn **Auto-tune by task** off under **Skills, knowledge, settings → Models → Storage & performance** to use fixed default settings.
 
 ## Online tool execution
 
-Online models receive the current active Goks tools, including file inspection/editing, project checks, web research, design tools, MCP connections, image generation when configured, and run_subagents. The exact set respects the user's enabled/disabled tool settings and available local integrations.
+Online models receive the current active Goks tools, including file inspection/editing, project checks, web research, design and image search tools, MCP connections, image/PDF creation, social-media search, and run_subagents. The exact set respects the user's enabled/disabled tool settings and available local integrations.
 
 Online tool calls pass through the same server-side tool registry, action classification, permission checks, audit records, and approval prompts as local-model calls. File writes, shell commands, starting servers, image generation and connected-service mutations retain their existing safeguards. Do not approve an action unless you understand its scope.
 
 The specialist sub-agent team can be invoked through run_subagents. Choose an installed local Ollama model or any saved online provider model for the specialist run. Each specialist can call the currently enabled read-only tools for web research, project inspection, file listing/reading and design-library inspection. The sandbox blocks file writes/deletes, shell commands, service start/stop, deployment, publishing and external mutations. The parent Goks model reviews findings and performs approved changes through the normal approval and validation flow.
 
 Some online providers or individual models do not support function calling. Goks sends the enabled tools and reports provider errors rather than silently switching to a text-only mode. Provider function-calling support, model permissions, quota and client-access restrictions remain controlled by the provider.
+
+## Social-media search and local media creation
+
+The `social_search` tool searches public posts on TikTok, Reddit and YouTube through the Monid free API (`https://api.monid.ai/v1/run`). Set `MONID_API_KEY` (or `FREEAPI_KEY`) in the server environment. The free tier is quota-limited (50 calls per hour and 200 per day, resetting at 00:00 UTC). Without a key the tool returns setup instructions instead of failing the chat. Results link to the original posts and are presented as untrusted social evidence: Goks should check weak claims, include dates and source links, and not treat viral popularity as proof.
+
+When no external image endpoint is configured, the `generate_image` tool uses Goks' built-in local graphic renderer to save real `.png` and `.jpg` files, and the `create_pdf` tool writes real `.pdf` documents locally. Generated images show a preview in chat and PDFs show a download link. Video generation still requires an external service.

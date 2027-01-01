@@ -77,6 +77,8 @@ pre.code code{background:none;padding:0;color:inherit;font:inherit}
 .gen{max-width:100%;border-radius:4px;margin:8px 0;display:block}
 .image-output{margin:12px 0;max-width:680px}
 .image-output figcaption{display:flex;align-items:center;gap:10px;font-size:.85rem;color:var(--muted)}
+.file-output{display:inline-flex;align-items:center;gap:8px;margin:10px 0;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--accent);text-decoration:none;font-weight:600}
+.file-output:hover{text-decoration:underline}
 .image-output[aria-busy=true]{padding:24px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
 .image-output[aria-busy=true] figcaption:before{content:'';width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%}
 @media(prefers-reduced-motion:no-preference){.image-output[aria-busy=true] figcaption:before{animation:image-spin .9s linear infinite}}
@@ -684,12 +686,16 @@ for number in range(1, 4):
       <div class="studio-media-search">
         <input id="studio-media-search" type="search" value="e-commerce product photography" aria-label="Search real images">
         <select id="studio-media-provider" aria-label="Image provider">
+          <option value="all">All free sources</option>
           <option value="openverse">Openverse</option>
-          <option value="unsplash">Unsplash</option>
+          <option value="wikimedia">Wikimedia Commons</option>
+          <option value="met">The Met (public domain)</option>
+          <option value="nasa">NASA Image Library</option>
+          <option value="unsplash">Unsplash (needs API key)</option>
         </select>
       </div>
       <div class="actions"><button class="mini" id="studio-search-images" type="button">Search images</button><button class="mini" id="studio-search-reset" type="button">E-commerce picks</button></div>
-      <p class="studio-muted-link">Check photo credits before publishing.</p>
+      <p class="studio-muted-link">Click any result to expand a full preview. Check photo credits and licences before publishing.</p>
       <div id="studio-media-results" class="studio-media-results" aria-live="polite"></div>
       <h3>Upload your own</h3>
       <label class="studio-action" for="studio-upload">Choose local image (15 MB max)</label>
@@ -1041,7 +1047,7 @@ npm run build</code></pre><p>The website is built into the <code>dist/</code> fo
     </section>
     <section class="remote-access-panel" aria-labelledby="media-config-title">
       <h3 id="media-config-title">Image and video generation</h3>
-      <p class="sub">Connect a separate image or video service here. You can use a hosted API or a local service on this laptop. A chat model by itself does not create image or video files. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The adapter accepts a returned file, base64 media, or media URL. Providers that return a queued job can also be used when they include a same-host status URL so Goks can check until the file is ready.</p>
+      <p class="sub">Goks creates PNG/JPG images locally with its built-in graphic renderer and can also create PDF documents without any external service. Connect a separate image or video service here when you want AI-generated images or videos. You can use a hosted API or a local service on this laptop. The endpoint must accept JSON with a <code>prompt</code> field; video services also receive <code>duration</code> and <code>aspect_ratio</code>. The adapter accepts a returned file, base64 media, or media URL. Providers that return a queued job can also be used when they include a same-host status URL so Goks can check until the file is ready.</p>
       <div class="split">
         <label class="f"><span>Image API endpoint</span><input id="media-image-url" type="url" placeholder="https://provider.example/v1/images/generations or http://127.0.0.1:8000/generate"></label>
         <label class="f"><span>Image API key</span><input id="media-image-key" type="password" autocomplete="new-password" placeholder="Paste key; blank keeps the saved key"></label>
@@ -1513,6 +1519,7 @@ function handle(e){
   else if (e.type === 'tool_result') toolResult(e);
   else if (e.type === 'validation') validationCard(bot, e);
   else if (e.type === 'image') showGeneratedImage(e.url);
+  else if (e.type === 'file') { const link = el('a', 'file-output'); link.href = e.url; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Open ' + (e.name || 'document'); bot.append(link); scroll(); }
   else if (e.type === 'video') { const player = el('video', 'gen-video'); player.src = e.url; player.controls = true; player.playsInline = true; player.preload = 'metadata'; player.setAttribute('aria-label','Generated video'); bot.append(player); scroll(); }
   else if (e.type === 'status') { clearStatus(); statusEl = el('div', 'status', e.text); bot.append(statusEl); }
   else if (e.type === 'notice') bot.append(el('div', 'note', e.text));
@@ -2325,19 +2332,19 @@ async function renderImageLibrary(){
   const head=el('div','lib-h');
   head.append(el('h2','','Image library'),el('span','chip','Real photography'));
   d.append(head);
-  d.append(el('p','muted','Search real product, fashion, food and lifestyle photographs. Openverse filters for commercial-use licences. Unsplash is available when the official API key is configured. Workspace uploads can be inserted too.'));
+  d.append(el('p','muted','Search real product, fashion, food and lifestyle photographs from free keyless sources: Openverse, Wikimedia Commons, The Met and NASA (or search all free sources together). Unsplash is available when the official API key is configured. Click any image to expand it, and review creator, source and licence links before publishing. Workspace uploads can be inserted too.'));
   try{
     const media=await J('/api/media/status');
     const status=el('div','template-notice');
-    status.textContent='Generation services: images — '+(media.image_generation?.configured?'connected ('+media.image_generation.mode+')':'not connected')+
+    status.textContent='Goks can create PNG/JPG images locally with its built-in graphic renderer and can create PDF documents without an external service. External generation services: images — '+(media.image_generation?.configured?'connected ('+media.image_generation.mode+')':'not connected')+
       '; videos — '+(media.video_generation?.configured?'connected ('+media.video_generation.mode+')':'not connected')+
-      '. Add a compatible generation endpoint in the app environment. Text chat providers do not automatically create media.';
+      '. Add a compatible endpoint in the app environment for AI-generated images or videos.';
     d.append(status);
   }catch(_){}
   const controls=el('div','template-actions');
   const provider=el('select');
   provider.setAttribute('aria-label','Image provider');
-  [['openverse','Openverse · commercial-use licences'],['unsplash','Unsplash · API key required']].forEach(([value,label])=>{
+  [['all','All free sources'],['openverse','Openverse · commercial-use licences'],['wikimedia','Wikimedia Commons · free licences'],['met','The Met · public domain'],['nasa','NASA Image Library · public domain'],['unsplash','Unsplash · API key required']].forEach(([value,label])=>{
     const option=el('option'); option.value=value; option.textContent=label; provider.append(option);
   });
   const search=el('button','mini','Search images'); search.type='button';
@@ -2349,18 +2356,25 @@ async function renderImageLibrary(){
   const showAsset=(asset)=>{
     if(!asset || !asset.src)return;
     const card=el('article','image-lib-card');
+    const thumb=el('button','image-lib-thumb'); thumb.type='button';
+    thumb.setAttribute('aria-label','Open larger preview of '+(asset.title||asset.name||'image'));
     const image=el('img'); image.loading='lazy'; image.src=asset.thumbnail||asset.src; image.alt=asset.title||asset.alt||'Image search result';
+    const zoom=el('span','image-lib-zoom','Preview'); zoom.setAttribute('aria-hidden','true'); thumb.append(image,zoom);
+    thumb.onclick=()=>{
+      if(window.GoksMediaPreview&&typeof window.GoksMediaPreview.open==='function'){window.GoksMediaPreview.open(asset,thumb);return;}
+      if(/^https?:\/\//i.test(asset.src||''))window.open(asset.src,'_blank','noopener,noreferrer');
+    };
     const info=el('div','image-lib-info');
     info.append(el('strong','',asset.title||asset.name||'Untitled image'),
       el('span','',(asset.creator||'Creator not identified')+' · '+(asset.provider||'local upload')),
-      el('span','',asset.license||'User-provided image'));
+      el('span','',(asset.provider==='unsplash'?'Unsplash License':asset.license||'User-provided image')+(asset.hotlink_required?' · hotlinked':'')));
     const links=el('div','image-lib-links');
-    [[asset.creator_url,'Photographer'],[asset.source_url,'Source'],[asset.license_url,'Licence']].forEach(([url,label])=>{
-      if(url){const a=el('a','',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
+    [[asset.creator_url,'Creator'],[asset.source_url,'Source'],[asset.license_url,'Licence']].forEach(([url,label])=>{
+      if(url){const a=el('a','',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.title=label+' (opens in a new tab)';links.append(a);}
     });
     const use=el('button','mini','Use in Visual Studio'); use.type='button';
     use.onclick=()=>document.dispatchEvent(new CustomEvent('goks-insert-image',{detail:asset}));
-    card.append(image,info,links,use); grid.append(card);
+    card.append(thumb,info); if(links.childElementCount)card.append(links); card.append(use); grid.append(card);
   };
   search.onclick=async()=>{
     const query=$('#lib-search').value.trim();

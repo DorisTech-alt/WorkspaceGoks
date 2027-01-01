@@ -82,7 +82,9 @@ These are front-end starter layouts and interaction guidance, not a working comm
 
 Goks now includes a Visual Design Studio beside the Design Library. It composes editable sections, headings, text, buttons, images and product cards; previews phone, tablet and desktop widths; saves design documents; and exports an HTML/CSS project ZIP for VS Code. Local image uploads are stored in the active workspace under `design-assets/` and included in project exports.
 
-Image search uses Openverse with commercial-use licence filtering. Unsplash search is optional and requires a server-side `UNSPLASH_ACCESS_KEY`. See [DESIGN_STUDIO.md](DESIGN_STUDIO.md) for configuration, attribution, licence details, API routes and VS Code handoff behaviour. The AI can search images through the `design_asset_search` tool and use the resulting source and attribution metadata when writing code.
+Image search supports free keyless sources — Openverse, Wikimedia Commons, The Met and NASA — plus an "all free sources" option with commercial-use licence filtering. Unsplash search is optional and requires a server-side `UNSPLASH_ACCESS_KEY`. See [DESIGN_STUDIO.md](DESIGN_STUDIO.md) for configuration, attribution, licence details, API routes and VS Code handoff behaviour. The AI can search images through the `design_asset_search` tool and use the resulting source and attribution metadata when writing code.
+
+Goks can also create real `.png`/`.jpg` images with its built-in local graphic renderer when no external image endpoint is configured (requires the `pillow` package), and real `.pdf` documents with `fpdf2`. Social-media search for TikTok, Reddit and YouTube uses the Monid free API when `MONID_API_KEY` or `FREEAPI_KEY` is set in the server environment; see [ONLINE_MODE.md](ONLINE_MODE.md).
 
 ## Advanced Visual Design Studio
 

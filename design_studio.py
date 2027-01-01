@@ -88,94 +88,348 @@ def _search_provider_get(client, url: str, **kwargs):
     raise RuntimeError("Image provider request did not complete.")
 
 
-def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
-    """Search openly licensed commercial-use imagery or Unsplash through its official API."""
-    query = _clean_query(query)
-    provider = (provider or "openverse").lower()
-    page = max(1, min(int(page or 1), 10))
+PROVIDERS = ("openverse", "unsplash", "wikimedia", "met", "nasa")
+FREE_PROVIDERS = ("openverse", "wikimedia", "met", "nasa")
+_MET_LICENSE_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
+_NASA_LICENSE_URL = "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+
+
+def _strip_html(value) -> str:
+    text = html.unescape(re.sub(r"<[^>]+>", " ", str(value or "")))
+    return " ".join(text.split())[:240]
+
+
+def _allowed_license_code(value: str) -> str:
+    """Map a provider licence label to the commercial-use licences Goks accepts."""
+    text = _strip_html(value).lower()
+    if not text or re.search(r"\b(?:nc|nd)\b|non.?commercial|no.?deriv", text):
+        return ""
+    if "cc0" in text:
+        return "cc0"
+    if "public domain" in text or text == "pd" or text.startswith(("pd ", "pd-", "pdm")):
+        return "pdm"
+    if re.search(r"\b(?:cc[\s-]?by[\s-]?sa|by-sa|by sa)\b", text):
+        return "by-sa"
+    if re.search(r"\bcc[\s-]?by\b", text) or re.fullmatch(r"by(?:[\s-]?\d(?:\.\d)?)?", text):
+        return "by"
+    return ""
+
+
+def _nasa_https(value: str) -> str:
+    value = str(value or "").strip()
+    if value.startswith("http://"):
+        parsed = urlparse(value)
+        host = (parsed.hostname or "").lower()
+        if host == "nasa.gov" or host.endswith(".nasa.gov"):
+            value = "https://" + value[len("http://"):]
+    return _https_url(value)
+
+
+def _search_unsplash(client, query: str, page: int) -> dict:
+    key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
+    response = _search_provider_get(client,
+        "https://api.unsplash.com/search/photos",
+        headers={"Authorization": f"Client-ID {key}"},
+        params={"query": query, "page": page, "per_page": 18, "content_filter": "high"},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise ValueError("Unsplash returned an unexpected response.")
+    results = []
+    for photo in payload.get("results", []):
+        if not isinstance(photo, dict):
+            continue
+        user = photo.get("user") or {}
+        links = photo.get("links") or {}
+        urls = photo.get("urls") or {}
+        image_url = _https_url(urls.get("regular") or urls.get("small"))
+        if not image_url:
+            continue
+        username = user.get("username") or ""
+        profile = (user.get("links") or {}).get("html") or "https://unsplash.com"
+        if username:
+            profile = f"https://unsplash.com/@{username}"
+        joiner = "&" if "?" in profile else "?"
+        profile += joiner + "utm_source=goks&utm_medium=referral"
+        landing = links.get("html") or "https://unsplash.com"
+        joiner = "&" if "?" in landing else "?"
+        landing += joiner + "utm_source=goks&utm_medium=referral"
+        results.append({
+            "id": str(photo.get("id", "")), "provider": "unsplash",
+            "title": photo.get("alt_description") or photo.get("description") or "Unsplash photograph",
+            "creator": user.get("name") or "Unsplash photographer",
+            "creator_url": _https_url(profile), "source_url": _https_url(landing),
+            "src": image_url, "thumbnail": urls.get("small") or image_url,
+            "width": photo.get("width"), "height": photo.get("height"),
+            "license": "Unsplash License", "license_url": "https://unsplash.com/license",
+            "attribution": "Photo by " + (user.get("name") or "the photographer") + " on Unsplash",
+            "download_location": links.get("download_location"),
+            "hotlink_required": True,
+        })
+    return {"results": results, "total": payload.get("total", len(results))}
+
+
+def _search_openverse(client, query: str, page: int) -> dict:
+    response = _search_provider_get(client,
+        "https://api.openverse.org/v1/images/",
+        params={
+            "q": query, "page": page, "page_size": 18,
+            "mature": "false", "license_type": "commercial",
+            "license": ",".join(sorted(ALLOWED_LICENSES)),
+        },
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict):
+        raise ValueError("Openverse returned an unexpected response.")
+    results = []
+    for photo in payload.get("results", []):
+        if not isinstance(photo, dict):
+            continue
+        license_code = (photo.get("license") or "").lower()
+        image_url = _https_url(photo.get("url") or "")
+        thumb = _https_url(photo.get("thumbnail") or image_url)
+        if license_code not in ALLOWED_LICENSES or not image_url:
+            continue
+        if not thumb:
+            thumb = image_url
+        results.append({
+            "id": str(photo.get("id", "")), "provider": "openverse",
+            "title": photo.get("title") or "Untitled image",
+            "creator": photo.get("creator") or "Creator not identified",
+            "creator_url": _https_url(photo.get("creator_url") or ""),
+            "source_url": _https_url(photo.get("foreign_landing_url") or photo.get("detail_url") or ""),
+            "src": image_url, "thumbnail": thumb,
+            "width": photo.get("width"), "height": photo.get("height"),
+            "license": license_code.upper() + ((" " + str(photo.get("license_version"))) if photo.get("license_version") else ""),
+            "license_url": _https_url(photo.get("license_url") or ""),
+            "attribution": photo.get("attribution") or "",
+            "hotlink_required": False,
+        })
+    return {"results": results, "total": payload.get("result_count", len(results))}
+
+
+def _search_wikimedia(client, query: str, page: int) -> dict:
+    response = _search_provider_get(client,
+        "https://commons.wikimedia.org/w/api.php",
+        params={
+            "action": "query", "format": "json", "generator": "search",
+            "gsrsearch": "filetype:bitmap " + query, "gsrnamespace": 6, "gsrlimit": 18,
+            "prop": "imageinfo", "iiprop": "url|extmetadata|size", "iiurlwidth": 640,
+        },
+    )
+    response.raise_for_status()
     try:
-        with httpx.Client(timeout=15, follow_redirects=True, headers={"User-Agent": "Goks-DesignStudio/1.0"}) as client:
-            if provider == "unsplash":
-                key = os.getenv("UNSPLASH_ACCESS_KEY", "").strip()
-                if not key:
-                    return {
-                        "provider": "unsplash", "query": query, "results": [],
-                        "configured": False,
-                        "message": "Unsplash is not connected yet. Set UNSPLASH_ACCESS_KEY in the app environment, restart Goks, and search again. Openverse and local uploads work without this key.",
-                    }
-                response = _search_provider_get(client,
-                    "https://api.unsplash.com/search/photos",
-                    headers={"Authorization": f"Client-ID {key}"},
-                    params={"query": query, "page": page, "per_page": 18, "content_filter": "high"},
-                )
-                response.raise_for_status()
-                payload = response.json()
-                results = []
-                for photo in payload.get("results", []):
-                    user = photo.get("user") or {}
-                    links = photo.get("links") or {}
-                    urls = photo.get("urls") or {}
-                    image_url = _https_url(urls.get("regular") or urls.get("small"))
-                    if not image_url:
-                        continue
-                    username = user.get("username") or ""
-                    profile = (user.get("links") or {}).get("html") or "https://unsplash.com"
-                    if username:
-                        profile = f"https://unsplash.com/@{username}"
-                    joiner = "&" if "?" in profile else "?"
-                    profile += joiner + "utm_source=goks&utm_medium=referral"
-                    landing = links.get("html") or "https://unsplash.com"
-                    joiner = "&" if "?" in landing else "?"
-                    landing += joiner + "utm_source=goks&utm_medium=referral"
-                    results.append({
-                        "id": str(photo.get("id", "")), "provider": "unsplash",
-                        "title": photo.get("alt_description") or photo.get("description") or "Unsplash photograph",
-                        "creator": user.get("name") or "Unsplash photographer",
-                        "creator_url": _https_url(profile), "source_url": _https_url(landing),
-                        "src": image_url, "thumbnail": urls.get("small") or image_url,
-                        "width": photo.get("width"), "height": photo.get("height"),
-                        "license": "Unsplash License", "license_url": "https://unsplash.com/license",
-                        "attribution": "Photo by " + (user.get("name") or "the photographer") + " on Unsplash",
-                        "download_location": links.get("download_location"),
-                        "hotlink_required": True,
-                    })
-                return {"provider": provider, "query": query, "results": results, "configured": True, "total": payload.get("total", len(results))}
-            if provider != "openverse":
-                raise ValueError("Choose Openverse or Unsplash as the image source.")
-            response = _search_provider_get(client,
-                "https://api.openverse.org/v1/images/",
-                params={
-                    "q": query, "page": page, "page_size": 18,
-                    "mature": "false", "license_type": "commercial",
-                    "license": ",".join(sorted(ALLOWED_LICENSES)),
-                },
-            )
-            response.raise_for_status()
-            payload = response.json()
-            results = []
-            for photo in payload.get("results", []):
-                license_code = (photo.get("license") or "").lower()
-                image_url = _https_url(photo.get("url") or "")
-                thumb = _https_url(photo.get("thumbnail") or image_url)
-                if license_code not in ALLOWED_LICENSES or not image_url:
+        payload = response.json()
+    except ValueError:
+        return {"results": [], "total": 0,
+                "message": "Wikimedia Commons returned an unreadable response. Try again shortly or choose another free source."}
+    if isinstance(payload, dict) and payload.get("error"):
+        error = payload.get("error") or {}
+        code = str(error.get("code") or "").lower()
+        busy = "busy" in code or "too-many" in code
+        return {"results": [], "total": 0,
+                "message": ("Wikimedia Commons search is busy right now. Try again in a moment or choose another free source."
+                            if busy else "Wikimedia Commons could not complete that search. Try another phrase or source.")}
+    pages = ((payload.get("query") or {}).get("pages") or {}) if isinstance(payload, dict) else {}
+    results = []
+
+    def meta(info: dict, key: str) -> str:
+        raw = (info.get("extmetadata") or {}).get(key) or {}
+        return str(raw.get("value") or "") if isinstance(raw, dict) else ""
+
+    for entry in pages.values():
+        if not isinstance(entry, dict):
+            continue
+        info = (entry.get("imageinfo") or [{}])[0]
+        if not isinstance(info, dict):
+            continue
+        license_name = _strip_html(meta(info, "LicenseShortName") or meta(info, "License"))[:80]
+        if not _allowed_license_code(license_name):
+            continue
+        image_url = _https_url(info.get("url") or "")
+        if not image_url:
+            continue
+        thumb = _https_url(info.get("thumburl") or "") or image_url
+        title = str(entry.get("title") or "Wikimedia Commons image")
+        if title.lower().startswith("file:"):
+            title = title[5:]
+        title = title[:200] or "Wikimedia Commons image"
+        creator = _strip_html(meta(info, "Artist")) or "Wikimedia Commons contributor"
+        results.append({
+            "id": str(entry.get("pageid") or ""), "provider": "wikimedia",
+            "title": title, "creator": creator, "creator_url": "",
+            "source_url": _https_url(info.get("descriptionurl") or ""),
+            "src": image_url, "thumbnail": thumb,
+            "width": info.get("width"), "height": info.get("height"),
+            "license": license_name, "license_url": _https_url(meta(info, "LicenseUrl") or ""),
+            "attribution": title + " by " + creator + " (" + license_name + ")",
+            "hotlink_required": False,
+        })
+    return {"results": results, "total": len(results), "page": page}
+
+
+def _search_met(client, query: str, page: int) -> dict:
+    response = _search_provider_get(client,
+        "https://collectionapi.metmuseum.org/public/collection/v1/search",
+        params={"hasImages": "true", "q": query},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    object_ids = []
+    for value in (payload.get("objectIDs") or []) if isinstance(payload, dict) else []:
+        text = str(value)
+        if text.isdigit() and len(text) <= 12:
+            object_ids.append(text)
+        if len(object_ids) >= 6:
+            break
+    results = []
+    for object_id in object_ids:
+        try:
+            detail_response = _search_provider_get(
+                client, f"https://collectionapi.metmuseum.org/public/collection/v1/objects/{object_id}")
+            if detail_response.status_code != 200:
+                continue
+            item = detail_response.json()
+        except (httpx.HTTPError, ValueError):
+            continue
+        if not isinstance(item, dict) or not item.get("isPublicDomain"):
+            continue
+        image_url = _https_url(item.get("primaryImage") or "")
+        thumb = _https_url(item.get("primaryImageSmall") or "") or image_url
+        if not image_url:
+            continue
+        title = _strip_html(item.get("title") or item.get("objectName") or "The Met artwork") or "The Met artwork"
+        creator = _strip_html(item.get("artistDisplayName") or "") or "Unknown maker"
+        source = _https_url(item.get("objectURL") or "") or (
+            f"https://www.metmuseum.org/art/collection/search/{object_id}")
+        results.append({
+            "id": object_id, "provider": "met",
+            "title": title[:200], "creator": creator[:160],
+            "creator_url": _https_url(item.get("artistWikidata_URL") or ""),
+            "source_url": source, "src": image_url, "thumbnail": thumb,
+            "width": None, "height": None,
+            "license": "Public Domain (CC0)", "license_url": _MET_LICENSE_URL,
+            "attribution": title + " by " + creator + " — The Metropolitan Museum of Art (CC0)",
+            "hotlink_required": False,
+        })
+    return {"results": results, "total": len(results)}
+
+
+def _search_nasa(client, query: str, page: int) -> dict:
+    response = _search_provider_get(client,
+        "https://images-api.nasa.gov/search",
+        params={"q": query, "media_type": "image", "page_size": 18},
+    )
+    response.raise_for_status()
+    payload = response.json()
+    items = ((payload.get("collection") or {}).get("items") or []) if isinstance(payload, dict) else []
+    results = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        entries = item.get("data") or []
+        data = entries[0] if entries and isinstance(entries[0], dict) else {}
+        candidates = []
+        for link in item.get("links") or []:
+            if not isinstance(link, dict):
+                continue
+            url = _nasa_https(link.get("href") or "")
+            if url:
+                candidates.append((url, int(link.get("width") or 0) or 0))
+        if not candidates:
+            continue
+        thumb = min(candidates, key=lambda pair: pair[1] or 10**9)[0]
+        medium = [pair for pair in candidates if 500 <= pair[1] <= 2200]
+        if medium:
+            src = max(medium, key=lambda pair: pair[1])[0]
+        else:
+            src = max(candidates, key=lambda pair: pair[1])[0]
+        title = _strip_html(data.get("title") or "NASA image") or "NASA image"
+        creator = _strip_html(data.get("secondary_creator") or data.get("center") or "") or "NASA"
+        nasa_id = str(data.get("nasa_id") or "")
+        source = ("https://images.nasa.gov/details/" + nasa_id
+                  if re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", nasa_id) else "https://images.nasa.gov/")
+        results.append({
+            "id": nasa_id, "provider": "nasa",
+            "title": title[:200], "creator": creator[:160], "creator_url": "",
+            "source_url": source, "src": src, "thumbnail": thumb,
+            "width": None, "height": None,
+            "license": "Public Domain (NASA)", "license_url": _NASA_LICENSE_URL,
+            "attribution": title + " — " + creator + " / NASA",
+            "hotlink_required": False,
+        })
+    return {"results": results, "total": len(results)}
+
+
+_SEARCHERS = {
+    "openverse": _search_openverse,
+    "unsplash": _search_unsplash,
+    "wikimedia": _search_wikimedia,
+    "met": _search_met,
+    "nasa": _search_nasa,
+}
+
+
+def _search_one(provider: str, query: str, page: int) -> dict:
+    with httpx.Client(timeout=15, follow_redirects=True,
+                      headers={"User-Agent": "Goks-DesignStudio/1.0 (licensed image search)"}) as client:
+        return _SEARCHERS[provider](client, query, page)
+
+
+def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dict:
+    """Search openly licensed commercial-use imagery from free and optional providers."""
+    query = _clean_query(query)
+    provider = (provider or "openverse").lower().strip()
+    if provider in {"", "free", "all-free", "all_free"}:
+        provider = "all"
+    if provider not in PROVIDERS and provider != "all":
+        raise ValueError("Choose Openverse, Wikimedia Commons, The Met, NASA, Unsplash or all free sources as the image source.")
+    page = max(1, min(int(page or 1), 10))
+    if provider == "unsplash" and not os.getenv("UNSPLASH_ACCESS_KEY", "").strip():
+        return {
+            "provider": "unsplash", "query": query, "results": [],
+            "configured": False,
+            "message": "Unsplash is not connected yet. Set UNSPLASH_ACCESS_KEY in the app environment, restart Goks, and search again. Openverse, Wikimedia Commons, The Met, NASA and local uploads work without this key.",
+        }
+    if provider == "all":
+        results, warnings, counts, seen = [], [], {}, set()
+        for source in FREE_PROVIDERS:
+            try:
+                payload = _search_one(source, query, page)
+            except httpx.HTTPStatusError as exc:
+                code = exc.response.status_code
+                warnings.append(source + (" (rate limited)" if code == 429 else " (HTTP " + str(code) + ")"))
+                counts[source] = 0
+                continue
+            except (httpx.HTTPError, ValueError):
+                warnings.append(source + " (unavailable)")
+                counts[source] = 0
+                continue
+            rows = payload.get("results") or []
+            counts[source] = len(rows)
+            if not rows and payload.get("message"):
+                warnings.append(str(payload["message"]))
+            for row in rows:
+                key = str(row.get("src") or row.get("id") or "")
+                if key and key in seen:
                     continue
-                if not thumb:
-                    thumb = image_url
-                results.append({
-                    "id": str(photo.get("id", "")), "provider": "openverse",
-                    "title": photo.get("title") or "Untitled image",
-                    "creator": photo.get("creator") or "Creator not identified",
-                    "creator_url": _https_url(photo.get("creator_url") or ""),
-                    "source_url": _https_url(photo.get("foreign_landing_url") or photo.get("detail_url") or ""),
-                    "src": image_url, "thumbnail": thumb,
-                    "width": photo.get("width"), "height": photo.get("height"),
-                    "license": license_code.upper() + ((" " + str(photo.get("license_version"))) if photo.get("license_version") else ""),
-                    "license_url": _https_url(photo.get("license_url") or ""),
-                    "attribution": photo.get("attribution") or "",
-                    "hotlink_required": False,
-                })
-            return {"provider": provider, "query": query, "results": results, "configured": True,
-                    "total": payload.get("result_count", len(results)), "page": page}
+                if key:
+                    seen.add(key)
+                results.append(row)
+        response = {"provider": "all", "query": query, "results": results, "configured": True,
+                    "total": len(results), "page": page, "sources": counts}
+        if warnings:
+            prefix = ("Some free sources had problems: " + "; ".join(warnings[:4]) + ". ") if warnings else ""
+            response["message"] = prefix + (
+                str(len(results)) + " image results came from the other free sources."
+                if results else "No results came back from the free image sources. Check the network and try again."
+            )
+        return response
+    try:
+        payload = _search_one(provider, query, page)
+        return {"provider": provider, "query": query, "configured": True, **payload}
     except httpx.HTTPStatusError as exc:
         code = exc.response.status_code
         if provider == "unsplash" and code in (401, 403):
@@ -184,11 +438,12 @@ def search_assets(query: str, provider: str = "openverse", page: int = 1) -> dic
             message = "The image provider rate limit has been reached. Wait before searching again."
         else:
             message = f"The image provider returned HTTP {code}."
-        return {"provider": provider, "query": query, "results": [], "configured": provider != "unsplash" or bool(os.getenv("UNSPLASH_ACCESS_KEY")), "message": message}
-    except (httpx.HTTPError, ValueError) as exc:
-        if isinstance(exc, ValueError):
-            raise
-        return {"provider": provider, "query": query, "results": [], "message": "Image search is temporarily unavailable. Check the network and try again."}
+        return {"provider": provider, "query": query, "results": [],
+                "configured": provider != "unsplash" or bool(os.getenv("UNSPLASH_ACCESS_KEY")),
+                "message": message}
+    except (httpx.HTTPError, ValueError):
+        return {"provider": provider, "query": query, "results": [],
+                "message": "Image search is temporarily unavailable. Check the network and try again."}
 
 
 def trigger_unsplash_insert(download_location: str) -> dict:
