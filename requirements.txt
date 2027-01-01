@@ -5,5 +5,7 @@ psutil
 ddgs
 pypdf
 python-docx
+pillow
+fpdf2
 watchdog>=4.0,<7.0
 cryptography>=44.0,<47.0

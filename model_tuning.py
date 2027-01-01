@@ -116,6 +116,26 @@ TASK_PROFILES = {
     },
 }
 
+# Task-specific reply guidance paired with the runtime settings. These are
+# prompt-level accuracy and natural-writing reminders, not accuracy guarantees.
+TASK_STYLE_GUIDANCE = {
+    "general": "Answer directly like a knowledgeable person. Keep it natural and concise; skip filler, restating the question and mechanical bullet lists for simple replies.",
+    "coding": "Be exact about file names, commands, versions and error messages. Check the actual files instead of guessing, state assumptions, and explain the fix or trade-off plainly.",
+    "data": "Show the key calculation or query logic briefly, double-check numbers, units and rounding, and state any assumptions or missing data instead of inventing values.",
+    "reasoning": "Work through the key steps accurately, verify the result before answering, state assumptions, and say clearly when something cannot be determined from the information given.",
+    "research": "Separate confirmed facts from claims and speculation, include dates and source links, compare conflicting reports, and say plainly when evidence is missing or weak.",
+    "writing": "Write like a person: natural rhythm, varied sentence length, concrete details and a clear point of view. Avoid clichés and AI-sounding filler such as 'delve', 'tapestry', 'in today's fast-paced world', 'it's not just X, it's Y', stacked em dashes and generic wrap-up sentences.",
+    "planning": "Make the plan concrete, ordered and realistic. Include owners or dependencies when given, call out risks and keep each step actionable rather than a list of buzzwords.",
+    "long_context": "Ground the answer in the provided document, quote or cite the relevant parts, distinguish what the document says from your inference, and point out gaps or contradictions.",
+}
+
+
+def style_guidance(task: str) -> str:
+    """Return bounded response guidance for the detected task type."""
+    key = task if task in TASK_STYLE_GUIDANCE else DEFAULT_TASK
+    return TASK_STYLE_GUIDANCE[key]
+
+
 # Priority order also breaks exact score ties.
 TASK_ORDER = (
     "coding",
@@ -171,11 +191,14 @@ TASK_PATTERNS = {
         (re.compile(r"\b(?:news|headlines?|weather|market price|stock price|exchange rate|forex|crypto|bitcoin|election|release date|version history|changelog)\b"), 1.6),
         (re.compile(r"\b(?:search (?:the )?(?:web|internet|online)|look up|lookup|research|find sources|cite|sources|references|fact[- ]check|verify if|is it true)\b"), 1.6),
         (re.compile(r"\b(?:compare .* sources|compare sources|official announcement|documentation for)\b"), 1.5),
+        (re.compile(r"\b(?:tiktok|reddit|youtube|twitter|instagram|social media)\b.{0,45}\b(?:search|find|trending|top|latest|posts?|videos?|comments?|saying|discussion|reactions?)\b"), 1.9),
+        (re.compile(r"\b(?:search|find|check|what(?:'s| is| are)?)\b.{0,45}\b(?:tiktok|reddit|youtube|twitter|instagram|social media)\b"), 1.9),
     ),
     "writing": (
         (re.compile(r"\b(?:write|draft|compose|rewrite|rephrase|paraphrase|edit|polish|proofread)\b.{0,45}\b(?:email|letter|essay|article|post|blog|story|poem|message|caption|bio|resume|cv|cover letter|proposal|report|summary|description|announcement|speech|tweet|thread|newsletter|video script|podcast script)\b"), 2.0),
         (re.compile(r"\b(?:email|letter|essay|blog post|story|poem|caption|slogan|copywriting|cover letter|resume|cv|speech|newsletter|press release)\b"), 1.2),
         (re.compile(r"\b(?:translate|translation|tone|make it (?:sound|more)|shorten|expand|summari[sz]e|summary)\b"), 1.2),
+        (re.compile(r"\b(?:create|make|generate|design|draw|write)\b.{0,35}\b(?:image|poster|logo|banner|graphic|illustration|picture|pdf|document|report|flyer|card)\b"), 2.0),
     ),
     "planning": (
         (re.compile(r"\b(?:plan|planning|roadmap|strategy|strategic|timeline|milestone|milestones|checklist|workflow|blueprint|itinerary|schedule|project plan|launch plan|action plan)\b"), 1.6),

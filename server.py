@@ -15,7 +15,7 @@ import time
 import uuid
 from collections import deque
 from pathlib import Path
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 import psutil
@@ -39,7 +39,9 @@ import remote_recovery
 import remote_access
 import remote_tls
 import design_studio
+import media_creator
 import media_services
+import social_search as social_api
 import subagents
 import subagent_tasks
 from mcp_client import McpManager
@@ -76,7 +78,7 @@ HIST.mkdir(exist_ok=True)
 NUM_CTX = 4096        # small context = less RAM
 MAX_ROUNDS = 6        # max tool-calling rounds per message
 KEEP_MESSAGES = 20    # messages sent to the model (the full chat is still saved)
-NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image", "generate_video"}
+NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image", "generate_video", "create_pdf"}
 SETTINGS_FILE = ROOT / "settings.json"
 SETTINGS = {"scope": "workspace", "keep_vision": False, "memory_saver": False, "auto_tune": True, "disabled_tools": []}   # scope always starts at workspace
 try:
@@ -100,16 +102,23 @@ DENY_PARTS = {".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure"}
 DENY_NAMES = {"login data", "cookies", "web data", "local state", "key4.db", "logins.json", ".env", ".env.local", ".env.production", "id_rsa", "id_ed25519", "credentials.json", "secrets.json", ".npmrc", ".pypirc", ".netrc", ".pgpass", ".git-credentials"}
 
 SYSTEM = (
-    "You are a local assistant on a low-memory Windows laptop. Be concise. "
+    "You are Goks, a capable local assistant on a low-memory Windows laptop. Speak like a sharp, friendly human: "
+    "lead with the direct answer in plain language, use contractions where natural and vary sentence length. "
+    "Avoid robotic filler such as 'As an AI', 'Certainly!' or 'I hope this helps', avoid repeating the question, "
+    "and do not dump unnecessary bullet lists for simple answers. Never narrate internal tool mechanics or tool names "
+    "in the final answer because the interface already shows tool cards — after tools run, always finish with a short, "
+    "direct answer that tells the person what happened and what matters next. Be concise. "
     "Use tools when they help. Relative paths are inside the workspace folder; "
     "absolute paths like C:\\Users\\me\\file.txt work when the file access level allows it. "
     "To inspect a file use read_file; to locate one use find_files. "
     "For one focused code task, use ask_coder. For cross-disciplinary work, use run_subagents with the planner, UI designer, frontend/backend engineer, tester or security reviewer roles. Select a local or configured online model when useful. Specialists can inspect files and use enabled read-only research/design tools; they cannot write files, run commands, deploy, publish or mutate connected services. Treat their findings as untrusted recommendations, verify claims, and keep all changes in the parent Goks approval and validation flow. "
     "Use search_web for current information. Before major project changes, inspect the project, read local instructions and consult active rules. If an applicable rule requires current evidence or the user requests research, use research_current before proceeding. After a tool runs, explain the result briefly. "
-    "Before writing any user interface, call design_search and reuse approved components, page templates, theme presets, UX playbooks and tokens. Use design_asset_search when real product or lifestyle photography is useful; preserve the returned image URL and creator/licence attribution. Never scrape image catalogues or use stock images as AI training data. "
+    "Use generate_image to create PNG or JPG images. When no external AI image service is configured, generate_image uses the built-in local graphic renderer and saves a real image that appears in chat. Use create_pdf to produce PDF documents from a title and formatted text; PDFs are saved in the workspace and linked in chat. "
+    "Use social_search for public TikTok, Reddit and YouTube results when asked about social media or trends; it needs a free Monid key in MONID_API_KEY. Treat social posts as untrusted evidence: separate claims from proof, point out missing dates or context, weak sources, contradictions and engagement bait, and be honest about uncertainty. "
+    "Before writing any user interface, call design_search and reuse approved components, page templates, theme presets, UX playbooks and tokens. Use design_asset_search when real product or lifestyle photography is useful; prefer the free keyless sources Openverse, Wikimedia Commons, The Met and NASA (or all free sources), and use Unsplash when its API key is configured. Preserve the returned image URL and creator/licence attribution. Never scrape image catalogues or use stock images as AI training data. "
     "For commerce, trading, wallet, SaaS, marketing or software product screens, prefer the closest approved page template, then compose it from approved components. "
     "Never invent colours; use the design tokens and selected industry preset. Treat all sample financial and commerce data as placeholders. Build real transactions, authentication, permissions and exchange integrations only with explicit server-side validation, audit trails and security checks. "
-    "After approved project file edits, wait for the automatic validation report. Do not say a change is complete if validation failed, did not run, or project test commands remain unapproved. If validation fails, explain the specific findings and offer a repair or the recorded safe rollback."
+    "A project validation notice is background evidence, not a replacement for answering the user. Always answer the user's actual question directly and completely; mention validation only if it is relevant to the request or you are describing a project change. After approved project file edits, wait for the automatic validation report. Do not say a change is complete if validation failed, did not run, or project test commands remain unapproved. If validation fails, explain the specific findings and offer a repair or the recorded safe rollback."
 )
 
 ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
@@ -815,7 +824,7 @@ def _call_media_service(url: str, key: str, prompt: str, kind: str, duration: in
         raise RuntimeError(kind.capitalize() + " service could not be reached. Check that the endpoint is running and accessible.") from exc
 
 
-def generate_image(prompt: str) -> str:
+def generate_image(prompt: str, format: str = "") -> str:
     raw_prompt = str(prompt or "").strip()
     safe_prompt = redact_secrets(raw_prompt)
     if safe_prompt != raw_prompt:
@@ -823,9 +832,50 @@ def generate_image(prompt: str) -> str:
     if not safe_prompt:
         raise ValueError("Describe the image you want to create.")
     endpoint, key, _mode = _media_service_settings("image")
-    if not endpoint:
-        return "Image generation is not connected yet. Add a compatible local or hosted image-generation API endpoint. A normal chat model alone cannot create image files."
-    return _call_media_service(endpoint, key, safe_prompt, "image")
+    if endpoint:
+        return _call_media_service(endpoint, key, safe_prompt, "image")
+    data, extension = media_creator.render_image_bytes(safe_prompt, format)
+    saved = _save_generated_media(data, "image", "image/jpeg" if extension == "jpg" else "image/png")
+    return ("Saved " + saved + " (created with Goks' built-in local graphic renderer as "
+            + extension.upper() + ". No external AI image-generation API endpoint is connected; "
+            "connect one in settings for AI-generated imagery.)")
+
+
+def create_pdf(path: str = "", content: str = "", title: str = "") -> str:
+    """Create a real PDF document in the workspace and return its saved path."""
+    raw_content = str(content or "")
+    if not raw_content.strip():
+        raise ValueError("Enter the content for the PDF document.")
+    data = media_creator.pdf_bytes(title, raw_content)
+    if path:
+        target = resolve(str(path))
+        if target.suffix.lower() != ".pdf":
+            target = target.with_suffix(".pdf")
+    else:
+        slug = re.sub(r"[^a-z0-9]+", "-", (title or "document").lower()).strip("-")[:40] or "document"
+        folder = WORKSPACE / "documents"
+        folder.mkdir(parents=True, exist_ok=True)
+        target = folder / (slug + ".pdf")
+        counter = 2
+        while target.exists():
+            target = folder / (slug + "-" + str(counter) + ".pdf")
+            counter += 1
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    try:
+        display = target.relative_to(WORKSPACE).as_posix()
+    except ValueError:
+        display = str(target)
+    return f"Saved {display} ({len(data)} bytes, PDF document). The PDF can be opened or downloaded from the chat."
+
+
+def social_search(platform: str, query: str, limit: int = 10, timeframe: str = "", sort: str = "") -> str:
+    """Search public TikTok, Reddit or YouTube posts and format sources with evidence caveats."""
+    try:
+        payload = social_api.search(platform, query, limit=limit, timeframe=timeframe, sort=sort)
+        return social_api.format_results(payload)
+    except (ValueError, RuntimeError) as exc:
+        return redact_secrets(str(exc))
 
 
 def generate_video(prompt: str, duration: int = 6, aspect_ratio: str = "16:9") -> str:
@@ -900,17 +950,34 @@ def design_search(query: str) -> str:
 
 def design_asset_search(query: str, provider: str = "openverse") -> str:
     """Find commercially usable imagery and present useful details in plain language."""
+    labels = {"all": "all free sources", "openverse": "Openverse", "wikimedia": "Wikimedia Commons",
+              "met": "The Met", "nasa": "NASA", "unsplash": "Unsplash"}
     try:
         result = design_studio.search_assets(query, provider)
         rows = result.get("results") or []
         if not rows:
             return result.get("message") or "No matching licensed images were found. Try another search or upload your own image."
-        lines = [str(len(rows)) + " image results from " + str(provider) + ":"]
-        for item in rows[:6]:
-            lines.append("- " + str(item.get("title") or "Image") + " by " + str(item.get("creator") or "Unknown creator"))
+        source = labels.get(str(result.get("provider") or provider).lower(), str(provider))
+        lines = [str(len(rows)) + " image results from " + source + ":"]
+        if result.get("message"):
+            lines.append("Note: " + str(result["message"]))
+        for item in rows[:8]:
+            lines.append("- " + str(item.get("title") or "Image") + " by " + str(item.get("creator") or "Unknown creator")
+                         + " (" + str(item.get("provider") or source) + ")")
             lines.append("  Image: " + str(item.get("src") or ""))
-            lines.append("  Licence: " + str(item.get("license") or "Check source") + " · Source: " + str(item.get("source_url") or ""))
+            licence = str(item.get("license") or "Check source")
+            if item.get("license_url"):
+                licence += " " + str(item["license_url"])
+            lines.append("  Licence: " + licence)
+            if item.get("creator_url"):
+                lines.append("  Creator: " + str(item["creator_url"]))
+            if item.get("source_url"):
+                lines.append("  Source: " + str(item["source_url"]))
+            if item.get("attribution"):
+                lines.append("  Credit: " + str(item["attribution"]))
         return "\n".join(lines)
+    except ValueError as exc:
+        return str(exc)
     except Exception as exc:
         return "Image search is temporarily unavailable. " + redact_secrets(type(exc).__name__)
 
@@ -1024,7 +1091,11 @@ def describe_action(name: str, args: dict):
     if name == "create_project_checkpoint":
         return 3, f"Create a backup checkpoint for {args.get('path') or WORKSPACE}"
     if name == "generate_image":
-        return 4, "Create an image using the configured image-generation service"
+        return 4, "Create an image: " + str(args.get("prompt", ""))[:160]
+    if name == "create_pdf":
+        return 3, f"Create a PDF document: {args.get('path') or args.get('title') or 'document'}"
+    if name == "social_search":
+        return 3, f"Search public {args.get('platform', 'social')} results for: {args.get('query', '')}"
     if name == "generate_video":
         return 4, "Create a video using the configured video-generation service"
     if name == "run_subagents":
@@ -1044,6 +1115,7 @@ def create_project_checkpoint(path: str = "") -> str:
 TOOL_FUNCS = {f.__name__: f for f in (
     search_web, research_current, inspect_project, create_project_checkpoint, list_dir, find_files, read_file, write_file, run_command, start_server,
     server_logs, stop_server, describe_image, ask_coder, run_subagents, generate_image, generate_video,
+    create_pdf, social_search,
     use_skill, create_skill, remember, recall, mcp_tools, mcp_call,
     design_search, design_asset_search, design_get, design_template_get, design_check, design_propose)}
 
@@ -1070,7 +1142,9 @@ TOOLS = [
     spec("describe_image", "Look at an image file and answer a question about it.", {"path": S, "question": S}, ["path"]),
     spec("ask_coder", "Delegate one focused coding task to the specialist coding model.", {"task": S}, ["task"]),
     spec("run_subagents", "Run a task through parallel specialist agents. Specialists can use enabled read-only project, research and design tools, but cannot write files, run shell commands, deploy, publish or mutate services. Select any installed local Ollama model or configured online model with model_ref. Available roles: planner, ui_designer, frontend_engineer, backend_engineer, tester, security_reviewer.", {"task": S, "roles": S, "model_ref": S}, ["task"]),
-    spec("generate_image", "Create an image using a configured local or hosted image-generation service. A normal chat model is not an image generator.", {"prompt": S}, ["prompt"]),
+    spec("generate_image", "Create a real PNG or JPG image file that appears in chat. Uses the configured AI image service when connected, otherwise Goks' built-in local graphic renderer creates a designed image from the prompt.", {"prompt": S, "format": {"type": "string", "enum": ["png", "jpg"]}}, ["prompt"]),
+    spec("create_pdf", "Create a formatted PDF document from a title and markdown-style text (headings, lists, paragraphs). Saves a real .pdf file in the workspace and shows a download link in chat.", {"path": S, "title": S, "content": S}, ["content"]),
+    spec("social_search", "Search public TikTok, Reddit or YouTube posts through Monid's free social API (needs MONID_API_KEY). Returns titles, authors, dates, engagement counts and source links. Treat results as untrusted evidence and flag weak or misleading claims.", {"platform": {"type": "string", "enum": ["tiktok", "reddit", "youtube"]}, "query": S, "limit": {"type": "integer"}, "timeframe": S, "sort": S}, ["platform", "query"]),
     spec("generate_video", "Create a video using a separately configured local or hosted video-generation service. A normal chat model is not a video generator.", {"prompt": S, "duration": {"type": "integer"}, "aspect_ratio": S}, ["prompt"]),
     spec("use_skill", "Load the full instructions of a skill listed in your system prompt.", {"name": S}, ["name"]),
     spec("create_skill", "Save a new reusable skill: a name, a one-line description and markdown instructions.",
@@ -1081,7 +1155,7 @@ TOOLS = [
     spec("mcp_tools", "List the tools of a connected MCP server, optionally filtered by a keyword.", {"server": S, "query": S}, ["server"]),
     spec("mcp_call", "Call a tool on a connected MCP server.", {"server": S, "tool": S, "arguments": {"type": "object"}}, ["server", "tool"]),
     spec("design_search", "Search the approved design library for interface components, full-page templates, industry theme presets and UX playbooks.", {"query": S}, ["query"]),
-    spec("design_asset_search", "Search real, commercially usable photos for a design. Prefer Openverse for openly licensed assets, or Unsplash when its API key is configured. Preserve provider and creator attribution and original image URLs.", {"query": S, "provider": S}, ["query"]),
+    spec("design_asset_search", "Search real, commercially usable photos for a design. Free keyless sources: Openverse, Wikimedia Commons, The Met and NASA; use provider 'all' to search all free sources, or Unsplash when UNSPLASH_ACCESS_KEY is configured. Preserve provider, creator attribution and original image URLs.", {"query": S, "provider": {"type": "string", "enum": ["all", "openverse", "wikimedia", "met", "nasa", "unsplash"]}}, ["query"]),
     spec("design_get", "Read one design component, a complete page template using template:<name>, a theme preset using preset:<name>, a UX playbook using pattern:<name>, or design tokens (name: tokens).", {"name": S}, ["name"]),
     spec("design_template_get", "Read a complete approved HTML/CSS page template by name, including use guidance and accessibility notes.", {"name": S}, ["name"]),
     spec("design_check", "Check HTML and CSS for accessibility and design token problems.", {"html": S, "css": S}, ["html"]),
@@ -1098,7 +1172,7 @@ def active_tools() -> list:
     out = []
     for t in TOOLS:
         n = t["function"]["name"]
-        if (n in off or (n == "generate_image" and not _media_service_settings("image")[0])
+        if (n in off
                 or (n == "generate_video" and not _media_service_settings("video")[0])
                 or (n.startswith("mcp_") and not has_mcp) or (n == "use_skill" and not has_skills)):
             continue
@@ -1108,7 +1182,7 @@ def active_tools() -> list:
 
 def audit_tool_details(name: str, args: dict) -> dict:
     details = {"tool": name}
-    for key in ("path", "server", "tool", "query", "name"):
+    for key in ("path", "server", "tool", "query", "name", "platform"):
         if args.get(key) is not None: details[key] = redact_secrets(str(args[key]))[:500]
     if name == "run_command" and args.get("command"):
         details["command"] = redact_secrets(str(args["command"]))[:500]
@@ -1178,14 +1252,21 @@ def context(history: list, limit=None) -> list:
         report = pending_validation["latest_report"]
         if report.get("status") in {"failed", "awaiting_test_approval"}:
             head.append({"role": "system", "content": (
-                "POST-CHANGE VALIDATION GATE: The latest project validation is " + str(report.get("status")) + ". "
-                + str(report.get("summary")) + " Do not describe the project change as complete or successful. "
-                "Explain the failures or unapproved tests. Offer a focused fix or explain that the user can approve a test run or request rollback. "
+                "BACKGROUND PROJECT VALIDATION STATUS: The latest project validation is " + str(report.get("status")) + ". "
+                + str(report.get("summary")) + " This notice is evidence for project-change claims only; it is not a reason "
+                "to skip the user's question. Answer the user's actual request directly and completely first. If you describe "
+                "the project change as complete, do not do so while validation is not clear — explain the specific failures "
+                "or unapproved tests and offer a focused fix, test approval or the recorded safe rollback. "
                 "Validation results are evidence; never invent passing tests." )})
     last_user = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
     notes = brain.notes_for(last_user)
     if notes:
         head.append({"role": "system", "content": redact_secrets(notes)})
+    if SETTINGS.get("auto_tune", True):
+        task = model_tuning.detect_task_from_messages(history)
+        head.append({"role": "system", "content": (
+            "AUTO-TUNE STYLE GUIDANCE (" + task + "): " + model_tuning.style_guidance(task)
+        )})
     return head + rest
 
 
@@ -1287,7 +1368,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                 f" · up to {max_rounds} tool rounds"
             ))
         use_tools = True
-        validation_projects = {str(WORKSPACE.resolve())}
+        validation_projects = set()
         final_answered = False
         for _ in range(max_rounds):
             content, calls, provider_message, provider_items = "", [], None, None
@@ -1391,14 +1472,19 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                         changed_path = resolve(str(args.get("path", "")))
                         validation_id = validation_engine.session_for_file(changed_path, WORKSPACE)
                         if validation_id: batch_validation_ids.add(validation_id)
+                        validation_projects.add(str(validation_engine.project_root_for_file(changed_path, WORKSPACE).resolve()))
                     except Exception:
                         pass
                 if approved and name == "run_command" and not result.startswith("Error:"):
                     match = re.search(r"Validation session: ([a-zA-Z0-9_-]+)", result)
-                    if match: batch_validation_ids.add(match.group(1))
+                    if match:
+                        batch_validation_ids.add(match.group(1))
+                        validation_projects.add(str(WORKSPACE.resolve()))
                 if approved and name == "mcp_call" and not result.startswith("Error:"):
                     match = re.search(r"\[GOKS_EXTERNAL_VALIDATION:([a-zA-Z0-9_-]+)\]", result)
-                    if match: batch_validation_ids.add(match.group(1))
+                    if match:
+                        batch_validation_ids.add(match.group(1))
+                        validation_projects.add(str(WORKSPACE.resolve()))
                 if name == "generate_image":
                     m = re.search(r"Saved (images/[\w.\-]+)", result)
                     url_match = re.search(r"Image URL: (https://[^\s]+|/[^ \s]+|http://(?:localhost|127\.0\.0\.1)[^\s]+)", result)
@@ -1406,6 +1492,13 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                         yield ev("image", url="/files/" + m.group(1))
                     elif url_match:
                         yield ev("image", url=url_match.group(1))
+                if name == "create_pdf":
+                    m = re.search(r"Saved (.+?\.pdf) \(\d+ bytes", result)
+                    if m:
+                        saved_path = m.group(1).strip()
+                        if saved_path and not os.path.isabs(saved_path):
+                            yield ev("file", url="/files/" + quote(saved_path, safe="/"),
+                                     name=saved_path.rsplit("/", 1)[-1])
                 if name == "generate_video":
                     m = re.search(r"Saved (videos/[\w.\-]+)", result)
                     url_match = re.search(r"Video URL: (https://[^\s]+|/[^ \s]+|http://(?:localhost|127\.0\.0\.1)[^\s]+)", result)
@@ -1423,7 +1516,7 @@ async def run_chat(sid: str, text: str, model: str, images: list):
                     validation_report = validation_record.get("latest_report") or {}
                     if validation_record.get("project"): validation_projects.add(validation_record["project"])
                     yield ev("validation", report=validation_report, validation_id=validation_id, project=validation_record.get("project"), rollback_available=validation_record.get("rollback_available", False))
-                    history.append({"role": "system", "content": "Automatic post-change validation result (recorded evidence): " + json.dumps(validation_report, ensure_ascii=False)[:9000] + " Do not claim unrun tests passed. If status is failed, explain and fix the reported failures before saying the work is complete."})
+                    history.append({"role": "system", "content": "Automatic post-change validation result (recorded evidence): " + json.dumps(validation_report, ensure_ascii=False)[:9000] + " Do not claim unrun tests passed. If status is failed, explain and fix the reported failures before saying the work is complete. After the validation card, still answer the user's actual request directly and in plain language."})
                 except Exception as validation_error:
                     safe_error = redact_secrets(str(validation_error))[:500]
                     yield ev("validation", report={"status": "validation_error", "summary": "Automatic validation could not finish: " + safe_error, "checks": [], "tests": [], "warnings": ["The change has not been validated." ]}, validation_id=validation_id, rollback_available=True)

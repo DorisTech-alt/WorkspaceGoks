@@ -7,21 +7,29 @@ The Visual Design Studio is the design-to-code workspace alongside the existing 
 - Add sections, headings, body copy, buttons, image blocks and product cards to a visual canvas.
 - Select an element in the preview and edit its text, alt text, font size, colour, background and alignment.
 - Preview the design at phone (375 px), tablet (768 px) and desktop (1280 px) widths.
-- Search product, fashion, food, home and lifestyle photography from Openverse. Search results are filtered to commercially usable CC0, public-domain, CC BY and CC BY-SA licences.
+- Search product, fashion, food, home and lifestyle photography from several free, keyless sources: Openverse, Wikimedia Commons, The Met and NASA, or search all free sources together. Results are filtered to commercially usable CC0, public-domain, CC BY and CC BY-SA licences where the source reports them.
 - Search Unsplash through its official API when `UNSPLASH_ACCESS_KEY` is configured.
+- Click any image thumbnail to open a larger preview with creator, licence, source and attribution links kept beside the image metadata.
 - Upload local JPEG, PNG, WebP, GIF and AVIF images. SVG files are intentionally not accepted.
 - Save designs locally, reopen them, copy generated HTML/CSS, or download a VS Code-ready ZIP.
 - Give the AI access to image search through the `design_asset_search` tool. The AI can use returned image URLs and metadata when writing project code.
 
 ## Image source and licensing behaviour
 
-### Openverse
+### Free image providers
 
-Openverse search requests commercial-use media and applies an explicit allow-list of CC0, public-domain, CC BY and CC BY-SA results. The studio retains the title, creator, source page, licence, licence URL and attribution where supplied. The generated page and `ASSET_CREDITS.md` retain source and licence links.
+Openverse, Wikimedia Commons, The Met and NASA work without API keys. The provider selector also offers **All free sources**, which queries the four keyless providers, deduplicates matches and reports any provider that failed or was rate-limited instead of hiding the error.
+
+- **Openverse** requests commercial-use media and applies an explicit allow-list of CC0, public-domain, CC BY and CC BY-SA licences.
+- **Wikimedia Commons** keeps only results whose reported licence matches that allow-list and strips HTML from creator metadata.
+- **The Met** returns public-domain Open Access collection images.
+- **NASA** returns public-domain NASA imagery and upgrades `http://` asset links to HTTPS.
+
+The studio retains the title, creator, source page, licence, licence URL and attribution where supplied. The generated page and `ASSET_CREDITS.md` retain source and licence links. The Visual Studio media cards and Design Library image tab show creator/source/licence links next to each result and open a larger preview when a thumbnail is clicked.
 
 CC BY and CC BY-SA images require the licence's attribution and other applicable conditions. CC BY-SA has share-alike requirements for adaptations. Users remain responsible for reviewing the source listing and exact licence before publishing a project. Search metadata is not a legal determination.
 
-Openverse search is an image discovery integration, not a mirror or bulk downloader. Third-party images stay at their source URL in generated code. Local assets uploaded by the user are copied into the active workspace and included in exports.
+Image search is a discovery integration, not a mirror or bulk downloader. Third-party images stay at their source URL in generated code. Local assets uploaded by the user are copied into the active workspace and included in exports.
 
 ### Unsplash
 
@@ -70,6 +78,8 @@ The search tool finds usable images; it does not train a model on them. The AI s
 ## Endpoints
 
 - `GET /api/design/assets/search?q=...` — search Openverse images.
+- `GET /api/design/assets/search?q=...&provider=all` — search all free keyless providers (Openverse, Wikimedia Commons, The Met and NASA).
+- `GET /api/design/assets/search?q=...&provider=wikimedia|met|nasa` — search one free provider.
 - `GET /api/design/assets/search?q=...&provider=unsplash` — search Unsplash, when configured.
 - `POST /api/design/assets/unsplash-use` — trigger the selected photo's official download-location event.
 - `POST /api/design/assets/upload` — save a validated local raster image.
@@ -236,3 +246,9 @@ The adapter accepts immediate binary image/video responses, base64 fields, and s
 The status URL must resolve to the same scheme, host and port as the configured media endpoint. Goks polls that URL, accepts processing/pending states and saves or returns the completed media result. Provider failure messages are shown as readable generation errors. The current polling window is up to six minutes; a provider that returns only a job ID without a status URL needs a provider-specific adapter before it can be used. A final media URL must be HTTPS or a local loopback URL. Never place API keys in query strings or in the endpoint URL.
 
 The configuration and status routes are `GET /api/media/config`, `POST /api/media/config` and `GET /api/media/status`. Do not expose media API keys to browser code or commit them to a project repository.
+
+### Built-in local image and PDF creation
+
+When no external image endpoint is configured, Goks can still create real `.png` and `.jpg` files through its built-in local graphic renderer. The `generate_image` tool draws a deterministic graphic from the prompt (gradient, shapes and typography) and saves it under the workspace `images/` folder. This is a local graphic renderer, not an AI image-generation model; connect an external service for photorealistic or model-generated images.
+
+The `create_pdf` tool builds real `.pdf` documents with `fpdf2`, with headings, lists, code blocks, blockquotes and page footers. Files are saved in the workspace `documents/` folder by default or at a safe workspace-relative path. Generated images and PDFs appear in the chat with a preview or download link. Video generation still requires an external service.
