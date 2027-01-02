@@ -98,7 +98,14 @@ def save_session(sid: str, messages: List[dict], title: Optional[str] = None, hi
             }),
             encoding="utf-8",
         )
-        temporary.replace(target)
+        # On Windows, os.replace fails if the target exists and is locked.
+        # Remove the target first, then rename the temporary file.
+        try:
+            temporary.replace(target)
+        except (OSError, PermissionError):
+            if target.exists():
+                target.unlink()
+            temporary.replace(target)
 
 
 def list_sessions(limit: int = 40, offset: int = 0, query: str = "", hist_dir: Optional[Path] = None) -> dict:

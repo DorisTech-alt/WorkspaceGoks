@@ -66,7 +66,12 @@ class Settings:
             os.chmod(tmp, 0o600)
         except OSError:
             pass
-        tmp.replace(self._file)
+        try:
+            tmp.replace(self._file)
+        except (OSError, PermissionError):
+            if self._file.exists():
+                self._file.unlink()
+            tmp.replace(self._file)
 
     def get(self, key: str, default: Any = None) -> Any:
         return self._data.get(key, DEFAULTS.get(key, default))
