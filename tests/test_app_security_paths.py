@@ -1,4 +1,5 @@
 """Tests for app.security.paths - workspace-scoped file access control."""
+import os
 import unittest
 from pathlib import Path
 from app.security.paths import resolve, blocked
@@ -31,7 +32,11 @@ class PathsTests(unittest.TestCase):
 
     def test_full_scope_allows_anywhere(self):
         result = resolve("/etc/passwd", self.workspace, scope="full")
-        self.assertEqual(result, Path("/etc/passwd"))
+        # On Windows, absolute paths resolve to the current drive letter
+        expected = Path("/etc/passwd")
+        if os.name == "nt":
+            expected = Path(Path.cwd().drive + "/etc/passwd")
+        self.assertEqual(result, expected)
 
     def test_blocked_function(self):
         self.assertTrue(blocked(Path("/home/user/.ssh/id_rsa")))

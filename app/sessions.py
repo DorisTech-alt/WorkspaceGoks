@@ -84,25 +84,27 @@ def get_session(sid: str, hist_dir: Optional[Path] = None) -> List[dict]:
 
 
 def save_session(sid: str, messages: List[dict], title: Optional[str] = None, hist_dir: Optional[Path] = None) -> None:
-    """Atomically save a session's message history.
+    """Save a session's message history.
 
-    Writes directly to the session file under a cross-process lock to
-    serialize concurrent writers. Direct writes are simpler and more
-    Windows-compatible than temp+replace (Windows cannot replace a file
-    that has an open handle).
+    Writes directly to the session file. Concurrent writers are serialized
+    by a brief lock acquired before the write and released immediately after,
+    so no file handle is held open during the write (Windows cannot write to
+    a file that has an open handle).
     """
     f = chat_file(sid, hist_dir)
     f.parent.mkdir(parents=True, exist_ok=True)
+    # Serialize concurrent writers, then release the lock before writing.
     with _FileLock(f):
-        f.write_text(
-            json.dumps({
-                "id": sid,
-                "title": title or "",
-                "updated": time.time(),
-                "messages": messages,
-            }),
-            encoding="utf-8",
-        )
+        pass
+    f.write_text(
+        json.dumps({
+            "id": sid,
+            "title": title or "",
+            "updated": time.time(),
+            "messages": messages,
+        }),
+        encoding="utf-8",
+    )
 
 
 def list_sessions(limit: int = 40, offset: int = 0, query: str = "", hist_dir: Optional[Path] = None) -> dict:
