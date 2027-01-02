@@ -39,10 +39,18 @@ def _read(path, default):
     try: return json.loads(path.read_text('utf-8'))
     except (OSError,ValueError): return default
 
+from app.governance.audit import audit as _signed_audit
+from app.governance.audit import verify_chain as _verify_audit_chain
+
+
 def audit(action, level=1, result='recorded', details=None):
-    row={'time':now(),'action':action,'permission_level':level,'permission':PERMISSIONS.get(level,{}).get('name','Unknown'),'result':result,'details':details or {}}
-    with AUDIT.open('a',encoding='utf-8') as f: f.write(json.dumps(row,ensure_ascii=False)+'\n')
-    return row
+    """Append a signed audit entry to the audit log (hash-chained for tamper detection)."""
+    return _signed_audit(action, level=level, result=result, details=details)
+
+
+def verify_audit_chain(limit=None):
+    """Verify the integrity of the audit hash chain."""
+    return _verify_audit_chain(limit=limit)
 
 DEFAULT_RULES = [
  {'id':'owner-credential-protection','title':'Protect credentials and browser secrets','source_type':'Owner-defined rules','scope':'all projects','severity':'blocking','body':'Never read, print, transmit, store in chat or include in exports any API key, password, token, private key, browser cookie, login database or credential-store value. Block known credential paths at every file-access level. Redact command output and logs.'},

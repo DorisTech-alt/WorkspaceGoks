@@ -16,6 +16,8 @@ from urllib.parse import urlsplit
 import online_models
 from paths import DATA
 
+from app.security.secrets import encrypt as _encrypt_secret, decrypt as _decrypt_secret
+
 FILE = DATA / "media_services.json"
 KINDS = {"image", "video"}
 
@@ -35,7 +37,7 @@ def _read() -> dict:
         url = str(item.get("url") or "").strip()[:1200]
         key = item.get("api_key") or ""
         if isinstance(key, str) and key:
-            key = online_models._unprotect_api_key(key)
+            key = _decrypt_secret(key)
         result[kind] = {"url": url, "api_key": key if isinstance(key, str) else ""}
     return result
 
@@ -45,7 +47,7 @@ def _write(data: dict) -> None:
     persisted = copy.deepcopy(data)
     for item in persisted.values():
         if isinstance(item, dict) and isinstance(item.get("api_key"), str):
-            item["api_key"] = online_models._protect_api_key(item["api_key"])
+            item["api_key"] = _encrypt_secret(item["api_key"])
     temporary = FILE.with_name(FILE.name + "." + uuid.uuid4().hex + ".tmp")
     try:
         temporary.write_text(json.dumps(persisted, indent=2), "utf-8")
