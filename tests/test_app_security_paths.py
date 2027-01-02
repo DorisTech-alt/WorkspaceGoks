@@ -7,7 +7,7 @@ from app.security.paths import resolve, blocked
 class PathsTests(unittest.TestCase):
     def setUp(self):
         self.workspace = Path("/tmp/test_ws_resolve").resolve()
-        self.workspace.mkdir(exist_ok=True)
+        self.workspace.mkdir(parents=True, exist_ok=True)
 
     def test_relative_path_inside_workspace(self):
         result = resolve("sub/file.txt", self.workspace)

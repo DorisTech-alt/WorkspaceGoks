@@ -86,38 +86,23 @@ def get_session(sid: str, hist_dir: Optional[Path] = None) -> List[dict]:
 def save_session(sid: str, messages: List[dict], title: Optional[str] = None, hist_dir: Optional[Path] = None) -> None:
     """Atomically save a session's message history.
 
-    Writes to a temporary file first, then atomically replaces the target.
-    The temp+replace pattern is atomic at the OS level, so no file lock is
-    needed during the write itself (holding a lock on Windows would prevent
-    replacing the target file because Windows cannot replace a file with an
-    open handle). Concurrent writers result in the last write winning, which
-    is acceptable for session saves.
+    Writes directly to the session file under a cross-process lock to
+    serialize concurrent writers. Direct writes are simpler and more
+    Windows-compatible than temp+replace (Windows cannot replace a file
+    that has an open handle).
     """
     f = chat_file(sid, hist_dir)
     f.parent.mkdir(parents=True, exist_ok=True)
-    temporary = f.with_suffix(".tmp")
-    temporary.write_text(
-        json.dumps({
-            "id": sid,
-            "title": title or "",
-            "updated": time.time(),
-            "messages": messages,
-        }),
-        encoding="utf-8",
-    )
-    # Atomic replace with brief retry for Windows file locking race conditions
-    try:
-        temporary.replace(f)
-    except (OSError, PermissionError):
-        import time as _time
-        for _ in range(5):
-            _time.sleep(0.1)
-            try:
-                temporary.replace(f)
-                return
-            except (OSError, PermissionError):
-                continue
-        raise
+    with _FileLock(f):
+        f.write_text(
+            json.dumps({
+                "id": sid,
+                "title": title or "",
+                "updated": time.time(),
+                "messages": messages,
+            }),
+            encoding="utf-8",
+        )
 
 
 def list_sessions(limit: int = 40, offset: int = 0, query: str = "", hist_dir: Optional[Path] = None) -> dict:
