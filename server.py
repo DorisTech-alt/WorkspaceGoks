@@ -15,6 +15,7 @@ import time
 import uuid
 from collections import deque
 from pathlib import Path
+from typing import Optional
 from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
@@ -46,6 +47,9 @@ import subagents
 import subagent_tasks
 from mcp_client import McpManager
 from paths import BUNDLE, DATA, NOWIN, WORKSPACE_DEFAULT
+from app.security.paths import resolve as _resolve_path, blocked as _blocked_path
+from app.security.secrets import encrypt as _encrypt_secret, decrypt as _decrypt_secret
+from app.knowledge import store
 
 try:
     from ddgs import DDGS
@@ -79,22 +83,23 @@ NUM_CTX = 4096        # small context = less RAM
 MAX_ROUNDS = 6        # max tool-calling rounds per message
 KEEP_MESSAGES = 20    # messages sent to the model (the full chat is still saved)
 NEEDS_APPROVAL = {"write_file", "run_command", "start_server", "create_skill", "research_current", "create_project_checkpoint", "generate_image", "generate_video", "create_pdf"}
+from app.config.settings import Settings as _Settings
+
 SETTINGS_FILE = ROOT / "settings.json"
-SETTINGS = {"scope": "workspace", "keep_vision": False, "memory_saver": False, "auto_tune": True, "disabled_tools": []}   # scope always starts at workspace
-try:
-    SETTINGS.update({k: v for k, v in json.loads(SETTINGS_FILE.read_text("utf-8")).items() if k != "scope"})
-except (OSError, ValueError):
-    pass
+SETTINGS = _Settings(SETTINGS_FILE)
 MCP = McpManager(ROOT / "mcp.json")
 
 
 def save_settings() -> None:
-    SETTINGS_FILE.write_text(json.dumps({
-        "keep_vision": SETTINGS.get("keep_vision", False),
-        "memory_saver": SETTINGS.get("memory_saver", False),
-        "auto_tune": SETTINGS.get("auto_tune", True),
-        "disabled_tools": SETTINGS.get("disabled_tools", []),
-    }), "utf-8")
+    if hasattr(SETTINGS, "save"):
+        SETTINGS.save()
+    else:
+        SETTINGS_FILE.write_text(json.dumps({
+            "keep_vision": SETTINGS.get("keep_vision", False),
+            "memory_saver": SETTINGS.get("memory_saver", False),
+            "auto_tune": SETTINGS.get("auto_tune", True),
+            "disabled_tools": SETTINGS.get("disabled_tools", []),
+        }), "utf-8")
 
 
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp"}
@@ -176,24 +181,15 @@ def clip(s: str, n: int = 6000) -> str:
 
 
 def blocked(p: Path) -> bool:
-    parts = [x.lower() for x in p.parts]
-    return any(x in DENY_PARTS or x in DENY_NAMES or x.startswith('.env') or x.endswith(('.pem', '.key', '.p12', '.pfx', '.jks', '.keystore')) for x in parts)
+    return _blocked_path(p)
 
 
 def resolve(p: str) -> Path:
     """Relative paths live in the workspace. Absolute paths depend on the access level."""
-    raw = os.path.expanduser(p or ".")
-    full = (Path(raw) if os.path.isabs(raw) else WORKSPACE / raw).resolve()
-    if blocked(full):
-        raise ValueError("Blocked: this path may contain credentials or browser secrets. Credential protection applies at every file-access level.")
-    scope = SETTINGS["scope"]
-    if scope == "full":
-        return full
-    roots = [WORKSPACE, brain.SKILLS, brain.KNOW] + ([Path.home().resolve()] if scope == "home" else [])
-    if not any(full == r or r in full.parents for r in roots):
-        raise ValueError(f"'{p}' is outside the allowed area (access level: {scope}). "
-                         "The user can raise the file access level in the sidebar.")
-    return full
+    return _resolve_path(
+        p, WORKSPACE, scope=SETTINGS["scope"],
+        skills_dir=brain.SKILLS, know_dir=brain.KNOW,
+    )
 
 
 # ---------- tools ----------
@@ -834,11 +830,18 @@ def generate_image(prompt: str, format: str = "") -> str:
     endpoint, key, _mode = _media_service_settings("image")
     if endpoint:
         return _call_media_service(endpoint, key, safe_prompt, "image")
-    data, extension = media_creator.render_image_bytes(safe_prompt, format)
-    saved = _save_generated_media(data, "image", "image/jpeg" if extension == "jpg" else "image/png")
-    return ("Saved " + saved + " (created with Goks' built-in local graphic renderer as "
-            + extension.upper() + ". No external AI image-generation API endpoint is connected; "
-            "connect one in settings for AI-generated imagery.)")
+    from app.media.service import generate_image as _service_generate_image
+    result = _service_generate_image(safe_prompt, fmt=format or "png")
+    if not result.success:
+        raise RuntimeError(result.error or "Image generation failed.")
+    if result.data:
+        content_type = result.content_type or "image/png"
+        saved = _save_generated_media(result.data, "image", content_type)
+        ext = "jpg" if content_type == "image/jpeg" else "png"
+        return ("Saved " + saved + " (created with Goks' built-in local graphic renderer as "
+                + ext.upper() + ". No external AI image-generation API endpoint is connected; "
+                "connect one in settings for AI-generated imagery.)")
+    return "Image URL: " + str(result.error or "")
 
 
 def create_pdf(path: str = "", content: str = "", title: str = "") -> str:
@@ -846,7 +849,12 @@ def create_pdf(path: str = "", content: str = "", title: str = "") -> str:
     raw_content = str(content or "")
     if not raw_content.strip():
         raise ValueError("Enter the content for the PDF document.")
-    data = media_creator.pdf_bytes(title, raw_content)
+    from app.media.local import LocalMediaAdapter
+    adapter = LocalMediaAdapter()
+    result = adapter.create_pdf(title, raw_content)
+    if not result.success:
+        raise RuntimeError(result.error or "PDF creation failed.")
+    data = result.data
     if path:
         target = resolve(str(path))
         if target.suffix.lower() != ".pdf":
@@ -1202,14 +1210,14 @@ pending: dict = {}
 
 
 def chat_file(sid: str) -> Path:
-    return HIST / (re.sub(r"[^\w\-]", "", sid) + ".json")
+    from app.sessions import chat_file as _app_chat_file
+    return _app_chat_file(sid, hist_dir=HIST)
 
 
 def get_session(sid: str) -> list:
     if sid not in sessions:
-        f = chat_file(sid)
-        sessions[sid] = (json.loads(f.read_text("utf-8"))["messages"] if f.exists()
-                         else [{"role": "system", "content": SYSTEM}])
+        from app.sessions import get_session as _app_get_session
+        sessions[sid] = _app_get_session(sid, hist_dir=HIST)
     return sessions[sid]
 
 
@@ -1223,14 +1231,8 @@ def save_session(sid: str) -> None:
     # Keep the original list object alive: run_chat holds a reference while it
     # streams tool calls and may append more messages after each durable save.
     history[:] = safe_history
-    target = chat_file(sid)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_suffix(".tmp")
-    temporary.write_text(
-        json.dumps({"id": sid, "title": redact_secrets(title), "updated": time.time(), "messages": history}),
-        "utf-8",
-    )
-    temporary.replace(target)
+    from app.sessions import save_session as _app_save_session
+    _app_save_session(sid, history, title=redact_secrets(title), hist_dir=HIST)
 
 
 def context(history: list, limit=None) -> list:
@@ -1869,7 +1871,15 @@ async def settings(request: Request):
     if isinstance(b.get("disabled_tools"), list):
         SETTINGS["disabled_tools"] = [str(x) for x in b["disabled_tools"]]
     save_settings()
-    return SETTINGS
+    if hasattr(SETTINGS, "as_dict"):
+        return SETTINGS.as_dict()
+    return {
+        "keep_vision": SETTINGS.get("keep_vision", False),
+        "memory_saver": SETTINGS.get("memory_saver", False),
+        "auto_tune": SETTINGS.get("auto_tune", True),
+        "disabled_tools": SETTINGS.get("disabled_tools", []),
+        "scope": SETTINGS.get("scope", "workspace"),
+    }
 
 
 @app.post("/api/chat")
@@ -2317,6 +2327,63 @@ async def governance_research_run(request: Request):
 @app.get("/api/governance/audit")
 def governance_audit(limit: int = 100):
     return governance.audit_rows(limit)
+
+
+@app.get("/api/governance/audit/verify")
+def governance_audit_verify(limit: Optional[int] = None):
+    """Verify the integrity of the signed audit hash chain."""
+    return governance.verify_audit_chain(limit=limit)
+
+
+# ---------- knowledge base ----------
+@app.get("/api/knowledge")
+def knowledge_list(kind: str = "", limit: int = 100):
+    """List knowledge entries, optionally filtered by kind."""
+    try:
+        return {"entries": store.entries(kind=kind or None, limit=limit)}
+    except Exception as e:
+        return JSONResponse({"error": redact_secrets(str(e))[:400]}, status_code=500)
+
+
+@app.post("/api/knowledge")
+async def knowledge_add(request: Request):
+    """Add a knowledge entry."""
+    b = await request.json()
+    try:
+        slug = store.remember(
+            kind=b.get("kind", "fact"),
+            text=redact_secrets(b.get("text", "")),
+            source=redact_secrets(b.get("source", "")),
+            tags=b.get("tags", ""),
+        )
+        return {"slug": slug}
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+@app.get("/api/knowledge/search")
+def knowledge_search(query: str = "", limit: int = 6):
+    """Full-text search across knowledge entries."""
+    if not query:
+        return {"results": []}
+    try:
+        return {"results": store.search(query, limit=limit)}
+    except Exception as e:
+        return JSONResponse({"error": redact_secrets(str(e))[:400]}, status_code=500)
+
+
+@app.delete("/api/knowledge")
+async def knowledge_delete(request: Request):
+    """Remove a knowledge entry by kind and text."""
+    b = await request.json()
+    try:
+        deleted = store.forget(
+            kind=b.get("kind", "fact"),
+            text=redact_secrets(b.get("text", "")),
+        )
+        return {"deleted": deleted}
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
 
 @app.get("/api/governance/permissions")
 def governance_permissions():
