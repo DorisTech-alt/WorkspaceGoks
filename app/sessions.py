@@ -71,31 +71,25 @@ def chat_file(sid: str, hist_dir: Optional[Path] = None) -> Path:
 def get_session(sid: str, hist_dir: Optional[Path] = None) -> List[dict]:
     """Load a session's message history, starting with the system message if new."""
     f = chat_file(sid, hist_dir)
-    with _FileLock(f):
-        if f.exists():
-            try:
-                data = json.loads(f.read_text(encoding="utf-8"))
-                messages = data.get("messages", [])
-                if isinstance(messages, list):
-                    return messages
-            except (OSError, ValueError):
-                pass
-        return [{"role": "system", "content": "You are Goks."}]
+    if f.exists():
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            messages = data.get("messages", [])
+            if isinstance(messages, list):
+                return messages
+        except (OSError, ValueError):
+            pass
+    return [{"role": "system", "content": "You are Goks."}]
 
 
 def save_session(sid: str, messages: List[dict], title: Optional[str] = None, hist_dir: Optional[Path] = None) -> None:
     """Save a session's message history.
 
-    Writes directly to the session file. Concurrent writers are serialized
-    by a brief lock acquired before the write and released immediately after,
-    so no file handle is held open during the write (Windows cannot write to
-    a file that has an open handle).
+    Writes directly to the session file. Concurrent writers result in the
+    last write winning, which is acceptable for session data.
     """
     f = chat_file(sid, hist_dir)
     f.parent.mkdir(parents=True, exist_ok=True)
-    # Serialize concurrent writers, then release the lock before writing.
-    with _FileLock(f):
-        pass
     f.write_text(
         json.dumps({
             "id": sid,
